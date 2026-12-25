@@ -8,10 +8,10 @@ export const mix = (i) => { const k = ((i % 10) + 10) % 10; return (k * 2 + (k >
 export const NUM = `'Arial Rounded MT Bold','Nunito','Baloo 2','Varela Round','Helvetica Neue','PingFang SC',Arial,sans-serif`;
 // 四套皮肤的配色。ink 是直接写在天空上的字，title 是首页大标题，plat 是站台
 export const SKINS = {
-  space: { frame: '#3B3F9E', lit: '#DDFBFF', dim: '#A9B4EE', seat: '#8794DC', led: '#7FF4FF', rail: '#3FD9F0', railSoft: '#BFF3FB', dark: '#2A2E78', sign: '#232A7A', edge: '#AEB6EC', railD: '#17A3CC', shade: '#E6ECFB', ink: '#232A7A', inkSoft: '#7C86C4', plat1: '#FFFFFF', plat2: '#E3E4FF', platTop: 1, sky: ['#79BEFF', '#BFE2FF', '#FFE6F2'] },
-  cloud: { frame: '#3E63C9', lit: '#DDF3FF', dim: '#8FB4E8', seat: '#6E96D6', led: '#7FF4FF', rail: '#45C4F0', railSoft: '#BDF4FF', dark: '#2B3A78', sign: '#2B3F8F', edge: '#9DBDEB', railD: '#1E93C9', shade: '#E6EEFB', ink: '#2B3F8F', inkSoft: '#6F8BC9', plat1: '#FFFFFF', plat2: '#E3F1FF', platTop: 1, sky: ['#6FC3FF', '#BDEBFF', '#FFF3D9'] },
-  city: { frame: '#5B3FA8', lit: '#FFF1D6', dim: '#9E86D9', seat: '#8266C9', led: '#FFE28A', rail: '#FFD46B', railSoft: '#FFE9B0', dark: '#3A2A78', sign: '#43308F', edge: '#D49CC8', railD: '#E0A12E', shade: '#F1E9FB', ink: '#43308F', inkSoft: '#7A63B8', plat1: '#FFF4EC', plat2: '#F6D9E6', platTop: 1, sky: ['#6A5AE0', '#C774E0', '#FFB89A'] },
-  night: { frame: '#2A2A7C', lit: '#D9FBFF', dim: '#5C63C7', seat: '#4A50B0', led: '#7FF4FF', rail: '#63F0FF', railSoft: '#63F0FF', dark: '#17174F', sign: '#1B1B5E', edge: '#7C78E0', railD: '#22B5D6', shade: '#E4E9FB', ink: '#FFFFFF', inkSoft: '#B9C2FF', plat1: '#4B49B8', plat2: '#2F2D86', platTop: 0.35, sky: ['#1B1C66', '#3C2C96', '#7B49BE'] },
+  space: { frame: '#3B3F9E', lit: '#DDFBFF', dim: '#A9B4EE', seat: '#8794DC', led: '#7FF4FF', rail: '#3FD9F0', railSoft: '#BFF3FB', dark: '#2A2E78', sign: '#232A7A', edge: '#AEB6EC', railD: '#17A3CC', shade: '#D3DCF8', far: '#BCD2FB', far2: '#D9E6FF', ink: '#232A7A', inkSoft: '#7C86C4', plat1: '#FFFFFF', plat2: '#E3E4FF', platTop: 1, sky: ['#79BEFF', '#BFE2FF', '#FFE6F2'] },
+  cloud: { frame: '#3E63C9', lit: '#DDF3FF', dim: '#8FB4E8', seat: '#6E96D6', led: '#7FF4FF', rail: '#45C4F0', railSoft: '#BDF4FF', dark: '#2B3A78', sign: '#2B3F8F', edge: '#9DBDEB', railD: '#1E93C9', shade: '#D6E2F8', far: '', far2: '', ink: '#2B3F8F', inkSoft: '#6F8BC9', plat1: '#FFFFFF', plat2: '#E3F1FF', platTop: 1, sky: ['#6FC3FF', '#BDEBFF', '#FFF3D9'] },
+  city: { frame: '#5B3FA8', lit: '#FFF1D6', dim: '#9E86D9', seat: '#8266C9', led: '#FFE28A', rail: '#FFD46B', railSoft: '#FFE9B0', dark: '#3A2A78', sign: '#43308F', edge: '#D49CC8', railD: '#E0A12E', shade: '#E6D9F7', far: '', far2: '', ink: '#43308F', inkSoft: '#7A63B8', plat1: '#FFF4EC', plat2: '#F6D9E6', platTop: 1, sky: ['#6A5AE0', '#C774E0', '#FFB89A'] },
+  night: { frame: '#2A2A7C', lit: '#D9FBFF', dim: '#5C63C7', seat: '#4A50B0', led: '#7FF4FF', rail: '#63F0FF', railSoft: '#63F0FF', dark: '#17174F', sign: '#1B1B5E', edge: '#7C78E0', railD: '#22B5D6', shade: '#D3DBF8', far: '#34329A', far2: '#4644B4', ink: '#FFFFFF', inkSoft: '#B9C2FF', plat1: '#4B49B8', plat2: '#2F2D86', platTop: 0.35, sky: ['#1B1C66', '#3C2C96', '#7B49BE'] },
 };
 export const SKIN_IDS = ['space', 'cloud', 'city', 'night'];
 export const T = Object.assign({ id: 'space' }, SKINS.space);
@@ -23,8 +23,9 @@ export const TRAINS = [
   { id: 'orange', accent: '#FF9838', accent2: '#2FB8D3', cost: 100 },
 ];
 
+const ENGINE_BODY = 'M850 504A74 74 0 0 1 924 430H1130C1270 430 1342 560 1342 664V692A60 60 0 0 1 1282 752H924A74 74 0 0 1 850 678z';
 export function defs() {
-  return `<clipPath id="cw"><rect width="108" height="108" rx="34"/></clipPath><clipPath id="ct"><rect x="-200" width="3000" height="700"/></clipPath><clipPath id="cd"><rect x="900" y="300" width="300" height="136"/></clipPath>
+  return `<clipPath id="cw"><rect width="108" height="108" rx="34"/></clipPath><clipPath id="ct"><rect x="-200" width="3000" height="700"/></clipPath><clipPath id="cd"><rect x="900" y="300" width="300" height="136"/></clipPath><clipPath id="cbody"><rect x="0" y="430" width="690" height="322" rx="74"/></clipPath><clipPath id="ceng"><path d="${ENGINE_BODY}"/></clipPath>
   <linearGradient id="gb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="${T.shade}"/></linearGradient>
   <linearGradient id="gsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${T.sky[0]}"/><stop offset="${T.id === 'city' ? 0.5 : 0.55}" stop-color="${T.sky[1]}"/><stop offset="1" stop-color="${T.sky[2]}"/></linearGradient>
   <linearGradient id="gpl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE3BD"/><stop offset="1" stop-color="#FFA5C0"/></linearGradient>
@@ -38,13 +39,14 @@ export function defs() {
 export function blob(cx, cy, r, i, o = {}) {
   const c = BLOB[mix(i)], d = BLOB_D[mix(i)];
   let s = '';
+  if (o.feet) s += `<ellipse cx="${cx}" cy="${cy + r * 1.08}" rx="${r * 0.86}" ry="${r * 0.13}" fill="#232A7A" opacity=".13"/>`;
   if (o.feet) s += `<ellipse cx="${cx - r * 0.42}" cy="${cy + r * 0.95}" rx="${r * 0.27}" ry="${r * 0.15}" fill="${d}"/><ellipse cx="${cx + r * 0.42}" cy="${cy + r * 0.95}" rx="${r * 0.27}" ry="${r * 0.15}" fill="${d}"/>`;
   const a = ((i % 3) + 3) % 3;
   if (o.cap) { /* 车长戴帽子，不画天线 */ }
   else if (a === 0) s += `<path d="M${cx} ${cy - r * 0.85}V${cy - r * 1.3}" stroke="${d}" stroke-width="${r * 0.11}" stroke-linecap="round"/><circle cx="${cx}" cy="${cy - r * 1.36}" r="${r * 0.15}" fill="#FFE066"/>`;
   else if (a === 1) s += `<circle cx="${cx - r * 0.62}" cy="${cy - r * 0.76}" r="${r * 0.26}" fill="${c}"/><circle cx="${cx + r * 0.62}" cy="${cy - r * 0.76}" r="${r * 0.26}" fill="${c}"/><circle cx="${cx - r * 0.62}" cy="${cy - r * 0.76}" r="${r * 0.12}" fill="${d}"/><circle cx="${cx + r * 0.62}" cy="${cy - r * 0.76}" r="${r * 0.12}" fill="${d}"/>`;
   else s += `<path d="M${cx - r * 0.3} ${cy - r * 0.85}L${cx - r * 0.5} ${cy - r * 1.22}M${cx + r * 0.3} ${cy - r * 0.85}L${cx + r * 0.5} ${cy - r * 1.22}" stroke="${d}" stroke-width="${r * 0.1}" stroke-linecap="round"/><circle cx="${cx - r * 0.52}" cy="${cy - r * 1.26}" r="${r * 0.12}" fill="#FF8FB8"/><circle cx="${cx + r * 0.52}" cy="${cy - r * 1.26}" r="${r * 0.12}" fill="#FF8FB8"/>`;
-  s += `<rect x="${cx - r}" y="${cy - r * 0.95}" width="${r * 2}" height="${r * 1.9}" rx="${r * 0.86}" fill="${c}"/>`;
+  s += `<rect x="${cx - r}" y="${cy - r * 0.95}" width="${r * 2}" height="${r * 1.9}" rx="${r * 0.86}" fill="${d}"/><rect x="${cx - r}" y="${cy - r * 0.95}" width="${r * 2}" height="${r * 1.78}" rx="${r * 0.86}" fill="${c}"/>`;
   s += `<ellipse cx="${cx}" cy="${cy + r * 0.42}" rx="${r * 0.56}" ry="${r * 0.36}" fill="#fff" opacity=".26"/>`;
   s += `<ellipse cx="${cx - r * 0.42}" cy="${cy - r * 0.62}" rx="${r * 0.26}" ry="${r * 0.12}" fill="#fff" opacity=".55" transform="rotate(-24 ${cx - r * 0.42} ${cy - r * 0.62})"/>`;
   for (const sx of [-1, 1]) {
@@ -65,8 +67,10 @@ export function mini(cx, cy, r, i) {
 // 一节车厢：十个座，上下各五个。filled 是坐了几位，从左上开始坐
 export function carriage(tr, x0, filled, base = 0, popFrom = 99, label = '') {
   let s = `<g transform="translate(${x0} 0)">`;
-  s += `<ellipse cx="345" cy="782" rx="300" ry="12" fill="${T.railSoft}" opacity="${T.id === 'night' ? 0.3 : 0.8}"/>`;
+  s += `<ellipse cx="345" cy="786" rx="336" ry="15" fill="${T.dark}" opacity="${T.id === 'night' ? 0.4 : 0.17}"/><ellipse cx="345" cy="780" rx="250" ry="7" fill="${T.led}" opacity=".7"/>`;
   for (const x of [80, 440]) s += `<rect x="${x}" y="744" width="170" height="20" rx="10" fill="${T.dark}"/><rect x="${x + 20}" y="760" width="130" height="6" rx="3" fill="${T.led}"/>`;
+  // 车顶上的两个小设备箱
+  for (const x of [120, 420]) s += `<rect x="${x}" y="410" width="150" height="34" rx="14" fill="${T.dim}" stroke="${T.frame}" stroke-width="5"/><rect x="${x + 16}" y="418" width="118" height="7" rx="3.5" fill="#fff" opacity=".6"/>`;
   s += `<rect x="0" y="430" width="690" height="322" rx="74" fill="${tr.accent}"/>`;
   s += `<path d="M0 700V504A74 74 0 0 1 74 430H616A74 74 0 0 1 690 504V700z" fill="url(#gb)"/>`;
   s += `<rect x="60" y="442" width="570" height="12" rx="6" fill="#fff"/>`;
@@ -74,33 +78,41 @@ export function carriage(tr, x0, filled, base = 0, popFrom = 99, label = '') {
     const x = 35 + (i % 5) * 128, y = 462 + (i < 5 ? 0 : 124);
     const on = i < filled;
     s += `<g transform="translate(${x} ${y})"><rect x="-7" y="-7" width="122" height="122" rx="40" fill="${T.frame}"/><g clip-path="url(#cw)"${on && base + i >= popFrom ? ' class="pop"' : ''}>` +
-      (on ? `<rect width="108" height="108" fill="${T.lit}"/>${blob(54, 66, 40, base + i)}` : `<rect width="108" height="108" fill="${T.dim}"/><rect x="27" y="56" width="54" height="70" rx="22" fill="${T.seat}"/><path d="M-20 70L60-20h22L2 108h-22z" fill="#fff" opacity=".2"/>`) + `</g></g>`;
+      (on ? `<rect width="108" height="108" fill="${T.lit}"/>${blob(54, 66, 40, base + i)}<path d="M-26 70L54-20h16L-10 108h-16z" fill="#fff" opacity=".3"/>` : `<rect width="108" height="108" fill="${T.dim}"/><rect x="27" y="56" width="54" height="70" rx="22" fill="${T.seat}"/><rect x="27" y="56" width="54" height="16" rx="8" fill="#fff" opacity=".22"/><path d="M-20 70L60-20h22L2 108h-22z" fill="#fff" opacity=".2"/>`) + `<rect width="108" height="13" fill="${T.frame}" opacity=".2"/></g></g>`;
   }
-  s += `<rect x="60" y="716" width="570" height="8" rx="4" fill="#fff" opacity=".55"/>`;
+  // 车身的明暗：窗下一条浅影、裙边下半截压暗、裙边上一排小灯、两头的接缝
+  s += `<g clip-path="url(#cbody)"><rect x="0" y="690" width="690" height="10" fill="${T.frame}" opacity=".12"/><rect x="0" y="728" width="690" height="30" fill="#141a52" opacity=".16"/><rect x="0" y="700" width="690" height="5" fill="#fff" opacity=".35"/></g>`;
+  for (let k = 0; k < 6; k++) s += `<rect x="${78 + k * 96}" y="712" width="54" height="9" rx="4.5" fill="#fff" opacity=".8"/>`;
+  s += `<path d="M20 500V676M670 500V676" stroke="${T.frame}" stroke-width="4" stroke-linecap="round" opacity=".22"/>`;
   s += `<rect x="0" y="430" width="690" height="322" rx="74" fill="none" stroke="${T.frame}" stroke-width="6"/>`;
-  s += `<rect x="686" y="560" width="42" height="120" rx="14" fill="${T.dark}"/>`;
+  s += `<rect x="686" y="560" width="42" height="120" rx="14" fill="${T.dark}"/><path d="M699 580V660M714 580V660" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".28"/>`;
   if (label) s += `<rect x="255" y="318" width="180" height="96" rx="48" fill="${T.sign}"/><text x="345" y="392" text-anchor="middle" font-family="${NUM}" font-size="74" font-weight="800" fill="#fff">${label}</text>`;
   return s + `</g>`;
 }
 
 // 车头：圆头、表情屏、玻璃罩里的小车长。mood: smile / happy / oops
 export function engine(tr, x0, mood = 'smile') {
-  const body = 'M850 504A74 74 0 0 1 924 430H1130C1270 430 1342 560 1342 664V692A60 60 0 0 1 1282 752H924A74 74 0 0 1 850 678z';
-  let s = `<g transform="translate(${x0 - 850} 0)"><ellipse cx="1090" cy="782" rx="230" ry="12" fill="${T.railSoft}" opacity="${T.id === 'night' ? 0.3 : 0.8}"/>`;
+  const body = ENGINE_BODY;
+  let s = `<g transform="translate(${x0 - 850} 0)"><ellipse cx="1096" cy="786" rx="262" ry="15" fill="${T.dark}" opacity="${T.id === 'night' ? 0.4 : 0.17}"/><ellipse cx="1090" cy="780" rx="190" ry="7" fill="${T.led}" opacity=".7"/>`;
   for (const x of [900, 1130]) s += `<rect x="${x}" y="744" width="170" height="20" rx="10" fill="${T.dark}"/><rect x="${x + 20}" y="760" width="130" height="6" rx="3" fill="${T.led}"/>`;
   s += `<g clip-path="url(#cd)"><circle cx="1040" cy="436" r="104" fill="${T.lit}"/>${blob(1040, 404, 46, 4, { cap: true })}<path d="M950 436a90 90 0 0 1 60-84" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" opacity=".8"/></g>`;
   s += `<path d="M929 436A111 111 0 0 1 1151 436" fill="none" stroke="${T.frame}" stroke-width="5"/><path d="M936 436A104 104 0 0 1 1144 436" fill="none" stroke="#fff" stroke-width="8"/>`;
   s += `<path d="M900 432V396" stroke="${T.dark}" stroke-width="8" stroke-linecap="round"/><circle class="blinkdot" cx="900" cy="388" r="11" fill="${tr.accent2}"/>`;
   s += `<path d="${body}" fill="${tr.accent}"/><path d="${body}" fill="url(#gb)" clip-path="url(#ct)"/>`;
   s += `<rect x="900" y="442" width="230" height="12" rx="6" fill="#fff"/>`;
-  s += `<path d="M850 620H1180C1250 620 1296 650 1324 700H850z" fill="${tr.accent2}" opacity=".9"/><path d="${body}" fill="none" stroke="${T.frame}" stroke-width="6"/>`;
-  s += `<circle cx="952" cy="548" r="44" fill="${tr.accent}"/><text x="952" y="568" text-anchor="middle" font-family="${NUM}" font-size="58" font-weight="800" fill="#fff">1</text>`;
-  s += `<rect x="1112" y="486" width="176" height="112" rx="52" fill="${INK}"/><rect x="1120" y="494" width="160" height="96" rx="44" fill="#232B55"/>`;
+  s += `<path d="M850 620H1180C1250 620 1296 650 1324 700H850z" fill="${tr.accent2}" opacity=".9"/>`;
+  // 车头的明暗：色带上沿一条亮线、下沿压暗，裙边下半截压暗，鼻子上一道高光，车尾三道散热缝
+  s += `<g clip-path="url(#ceng)"><path d="M850 608H1176C1252 608 1302 640 1334 700" fill="none" stroke="#fff" stroke-width="7" opacity=".75"/><path d="M850 690H1318L1324 700H850z" fill="#141a52" opacity=".14"/><rect x="850" y="728" width="500" height="30" fill="#141a52" opacity=".16"/><rect x="850" y="700" width="500" height="5" fill="#fff" opacity=".35"/><path d="M1168 446C1262 462 1318 548 1330 624" fill="none" stroke="${T.frame}" stroke-width="26" opacity=".07"/></g>`;
+  s += `<path d="M1150 458C1222 470 1272 520 1296 580" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" opacity=".95"/><circle cx="1306" cy="606" r="7" fill="#fff" opacity=".95"/>`;
+  s += `<path d="M874 590h44M874 574h44M874 558h44" stroke="${T.frame}" stroke-width="6" stroke-linecap="round" opacity=".24"/>`;
+  for (let k = 0; k < 3; k++) s += `<rect x="${920 + k * 96}" y="712" width="54" height="9" rx="4.5" fill="#fff" opacity=".8"/>`;
+  s += `<path d="${body}" fill="none" stroke="${T.frame}" stroke-width="6"/>`;
+  s += `<circle cx="952" cy="548" r="44" fill="${tr.accent}" stroke="${T.frame}" stroke-width="5"/><path d="M922 530a34 34 0 0 1 34-20" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".6"/><text x="952" y="568" text-anchor="middle" font-family="${NUM}" font-size="58" font-weight="800" fill="#fff">1</text>`;
+  s += `<rect x="1112" y="486" width="176" height="112" rx="52" fill="${INK}"/><rect x="1120" y="494" width="160" height="96" rx="44" fill="#232B55"/><path d="M1146 500h44l-34 84h-22a40 40 0 0 1-10-30z" fill="#fff" opacity=".07"/>`;
   if (mood === 'happy') s += `<path d="M1154 544q16-26 32 0M1214 544q16-26 32 0" fill="none" stroke="${T.led}" stroke-width="9" stroke-linecap="round"/><path d="M1176 560q24 24 48 0" fill="none" stroke="${T.led}" stroke-width="8" stroke-linecap="round"/>`;
   else if (mood === 'oops') s += `<circle cx="1170" cy="532" r="13" fill="${T.led}"/><circle cx="1230" cy="532" r="13" fill="${T.led}"/><ellipse cx="1200" cy="568" rx="11" ry="9" fill="none" stroke="${T.led}" stroke-width="6"/>`;
   else s += `<g class="blink"><rect x="1158" y="514" width="24" height="40" rx="12" fill="${T.led}"/><rect x="1218" y="514" width="24" height="40" rx="12" fill="${T.led}"/></g><path d="M1180 566q20 16 40 0" fill="none" stroke="${T.led}" stroke-width="7" stroke-linecap="round"/>`;
-  s += `<circle cx="1316" cy="672" r="15" fill="#FFF3B0"/><circle cx="1316" cy="672" r="26" fill="#FFF3B0" opacity=".35"/>`;
-  s += `<rect x="900" y="716" width="380" height="8" rx="4" fill="#fff" opacity=".55"/></g>`;
+  s += `<circle cx="1316" cy="672" r="27" fill="#FFF3B0" opacity=".4"/><circle cx="1316" cy="672" r="16" fill="#FFF3B0" stroke="${T.frame}" stroke-width="5"/><circle cx="1311" cy="667" r="5" fill="#fff"/></g>`;
   return s;
 }
 
@@ -124,7 +136,7 @@ export function star(cx, cy, r, fill = '#FFC233') {
   return `<path d="${d}z" fill="${fill}" stroke="#F59B0B" stroke-width="${r * 0.12}" stroke-linejoin="round"/>`;
 }
 function cloud(x, y, s, o = 1) {
-  return `<g transform="translate(${x} ${y}) scale(${s})" opacity="${o}"><circle cx="0" cy="0" r="46" fill="#fff"/><circle cx="56" cy="-22" r="60" fill="#fff"/><circle cx="124" cy="0" r="50" fill="#fff"/><circle cx="176" cy="14" r="34" fill="#fff"/><rect x="-46" y="0" width="256" height="48" rx="24" fill="#fff"/></g>`;
+  return `<g transform="translate(${x} ${y}) scale(${s})" opacity="${o}"><circle cx="0" cy="0" r="46" fill="#fff"/><circle cx="56" cy="-22" r="60" fill="#fff"/><circle cx="124" cy="0" r="50" fill="#fff"/><circle cx="176" cy="14" r="34" fill="#fff"/><rect x="-46" y="0" width="256" height="48" rx="24" fill="#fff"/><rect x="-30" y="30" width="224" height="18" rx="9" fill="#BFD2FF" opacity=".55"/></g>`;
 }
 
 function rnd(seed) { let a = seed; return () => { a = (a * 1664525 + 1013904223) % 4294967296; return a / 4294967296; }; }
@@ -135,10 +147,10 @@ function island(x, y, z) {
 function planets(calm, ring) {
   const px = calm ? 1420 : 1240, py = calm ? 150 : 250, pz = calm ? 0.62 : 1;
   let s = `<g transform="translate(${px} ${py}) scale(${pz})"><ellipse cx="0" cy="0" rx="300" ry="60" fill="none" stroke="${ring}" stroke-width="16" transform="rotate(-18)" opacity=".9"/>`;
-  s += `<circle cx="0" cy="0" r="190" fill="url(#gpl)"/><g clip-path="url(#cpl)" opacity=".5"><rect x="-240" y="-80" width="480" height="30" rx="15" fill="#fff"/><rect x="-200" y="0" width="480" height="44" rx="22" fill="#FF7FA8"/><rect x="-240" y="90" width="420" height="26" rx="13" fill="#fff"/><circle cx="-90" cy="-120" r="200" fill="#fff" opacity=".25"/></g>`;
-  s += `<ellipse cx="0" cy="0" rx="300" ry="60" fill="none" stroke="${ring}" stroke-width="16" stroke-dasharray="560 2000" stroke-dashoffset="-70" transform="rotate(-18)" stroke-linecap="round"/></g>`;
+  s += `<circle cx="0" cy="0" r="190" fill="url(#gpl)"/><g clip-path="url(#cpl)" opacity=".5"><rect x="-240" y="-80" width="480" height="30" rx="15" fill="#fff"/><rect x="-200" y="0" width="480" height="44" rx="22" fill="#FF7FA8"/><rect x="-240" y="90" width="420" height="26" rx="13" fill="#fff"/><circle cx="-90" cy="-120" r="200" fill="#fff" opacity=".25"/></g><g clip-path="url(#cpl)"><circle cx="-46" cy="-46" r="262" fill="none" stroke="#D2457F" stroke-width="96" opacity=".2"/></g><circle cx="0" cy="0" r="190" fill="none" stroke="#fff" stroke-width="5" opacity=".5"/>`;
+  s += `<ellipse cx="0" cy="0" rx="300" ry="60" fill="none" stroke="${ring}" stroke-width="16" stroke-dasharray="560 2000" stroke-dashoffset="-70" transform="rotate(-18)" stroke-linecap="round"/><ellipse cx="0" cy="0" rx="336" ry="72" fill="none" stroke="${ring}" stroke-width="4" stroke-dasharray="640 2000" stroke-dashoffset="-80" transform="rotate(-18)" opacity=".7"/><g transform="rotate(-18)"><circle cx="318" cy="-22" r="17" fill="#FFD98A"/><circle cx="313" cy="-27" r="6" fill="#fff" opacity=".7"/></g></g>`;
   const mx = calm ? 150 : 300, my = calm ? 150 : 230, mz = calm ? 0.7 : 1;
-  s += `<g class="bobslow"><g transform="translate(${mx} ${my}) scale(${mz})"><circle cx="0" cy="0" r="64" fill="#63E3C4"/><circle cx="-22" cy="-18" r="16" fill="#3FC9A9"/><circle cx="22" cy="24" r="11" fill="#3FC9A9"/><circle cx="18" cy="-30" r="7" fill="#3FC9A9"/><path d="M-48 -34a64 64 0 0 1 60-30" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" opacity=".6"/></g></g>`;
+  s += `<g class="bobslow"><g transform="translate(${mx} ${my}) scale(${mz})"><circle cx="0" cy="0" r="64" fill="#63E3C4"/><path d="M38 -52A64 64 0 0 1 -30 57A78 78 0 0 0 38 -52z" fill="#1F9F86" opacity=".28"/><circle cx="-22" cy="-18" r="16" fill="#3FC9A9"/><circle cx="22" cy="24" r="11" fill="#3FC9A9"/><circle cx="18" cy="-30" r="7" fill="#3FC9A9"/><path d="M-48 -34a64 64 0 0 1 60-30" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" opacity=".6"/></g></g>`;
   return s;
 }
 // 背景。calm 为真时（玩的时候）大件放小、放到角上，给列车让地方
@@ -176,7 +188,9 @@ export function backdrop(calm) {
   for (const [x, y, z] of pts) s += sparkle(x, y, z);
   for (const [x, y, z] of [[-240, 300, 0.6], [-420, 90, 0.5], [-560, 480, 0.7], [1830, 240, 0.6], [1990, 520, 0.5], [2160, 110, 0.7], [400, -160, 0.6], [1200, -230, 0.7], [-200, -300, 0.5], [1900, -180, 0.5]]) s += sparkle(x, y, z);
   s += `<ellipse cx="800" cy="720" rx="980" ry="230" fill="none" stroke="${night ? '#63F0FF' : '#fff'}" stroke-width="7" opacity="${night ? 0.35 : 0.55}"/>`;
+  if (!night) { const r = rnd(23); for (let k = 0; k < 70; k++) { const x = r() * 4000 - 1200, y = r() * 900 - 420; s += `<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${(2 + r() * 2.6).toFixed(1)}" fill="#fff" opacity="${(0.45 + r() * 0.4).toFixed(2)}"/>`; } }
   s += planets(calm, night ? '#FFE9C9' : '#FFF4E0');
+  if (!night) s += `<g class="drift b"><g transform="translate(${calm ? 760 : 900} ${calm ? 150 : 120}) rotate(-12)"><path d="M-150 0h96" stroke="#fff" stroke-width="10" stroke-linecap="round" opacity=".55"/><path d="M-110 16h60" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".4"/><path d="M-44 -18H10C40 -18 58 -6 66 0C58 6 40 18 10 18H-44z" fill="#fff" stroke="${T.frame}" stroke-width="4"/><path d="M-44 -18l-18 -16h26l16 16zM-44 18l-18 16h26l16 -16z" fill="#FF8FB8" stroke="${T.frame}" stroke-width="4" stroke-linejoin="round"/><circle cx="22" cy="0" r="9" fill="#7FD6FF" stroke="${T.frame}" stroke-width="3"/></g></g>`;
   if (night) s += `<g class="drift"><rect x="560" y="200" width="54" height="22" rx="11" fill="#fff"/><rect x="620" y="200" width="54" height="22" rx="11" fill="#2FD3B0"/><rect x="505" y="208" width="46" height="6" rx="3" fill="#63F0FF" opacity=".6"/></g>`;
   else s += `<g class="drift">${cloud(560, 190, 0.55, 0.75)}${cloud(1090, 420, 0.5, 0.6)}</g><g class="drift b">${cloud(250, 400, 0.5, 0.6)}</g>`;
   return s;
@@ -185,8 +199,33 @@ export function backdrop(calm) {
 export function rail(y) {
   return `<rect x="${WX}" y="${y - 6}" width="${WW}" height="26" rx="13" fill="${T.railSoft}" opacity="${T.id === 'night' ? 0.35 : 0.7}"/><rect x="${WX}" y="${y}" width="${WW}" height="12" rx="6" fill="${T.rail}"/><rect x="${WX}" y="${y + 2}" width="${WW}" height="4" rx="2" fill="#fff" opacity=".8"/><rect x="${WX}" y="${y + 9}" width="${WW}" height="4" fill="${T.railD}"/>`;
 }
+// 站台地面上的砖缝：一排斜线加一道横线，颜色很淡，垫在乘客脚下
+function seams(y) {
+  let d = ''; for (let x = WX; x < WX + WW; x += 190) d += `M${x} ${y + 58}l-26 86`;
+  return `<path d="${d}" stroke="${T.edge}" stroke-width="3" stroke-linecap="round" opacity=".5"/><rect x="${WX}" y="${y + 150}" width="${WW}" height="3" fill="${T.edge}" opacity=".4"/>`;
+}
+// 远处的站房：圆顶、塔、天线，颜色很淡，垫在铁轨后面
+function skyline(y) {
+  if (!T.far) return '';
+  const night = T.id === 'night', win = night ? '#FFE9A8' : '#fff';
+  let s = `<g opacity="${night ? 0.9 : 0.85}">`;
+  for (let k = -3; k < 6; k++) {
+    const x = k * 760 + 60;
+    s += `<path d="M${x} ${y}a120 96 0 0 1 240 0z" fill="${T.far}"/><path d="M${x + 22} ${y - 14}a100 80 0 0 1 86-62" fill="none" stroke="${T.far2}" stroke-width="9" stroke-linecap="round"/>`;
+    s += `<rect x="${x + 290}" y="${y - 150}" width="64" height="150" rx="32" fill="${T.far}"/><circle cx="${x + 322}" cy="${y - 118}" r="11" fill="${win}" opacity=".8"/><circle cx="${x + 322}" cy="${y - 84}" r="11" fill="${win}" opacity=".8"/><path d="M${x + 322} ${y - 150}v-34" stroke="${T.far}" stroke-width="7" stroke-linecap="round"/><circle class="tw" cx="${x + 322}" cy="${y - 190}" r="8" fill="${night ? '#FF8FB8' : '#FFB3CF'}"/>`;
+    s += `<path d="M${x + 420} ${y}a70 56 0 0 1 140 0z" fill="${T.far2}"/><rect x="${x + 600}" y="${y - 74}" width="110" height="74" rx="22" fill="${T.far}"/>`;
+    for (let j = 0; j < 3; j++) s += `<rect x="${x + 616 + j * 28}" y="${y - 54}" width="18" height="18" rx="7" fill="${win}" opacity=".75"/>`;
+  }
+  return s + `</g>`;
+}
+// 有站台的画面：远处的站房、架在柱子上的铁轨、站台
+export function station(y) {
+  let s = skyline(y + 40) + rail(y);
+  for (let x = WX + 60; x < WX + WW; x += 340) s += `<rect x="${x}" y="${y + 12}" width="34" height="30" fill="${T.railD}"/><rect x="${x + 6}" y="${y + 12}" width="8" height="30" fill="#fff" opacity=".3"/><rect x="${x - 8}" y="${y + 12}" width="50" height="8" rx="4" fill="${T.railD}"/>`;
+  return s + platform(y + 40);
+}
 export function platform(y) {
-  return `<rect x="${WX}" y="${y}" width="${WW}" height="${1000 - y}" fill="url(#gplat)"/><rect x="${WX}" y="${y}" width="${WW}" height="10" fill="#fff" opacity="${T.platTop}"/><rect x="${WX}" y="${y}" width="${WW}" height="4" fill="${T.edge}"/><path d="M${30 - 74 * 19} ${y + 30}H${WX + WW}" stroke="${T.rail}" stroke-width="9" stroke-linecap="round" stroke-dasharray="44 30" opacity=".8"/>`;
+  return `<rect x="${WX}" y="${y}" width="${WW}" height="${1000 - y}" fill="url(#gplat)"/>${seams(y)}<rect x="${WX}" y="${y}" width="${WW}" height="10" fill="#fff" opacity="${T.platTop}"/><rect x="${WX}" y="${y}" width="${WW}" height="4" fill="${T.edge}"/><rect x="${WX}" y="${y + 10}" width="${WW}" height="9" fill="${T.edge}" opacity=".28"/><path d="M${30 - 74 * 19} ${y + 30}H${WX + WW}" stroke="${T.rail}" stroke-width="9" stroke-linecap="round" stroke-dasharray="44 30" opacity=".8"/>`;
 }
 // 一块没有虚线的地面，数轴站用
 export function ground(y) { return `<rect x="${WX}" y="${y}" width="${WW}" height="${1000 - y}" fill="url(#gplat)"/><rect x="${WX}" y="${y}" width="${WW}" height="8" fill="#fff" opacity="${T.platTop}"/><rect x="${WX}" y="${y}" width="${WW}" height="4" fill="${T.edge}"/>`; }

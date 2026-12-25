@@ -1,4 +1,4 @@
-import { T, SKIN_IDS, setSkin, TRAINS, NUM, INK, BLOB, BLOB_D, defs, blob, mini, train, engine, carriage, backdrop, rail, platform, ground, signBoard, pod, group, star, sparkle } from './art.js';
+import { T, SKIN_IDS, setSkin, TRAINS, NUM, INK, BLOB, BLOB_D, defs, blob, mini, train, engine, carriage, backdrop, rail, platform, station, ground, signBoard, pod, group, star, sparkle } from './art.js';
 import { STR, tr } from './i18n.js';
 import * as A from './audio.js';
 import { STATIONS, R, options } from './levels.js';
@@ -113,7 +113,7 @@ function waitingRow(items) { // items: {w, svg(x), act, k, gone}
   for (const it of items) { const cx = x + it.w / 2; if (!it.gone) s += `<g class="tap" data-act="${it.act}" data-k="${it.k}"><g class="bob" style="animation-delay:${(it.k % 5) * 0.13}s">${it.svg(cx)}</g>${hit(x, WAIT_Y - 110, it.w, 220)}</g>`; x += it.w; }
   return s;
 }
-const base = () => rail(600) + platform(640);
+const base = () => station(600);
 const numCard = (text, y) => `<g transform="translate(800 ${y}) scale(${Math.min(1, 1420 / (text.length * 62 + 180)).toFixed(3)})"><rect x="${-(text.length * 31 + 90)}" y="-82" width="${text.length * 62 + 180}" height="140" rx="60" fill="#fff" stroke="${T.frame}" stroke-width="8"/><text x="0" y="24" text-anchor="middle" font-family="${NUM}" font-size="104" font-weight="800" fill="#232A7A">${text}</text></g>`;
 // 新玩法里答错一次：先说再想一想，第二次起把答案圈出来、念出来
 function oops(r, wrong) { miss(wrong); if (r.tries >= 2) { r.reveal = true; say('isN', { n: r.spec.ans }); } else say('think'); }
@@ -128,7 +128,7 @@ function pickAns(v, btn) {
 const boxW = (cap) => (cap <= 3 ? cap : Math.ceil(cap / 2)) * 46 + 40;
 const boxH = (cap) => (cap <= 3 ? 1 : 2) * 52 + 40;
 const boxY = (cap, rail0 = 600) => rail0 - 19 - boxH(cap) / 2;
-const high = () => rail(470) + platform(510);   // 站台上要站很多人的时候，把轨道抬高一点
+const high = () => station(470);   // 站台上要站很多人的时候，把轨道抬高一点
 function box(x, cap, n, base0, o = {}) {
   const per = cap <= 3 ? cap : Math.ceil(cap / 2), w = boxW(cap), h = boxH(cap);
   let s = `<g transform="translate(${x} ${boxY(cap, o.rail)})"><rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="32" fill="#fff" stroke="${o.hi ? '#FFC233' : o.bad ? '#FF8FB8' : T.frame}" stroke-width="${o.hi || o.bad ? 12 : 7}"/>`;
@@ -671,7 +671,7 @@ window.addEventListener('keyup', (e) => { if (e.code === 'Space') rideUp(false);
 /* ───────── 车站首页、车库、家长页 ───────── */
 function goHome() {
   tok++; P = null; stopRide(); A.hush(); el.world.classList.remove('depart', 'arrive'); show('home'); setBg(false); el.fx.innerHTML = ''; el.steam.style.visibility = '';
-  el.world.innerHTML = rail(600) + platform(640) + `<g class="hover">${placeTrain(7, { maxScale: 0.62, x: 330, mood: 'smile' })}</g>` + [0, 1, 2].map((k) => `<g class="bob" style="animation-delay:${k * 0.25}s">${blob(90 + k * 96, 596, 40, 7 + k, { feet: true })}</g>`).join('');
+  el.world.innerHTML = station(600) + `<g class="hover">${placeTrain(7, { maxScale: 0.62, x: 330, mood: 'smile' })}</g>` + [0, 1, 2].map((k) => `<g class="bob" style="animation-delay:${k * 0.25}s">${blob(90 + k * 96, 596, 40, 7 + k, { feet: true })}</g>`).join('');
   const open = S.unlockAll ? STATIONS.length : S.open;
   const cur = Math.min(open, STATIONS.length) - 1;
   const names = STR[S.lang].names;
