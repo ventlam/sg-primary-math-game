@@ -1,0 +1,205 @@
+// 画面：四套可以切换的皮肤（白天星际、云上磁浮、未来城、星际夜空）。全部是代码画的矢量图。
+export const INK = '#1D2340';
+export const BLOB = ['#FF6B6B', '#FFC233', '#2FD3B0', '#4D9BFF', '#A77BFF'];
+export const BLOB_D = ['#E0464F', '#EE9A0A', '#14A98B', '#2C74DE', '#7F52E4'];
+export const mix = (i) => { const k = ((i % 10) + 10) % 10; return (k * 2 + (k > 4 ? 1 : 0)) % 5; };
+export const NUM = `'Arial Rounded MT Bold','Nunito','Baloo 2','Varela Round','Helvetica Neue','PingFang SC',Arial,sans-serif`;
+// 四套皮肤的配色。ink 是直接写在天空上的字，title 是首页大标题，plat 是站台
+export const SKINS = {
+  space: { frame: '#3B3F9E', lit: '#DDFBFF', dim: '#A9B4EE', seat: '#8794DC', led: '#7FF4FF', rail: '#3FD9F0', railSoft: '#BFF3FB', dark: '#2A2E78', sign: '#232A7A', shade: '#E6ECFB', ink: '#232A7A', inkSoft: '#7C86C4', plat1: '#FFFFFF', plat2: '#E3E4FF', platTop: 1, sky: ['#79BEFF', '#BFE2FF', '#FFE6F2'] },
+  cloud: { frame: '#3E63C9', lit: '#DDF3FF', dim: '#8FB4E8', seat: '#6E96D6', led: '#7FF4FF', rail: '#45C4F0', railSoft: '#BDF4FF', dark: '#2B3A78', sign: '#2B3F8F', shade: '#E6EEFB', ink: '#2B3F8F', inkSoft: '#6F8BC9', plat1: '#FFFFFF', plat2: '#E3F1FF', platTop: 1, sky: ['#6FC3FF', '#BDEBFF', '#FFF3D9'] },
+  city: { frame: '#5B3FA8', lit: '#FFF1D6', dim: '#9E86D9', seat: '#8266C9', led: '#FFE28A', rail: '#FFD46B', railSoft: '#FFE9B0', dark: '#3A2A78', sign: '#43308F', shade: '#F1E9FB', ink: '#43308F', inkSoft: '#7A63B8', plat1: '#FFF4EC', plat2: '#F6D9E6', platTop: 1, sky: ['#6A5AE0', '#C774E0', '#FFB89A'] },
+  night: { frame: '#2A2A7C', lit: '#D9FBFF', dim: '#5C63C7', seat: '#4A50B0', led: '#7FF4FF', rail: '#63F0FF', railSoft: '#63F0FF', dark: '#17174F', sign: '#1B1B5E', shade: '#E4E9FB', ink: '#FFFFFF', inkSoft: '#B9C2FF', plat1: '#4B49B8', plat2: '#2F2D86', platTop: 0.35, sky: ['#1B1C66', '#3C2C96', '#7B49BE'] },
+};
+export const SKIN_IDS = ['space', 'cloud', 'city', 'night'];
+export const T = Object.assign({ id: 'space' }, SKINS.space);
+export function setSkin(id) { if (!SKINS[id]) id = 'space'; Object.assign(T, SKINS[id], { id }); return id; }
+export const TRAINS = [
+  { id: 'mint', accent: '#2FD3B0', accent2: '#FF6BB5', cost: 0 },
+  { id: 'coral', accent: '#FF6B6B', accent2: '#4D9BFF', cost: 30 },
+  { id: 'violet', accent: '#A77BFF', accent2: '#FFC233', cost: 60 },
+  { id: 'orange', accent: '#FF9838', accent2: '#2FB8D3', cost: 100 },
+];
+
+export function defs() {
+  return `<clipPath id="cw"><rect width="108" height="108" rx="34"/></clipPath><clipPath id="ct"><rect x="-200" width="3000" height="700"/></clipPath><clipPath id="cd"><rect x="900" y="300" width="300" height="136"/></clipPath>
+  <linearGradient id="gb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="${T.shade}"/></linearGradient>
+  <linearGradient id="gsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${T.sky[0]}"/><stop offset="${T.id === 'city' ? 0.5 : 0.55}" stop-color="${T.sky[1]}"/><stop offset="1" stop-color="${T.sky[2]}"/></linearGradient>
+  <linearGradient id="gpl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE3BD"/><stop offset="1" stop-color="#FFA5C0"/></linearGradient>
+  <linearGradient id="gplat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${T.plat1}"/><stop offset="1" stop-color="${T.plat2}"/></linearGradient>
+  <clipPath id="cpl"><circle cx="0" cy="0" r="190"/></clipPath>
+  <radialGradient id="gn1"><stop offset="0" stop-color="${T.id === 'night' ? '#FF7AC8' : '#FFB6DC'}" stop-opacity="${T.id === 'night' ? 0.5 : 0.42}"/><stop offset="1" stop-color="#FFB6DC" stop-opacity="0"/></radialGradient><radialGradient id="gn2"><stop offset="0" stop-color="${T.id === 'night' ? '#5CE6FF' : '#8FF0FF'}" stop-opacity=".4"/><stop offset="1" stop-color="#8FF0FF" stop-opacity="0"/></radialGradient>
+  <radialGradient id="gsun"><stop offset="0" stop-color="#FFF7CF" stop-opacity=".75"/><stop offset="1" stop-color="#FFF7CF" stop-opacity="0"/></radialGradient>`;
+}
+
+// 小乘客：圆身子、大眼睛，三种天线
+export function blob(cx, cy, r, i, o = {}) {
+  const c = BLOB[mix(i)], d = BLOB_D[mix(i)];
+  let s = '';
+  if (o.feet) s += `<ellipse cx="${cx - r * 0.42}" cy="${cy + r * 0.95}" rx="${r * 0.27}" ry="${r * 0.15}" fill="${d}"/><ellipse cx="${cx + r * 0.42}" cy="${cy + r * 0.95}" rx="${r * 0.27}" ry="${r * 0.15}" fill="${d}"/>`;
+  const a = ((i % 3) + 3) % 3;
+  if (o.cap) { /* 车长戴帽子，不画天线 */ }
+  else if (a === 0) s += `<path d="M${cx} ${cy - r * 0.85}V${cy - r * 1.3}" stroke="${d}" stroke-width="${r * 0.11}" stroke-linecap="round"/><circle cx="${cx}" cy="${cy - r * 1.36}" r="${r * 0.15}" fill="#FFE066"/>`;
+  else if (a === 1) s += `<circle cx="${cx - r * 0.62}" cy="${cy - r * 0.76}" r="${r * 0.26}" fill="${c}"/><circle cx="${cx + r * 0.62}" cy="${cy - r * 0.76}" r="${r * 0.26}" fill="${c}"/><circle cx="${cx - r * 0.62}" cy="${cy - r * 0.76}" r="${r * 0.12}" fill="${d}"/><circle cx="${cx + r * 0.62}" cy="${cy - r * 0.76}" r="${r * 0.12}" fill="${d}"/>`;
+  else s += `<path d="M${cx - r * 0.3} ${cy - r * 0.85}L${cx - r * 0.5} ${cy - r * 1.22}M${cx + r * 0.3} ${cy - r * 0.85}L${cx + r * 0.5} ${cy - r * 1.22}" stroke="${d}" stroke-width="${r * 0.1}" stroke-linecap="round"/><circle cx="${cx - r * 0.52}" cy="${cy - r * 1.26}" r="${r * 0.12}" fill="#FF8FB8"/><circle cx="${cx + r * 0.52}" cy="${cy - r * 1.26}" r="${r * 0.12}" fill="#FF8FB8"/>`;
+  s += `<rect x="${cx - r}" y="${cy - r * 0.95}" width="${r * 2}" height="${r * 1.9}" rx="${r * 0.86}" fill="${c}"/>`;
+  s += `<ellipse cx="${cx}" cy="${cy + r * 0.42}" rx="${r * 0.56}" ry="${r * 0.36}" fill="#fff" opacity=".26"/>`;
+  s += `<ellipse cx="${cx - r * 0.42}" cy="${cy - r * 0.62}" rx="${r * 0.26}" ry="${r * 0.12}" fill="#fff" opacity=".55" transform="rotate(-24 ${cx - r * 0.42} ${cy - r * 0.62})"/>`;
+  for (const sx of [-1, 1]) {
+    const ex = cx + sx * r * 0.37, ey = cy - r * 0.1;
+    s += `<circle cx="${ex}" cy="${ey}" r="${r * 0.3}" fill="#fff"/><circle cx="${ex + r * 0.05}" cy="${ey + r * 0.03}" r="${r * 0.17}" fill="${INK}"/><circle cx="${ex + r * 0.11}" cy="${ey - r * 0.05}" r="${r * 0.06}" fill="#fff"/>`;
+    s += `<circle cx="${cx + sx * r * 0.7}" cy="${cy + r * 0.24}" r="${r * 0.12}" fill="#FF7A9A" opacity=".65"/>`;
+  }
+  s += `<path d="M${cx - r * 0.17} ${cy + r * 0.3}q${r * 0.17} ${r * 0.2} ${r * 0.34} 0" fill="none" stroke="${INK}" stroke-width="${r * 0.085}" stroke-linecap="round"/>`;
+  if (o.cap) s += `<path d="M${cx - r * 0.86} ${cy - r * 0.6}a${r * 0.86} ${r * 0.8} 0 0 1 ${r * 1.72} 0z" fill="${INK}"/><rect x="${cx - r * 0.95}" y="${cy - r * 0.68}" width="${r * 1.9}" height="${r * 0.2}" rx="${r * 0.1}" fill="#FFD23F"/><circle cx="${cx}" cy="${cy - r * 1.02}" r="${r * 0.14}" fill="#FFD23F"/>`;
+  return s;
+}
+// 小号乘客，画在十人小队和分组里
+export function mini(cx, cy, r, i) {
+  const c = BLOB[mix(i)];
+  return `<rect x="${cx - r}" y="${cy - r * 0.95}" width="${r * 2}" height="${r * 1.9}" rx="${r * 0.86}" fill="${c}"/><circle cx="${cx - r * 0.36}" cy="${cy - r * 0.1}" r="${r * 0.28}" fill="#fff"/><circle cx="${cx + r * 0.36}" cy="${cy - r * 0.1}" r="${r * 0.28}" fill="#fff"/><circle cx="${cx - r * 0.3}" cy="${cy - r * 0.06}" r="${r * 0.15}" fill="${INK}"/><circle cx="${cx + r * 0.42}" cy="${cy - r * 0.06}" r="${r * 0.15}" fill="${INK}"/>`;
+}
+
+// 一节车厢：十个座，上下各五个。filled 是坐了几位，从左上开始坐
+export function carriage(tr, x0, filled, base = 0, popFrom = 99, label = '') {
+  let s = `<g transform="translate(${x0} 0)">`;
+  s += `<ellipse cx="345" cy="782" rx="300" ry="12" fill="${T.railSoft}" opacity="${T.id === 'night' ? 0.3 : 0.8}"/>`;
+  for (const x of [80, 440]) s += `<rect x="${x}" y="744" width="170" height="20" rx="10" fill="${T.dark}"/><rect x="${x + 20}" y="760" width="130" height="6" rx="3" fill="${T.led}"/>`;
+  s += `<rect x="0" y="430" width="690" height="322" rx="74" fill="${tr.accent}"/>`;
+  s += `<path d="M0 700V504A74 74 0 0 1 74 430H616A74 74 0 0 1 690 504V700z" fill="url(#gb)"/>`;
+  s += `<rect x="60" y="442" width="570" height="12" rx="6" fill="#fff"/>`;
+  for (let i = 0; i < 10; i++) {
+    const x = 35 + (i % 5) * 128, y = 462 + (i < 5 ? 0 : 124);
+    const on = i < filled;
+    s += `<g transform="translate(${x} ${y})"><rect x="-7" y="-7" width="122" height="122" rx="40" fill="${T.frame}"/><g clip-path="url(#cw)"${on && base + i >= popFrom ? ' class="pop"' : ''}>` +
+      (on ? `<rect width="108" height="108" fill="${T.lit}"/>${blob(54, 66, 40, base + i)}` : `<rect width="108" height="108" fill="${T.dim}"/><rect x="27" y="56" width="54" height="70" rx="22" fill="${T.seat}"/><path d="M-20 70L60-20h22L2 108h-22z" fill="#fff" opacity=".2"/>`) + `</g></g>`;
+  }
+  s += `<rect x="60" y="716" width="570" height="8" rx="4" fill="#fff" opacity=".55"/>`;
+  s += `<rect x="686" y="560" width="42" height="120" rx="14" fill="${T.dark}"/>`;
+  if (label) s += `<rect x="255" y="318" width="180" height="96" rx="48" fill="${T.sign}"/><text x="345" y="392" text-anchor="middle" font-family="${NUM}" font-size="74" font-weight="800" fill="#fff">${label}</text>`;
+  return s + `</g>`;
+}
+
+// 车头：圆头、表情屏、玻璃罩里的小车长。mood: smile / happy / oops
+export function engine(tr, x0, mood = 'smile') {
+  const body = 'M850 504A74 74 0 0 1 924 430H1130C1270 430 1342 560 1342 664V692A60 60 0 0 1 1282 752H924A74 74 0 0 1 850 678z';
+  let s = `<g transform="translate(${x0 - 850} 0)"><ellipse cx="1090" cy="782" rx="230" ry="12" fill="${T.railSoft}" opacity="${T.id === 'night' ? 0.3 : 0.8}"/>`;
+  for (const x of [900, 1130]) s += `<rect x="${x}" y="744" width="170" height="20" rx="10" fill="${T.dark}"/><rect x="${x + 20}" y="760" width="130" height="6" rx="3" fill="${T.led}"/>`;
+  s += `<g clip-path="url(#cd)"><circle cx="1040" cy="436" r="104" fill="${T.lit}"/>${blob(1040, 404, 46, 4, { cap: true })}<path d="M950 436a90 90 0 0 1 60-84" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" opacity=".8"/></g>`;
+  s += `<path d="M936 436A104 104 0 0 1 1144 436" fill="none" stroke="#fff" stroke-width="8"/>`;
+  s += `<path d="M900 432V396" stroke="${T.dark}" stroke-width="8" stroke-linecap="round"/><circle class="blinkdot" cx="900" cy="388" r="11" fill="${tr.accent2}"/>`;
+  s += `<path d="${body}" fill="${tr.accent}"/><path d="${body}" fill="url(#gb)" clip-path="url(#ct)"/>`;
+  s += `<rect x="900" y="442" width="230" height="12" rx="6" fill="#fff"/>`;
+  s += `<path d="M850 620H1180C1250 620 1296 650 1324 700H850z" fill="${tr.accent2}" opacity=".9"/>`;
+  s += `<circle cx="952" cy="548" r="44" fill="${tr.accent}"/><text x="952" y="568" text-anchor="middle" font-family="${NUM}" font-size="58" font-weight="800" fill="#fff">1</text>`;
+  s += `<rect x="1112" y="486" width="176" height="112" rx="52" fill="${INK}"/><rect x="1120" y="494" width="160" height="96" rx="44" fill="#232B55"/>`;
+  if (mood === 'happy') s += `<path d="M1154 544q16-26 32 0M1214 544q16-26 32 0" fill="none" stroke="${T.led}" stroke-width="9" stroke-linecap="round"/><path d="M1176 560q24 24 48 0" fill="none" stroke="${T.led}" stroke-width="8" stroke-linecap="round"/>`;
+  else if (mood === 'oops') s += `<circle cx="1170" cy="532" r="13" fill="${T.led}"/><circle cx="1230" cy="532" r="13" fill="${T.led}"/><ellipse cx="1200" cy="568" rx="11" ry="9" fill="none" stroke="${T.led}" stroke-width="6"/>`;
+  else s += `<g class="blink"><rect x="1158" y="514" width="24" height="40" rx="12" fill="${T.led}"/><rect x="1218" y="514" width="24" height="40" rx="12" fill="${T.led}"/></g><path d="M1180 566q20 16 40 0" fill="none" stroke="${T.led}" stroke-width="7" stroke-linecap="round"/>`;
+  s += `<circle cx="1316" cy="672" r="15" fill="#FFF3B0"/><circle cx="1316" cy="672" r="26" fill="#FFF3B0" opacity=".35"/>`;
+  s += `<rect x="900" y="716" width="380" height="8" rx="4" fill="#fff" opacity=".55"/></g>`;
+  return s;
+}
+
+// 一列车：n 位乘客，坐满的车厢排在左边，没坐满的那节挨着车头
+export function train(tr, n, o = {}) {
+  const cars = Math.max(1, o.cars || Math.ceil(n / 10));
+  let s = '';
+  for (let k = 0; k < cars; k++) {
+    const f = Math.max(0, Math.min(10, n - k * 10));
+    const lab = o.labels && f === 10 ? String((k + 1) * 10) : (o.labels && f > 0 && o.labelOnes ? String(n) : '');
+    s += carriage(tr, k * 720, o.hidden ? 0 : f, k * 10, o.popFrom ?? 999, lab);
+  }
+  s += engine(tr, cars * 720, o.mood);
+  return { svg: s, width: cars * 720 + 500, cars };
+}
+
+export function sparkle(x, y, z, cls = 'tw') { return `<path class="${cls}" transform="translate(${x} ${y}) scale(${z})" d="M0-26Q4-4 26 0Q4 4 0 26Q-4 4-26 0Q-4-4 0-26z" fill="#FFF9D6"/>`; }
+export function star(cx, cy, r, fill = '#FFC233') {
+  let d = '';
+  for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, q = k % 2 ? r * 0.48 : r; d += (k ? 'L' : 'M') + (cx + Math.cos(a) * q).toFixed(1) + ' ' + (cy + Math.sin(a) * q).toFixed(1); }
+  return `<path d="${d}z" fill="${fill}" stroke="#F59B0B" stroke-width="${r * 0.12}" stroke-linejoin="round"/>`;
+}
+function cloud(x, y, s, o = 1) {
+  return `<g transform="translate(${x} ${y}) scale(${s})" opacity="${o}"><circle cx="0" cy="0" r="46" fill="#fff"/><circle cx="56" cy="-22" r="60" fill="#fff"/><circle cx="124" cy="0" r="50" fill="#fff"/><circle cx="176" cy="14" r="34" fill="#fff"/><rect x="-46" y="0" width="256" height="48" rx="24" fill="#fff"/></g>`;
+}
+
+function rnd(seed) { let a = seed; return () => { a = (a * 1664525 + 1013904223) % 4294967296; return a / 4294967296; }; }
+function island(x, y, z) {
+  return `<g transform="translate(${x} ${y}) scale(${z})"><path d="M-150 0C-120 70 -40 120 10 150C60 110 130 60 150 0z" fill="#E7B48A"/><path d="M-150 0C-128 40 -80 70 -30 86C40 70 110 40 150 0z" fill="#F3CDA6"/><ellipse cx="0" cy="0" rx="152" ry="30" fill="#7FDFA0"/><ellipse cx="0" cy="-6" rx="140" ry="22" fill="#9CEBB4"/><path d="M-104 -8a44 44 0 0 1 88 0z" fill="#fff"/><circle cx="-60" cy="-26" r="11" fill="#7FD6FF"/><path d="M-4 -8a30 30 0 0 1 60 0z" fill="#FFD1DC"/><circle cx="26" cy="-20" r="8" fill="#fff"/><rect x="66" y="-112" width="36" height="106" rx="18" fill="#fff"/><circle cx="84" cy="-86" r="9" fill="#7FD6FF"/><circle cx="84" cy="-56" r="9" fill="#7FD6FF"/><path d="M84 -112V-140" stroke="#fff" stroke-width="6" stroke-linecap="round"/><circle cx="84" cy="-146" r="8" fill="#FF6B6B"/><circle cx="-126" cy="-18" r="16" fill="#4FCB86"/><circle cx="124" cy="-14" r="13" fill="#4FCB86"/></g>`;
+}
+// 行星和小月亮，白天星际和星际夜空共用
+function planets(calm, ring) {
+  const px = calm ? 1420 : 1240, py = calm ? 150 : 250, pz = calm ? 0.62 : 1;
+  let s = `<g transform="translate(${px} ${py}) scale(${pz})"><ellipse cx="0" cy="0" rx="300" ry="60" fill="none" stroke="${ring}" stroke-width="16" transform="rotate(-18)" opacity=".9"/>`;
+  s += `<circle cx="0" cy="0" r="190" fill="url(#gpl)"/><g clip-path="url(#cpl)" opacity=".5"><rect x="-240" y="-80" width="480" height="30" rx="15" fill="#fff"/><rect x="-200" y="0" width="480" height="44" rx="22" fill="#FF7FA8"/><rect x="-240" y="90" width="420" height="26" rx="13" fill="#fff"/><circle cx="-90" cy="-120" r="200" fill="#fff" opacity=".25"/></g>`;
+  s += `<ellipse cx="0" cy="0" rx="300" ry="60" fill="none" stroke="${ring}" stroke-width="16" stroke-dasharray="560 2000" stroke-dashoffset="-70" transform="rotate(-18)" stroke-linecap="round"/></g>`;
+  const mx = calm ? 150 : 300, my = calm ? 150 : 230, mz = calm ? 0.7 : 1;
+  s += `<g class="bobslow"><g transform="translate(${mx} ${my}) scale(${mz})"><circle cx="0" cy="0" r="64" fill="#63E3C4"/><circle cx="-22" cy="-18" r="16" fill="#3FC9A9"/><circle cx="22" cy="24" r="11" fill="#3FC9A9"/><circle cx="18" cy="-30" r="7" fill="#3FC9A9"/><path d="M-48 -34a64 64 0 0 1 60-30" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" opacity=".6"/></g></g>`;
+  return s;
+}
+// 背景。calm 为真时（玩的时候）大件放小、放到角上，给列车让地方
+export function backdrop(calm) {
+  let s = `<rect width="1600" height="1000" fill="url(#gsky)"/>`;
+  if (T.id === 'cloud') { // 云上磁浮：太阳、漂着的小岛、脚下一片云海
+    const sx = calm ? 1440 : 1270, sy = calm ? 130 : 170, sz = calm ? 0.7 : 1;
+    s += `<circle cx="${sx}" cy="${sy}" r="${250 * sz}" fill="url(#gsun)"/><circle cx="${sx}" cy="${sy}" r="${112 * sz}" fill="#FFF7CF"/>`;
+    s += `<g opacity=".7" transform="translate(${calm ? 150 : 250} ${calm ? 140 : 170}) scale(${calm ? 0.7 : 1})"><ellipse cx="0" cy="0" rx="140" ry="26" fill="none" stroke="#fff" stroke-width="9" transform="rotate(-16)"/><circle cx="0" cy="0" r="78" fill="#fff"/><ellipse cx="0" cy="0" rx="140" ry="26" fill="none" stroke="#EAF7FF" stroke-width="9" stroke-dasharray="230 400" stroke-dashoffset="-20" transform="rotate(-16)"/></g>`;
+    s += `<path d="M-50 380C260 250 620 470 1000 330S1480 250 1660 310" fill="none" stroke="#fff" stroke-width="9" opacity=".6"/>`;
+    s += `<g class="drift">${cloud(840, 110, 0.7, 0.9)}${cloud(1040, 330, 0.5, 0.7)}</g><g class="drift b">${cloud(330, 320, 0.55, 0.8)}</g>`;
+    if (!calm) s += `<g class="bobslow">${island(660, 150, 0.52)}</g><g class="bobslow">${island(150, 420, 0.5)}</g>`;
+    else s += `<g class="bobslow">${island(560, 190, 0.42)}</g>`;
+    s += `<g fill="#D6EDFF">`; for (let k = 0; k < 9; k++) s += `<circle cx="${k * 210 - 20}" cy="${790 + (k % 3) * 14}" r="${130 + (k % 2) * 26}"/>`;
+    s += `</g><g fill="#EEF8FF">`; for (let k = 0; k < 10; k++) s += `<circle cx="${k * 190 - 80}" cy="${860 + (k % 2) * 16}" r="${120 + (k % 3) * 18}"/>`;
+    return s + `</g><rect y="900" width="1600" height="100" fill="#EEF8FF"/>`;
+  }
+  if (T.id === 'city') { // 未来城：黄昏的天、大太阳、圆头的高楼、飞过的小飞碟
+    const base = 700, hz = calm ? 0.62 : 1;
+    s += `<circle cx="${calm ? 1330 : 760}" cy="${calm ? 250 : 560}" r="${calm ? 260 : 400}" fill="url(#gsun)"/><circle cx="${calm ? 1330 : 760}" cy="${calm ? 250 : 560}" r="${calm ? 120 : 230}" fill="#FFEFC2"/>`;
+    const r = rnd(11);
+    for (let k = 0; k < 14; k++) { const x = r() * 1600, y = r() * 240 + 20; s += `<circle class="tw" style="animation-delay:${(r() * 3).toFixed(1)}s" cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${(2 + r() * 3).toFixed(1)}" fill="#fff"/>`; }
+    const tower = (x, w, h0, c, win) => { const h = h0 * hz; let q = `<rect x="${x}" y="${base - h}" width="${w}" height="${h + 320}" rx="${w / 2}" fill="${c}"/>`; const cols = Math.max(1, Math.floor(w / 46)); if (win) for (let j = 0; j < Math.floor((h - w * 0.6) / 44); j++) for (let i = 0; i < cols; i++) if ((i + j * 2 + Math.round(x)) % 3) q += `<rect x="${x + w / 2 - cols * 17 + i * 34 + 6}" y="${base - h + w * 0.42 + j * 44}" width="22" height="22" rx="8" fill="${win}"/>`; return q; };
+    s += `<g opacity=".5">` + tower(40, 110, 330, '#9B79E8') + tower(210, 150, 250, '#9B79E8') + tower(470, 90, 420, '#9B79E8') + tower(960, 130, 380, '#9B79E8') + tower(1180, 100, 300, '#9B79E8') + tower(1420, 160, 420, '#9B79E8') + `</g>`;
+    s += `<g opacity="${calm ? 0.8 : 1}">` + tower(-30, 150, 240, '#6B4BC0', '#FFE9A8') + tower(140, 96, 400, '#7A55CC', '#FFE9A8') + tower(300, 170, 180, '#6B4BC0', '#FFD0E0') + tower(560, 120, 300, '#7A55CC', '#FFE9A8') + tower(1090, 110, 250, '#6B4BC0', '#FFE9A8') + tower(1280, 150, 360, '#7A55CC', '#FFD0E0') + tower(1500, 130, 220, '#6B4BC0', '#FFE9A8') + `</g>`;
+    s += `<g class="drift"><ellipse cx="420" cy="${calm ? 150 : 230}" rx="46" ry="20" fill="#fff"/><path d="M394 ${calm ? 144 : 224}a26 22 0 0 1 52 0z" fill="#BDEBFF"/><rect x="290" y="${calm ? 146 : 226}" width="90" height="8" rx="4" fill="#fff" opacity=".5"/></g>`;
+    s += `<g class="drift b"><ellipse cx="1060" cy="150" rx="38" ry="16" fill="#FFE28A"/><path d="M1038 145a22 18 0 0 1 44 0z" fill="#fff"/><rect x="1106" y="146" width="70" height="7" rx="3.5" fill="#fff" opacity=".5"/></g>`;
+    return s + `<g opacity=".8">${cloud(760, 170, 0.5, 0.45)}${cloud(40, 160, 0.6, 0.35)}</g>`;
+  }
+  const night = T.id === 'night';
+  s += `<circle cx="420" cy="430" r="470" fill="url(#gn1)"/><circle cx="1150" cy="620" r="500" fill="url(#gn2)"/>`;
+  if (night) { const r = rnd(5); for (let k = 0; k < 46; k++) { const x = r() * 1600, y = r() * 720; s += `<circle class="tw" style="animation-delay:${(r() * 3).toFixed(1)}s" cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${(1.6 + r() * 3.2).toFixed(1)}" fill="#fff" opacity="${(0.5 + r() * 0.5).toFixed(2)}"/>`; } }
+  const pts = [[150, 110, 1], [700, 80, 0.7], [960, 290, 0.8], [80, 520, 0.6], [1540, 500, 0.7], [520, 250, 0.5], [1340, 90, 0.55], [860, 150, 0.45]];
+  for (const [x, y, z] of pts) s += sparkle(x, y, z);
+  s += `<ellipse cx="800" cy="720" rx="980" ry="230" fill="none" stroke="${night ? '#63F0FF' : '#fff'}" stroke-width="7" opacity="${night ? 0.35 : 0.55}"/>`;
+  s += planets(calm, night ? '#FFE9C9' : '#FFF4E0');
+  if (night) s += `<g class="drift"><rect x="560" y="200" width="54" height="22" rx="11" fill="#fff"/><rect x="620" y="200" width="54" height="22" rx="11" fill="#2FD3B0"/><rect x="505" y="208" width="46" height="6" rx="3" fill="#63F0FF" opacity=".6"/></g>`;
+  else s += `<g class="drift">${cloud(560, 190, 0.55, 0.75)}${cloud(1090, 420, 0.5, 0.6)}</g><g class="drift b">${cloud(250, 400, 0.5, 0.6)}</g>`;
+  return s;
+}
+
+export function rail(y) {
+  return `<rect x="-20" y="${y - 6}" width="1640" height="26" rx="13" fill="${T.railSoft}" opacity="${T.id === 'night' ? 0.35 : 0.7}"/><rect x="-20" y="${y}" width="1640" height="12" rx="6" fill="${T.rail}"/><rect x="-20" y="${y + 2}" width="1640" height="4" rx="2" fill="#fff" opacity=".8"/>`;
+}
+export function platform(y) {
+  return `<path d="M-20 1000V${y + 40}A40 40 0 0 1 20 ${y}H1580A40 40 0 0 1 1620 ${y + 40}V1000z" fill="url(#gplat)"/><rect x="0" y="${y}" width="1600" height="10" fill="#fff" opacity="${T.platTop}"/><path d="M30 ${y + 30}H1570" stroke="${T.rail}" stroke-width="9" stroke-linecap="round" stroke-dasharray="44 30" opacity=".8"/>`;
+}
+// 一块没有虚线的地面，数轴站用
+export function ground(y) { return `<path d="M-20 1000V${y + 40}A40 40 0 0 1 20 ${y}H1580A40 40 0 0 1 1620 ${y + 40}V1000z" fill="url(#gplat)"/><rect x="0" y="${y}" width="1600" height="8" fill="#fff" opacity="${T.platTop}"/>`; }
+export function signBoard(x, y, text, z = 1) {
+  return `<g transform="translate(${x} ${y}) scale(${z})"><rect x="-108" y="-96" width="216" height="192" rx="46" fill="${T.led}" opacity=".45"/><rect x="-102" y="-90" width="204" height="180" rx="42" fill="${T.sign}" stroke="${T.led}" stroke-width="6"/><text x="0" y="44" text-anchor="middle" font-family="${NUM}" font-size="${String(text).length > 2 ? 92 : 124}" font-weight="800" fill="#fff">${text}</text></g>`;
+}
+// 十人小队：十个小乘客排成两排，坐在一个圆角的小台子上
+export function pod(x, y, base, badge) {
+  let s = `<g transform="translate(${x} ${y})"><rect x="-112" y="-62" width="224" height="130" rx="40" fill="#fff" stroke="${T.frame}" stroke-width="7"/>`;
+  for (let i = 0; i < 10; i++) s += mini(-80 + (i % 5) * 40, -24 + (i < 5 ? 0 : 50), 17, base + i);
+  if (badge) s += `<circle cx="96" cy="-56" r="34" fill="${T.sign}"/><text x="96" y="-40" text-anchor="middle" font-family="${NUM}" font-size="42" font-weight="800" fill="#fff">10</text>`;
+  return s + `</g>`;
+}
+// 一队乘客：n 个，五个一排，带数字牌
+export function group(x, y, n, base, showNum, hi) {
+  const rows = Math.ceil(n / 5), w = 250, h = 56 + rows * 50;
+  let s = `<g transform="translate(${x} ${y})"><rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="36" fill="#fff" stroke="${hi ? '#FFC233' : T.frame}" stroke-width="${hi ? 12 : 7}"/>`;
+  for (let i = 0; i < n; i++) s += mini(-88 + (i % 5) * 44, -h / 2 + 52 + Math.floor(i / 5) * 50, 19, base + i);
+  if (showNum) s += `<circle cx="${w / 2 - 10}" cy="${-h / 2 + 4}" r="38" fill="${T.sign}"/><text x="${w / 2 - 10}" y="${-h / 2 + 21}" text-anchor="middle" font-family="${NUM}" font-size="${n > 9 ? 40 : 48}" font-weight="800" fill="#fff">${n}</text>`;
+  return s + `</g>`;
+}

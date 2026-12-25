@@ -1,0 +1,275 @@
+// 本地检查：起一个小服务器，用无头浏览器逐站自动玩一遍，截图，报错。
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import chromium from '@sparticuz/chromium';
+import { chromium as pw } from 'playwright-core';
+const here = path.dirname(new URL(import.meta.url).pathname), root = path.join(here, '..', 'site');
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
+const server = http.createServer((req, res) => {
+  const f = path.join(root, req.url === '/' ? 'index.html' : req.url.split('?')[0]);
+  if (!f.startsWith(root) || !fs.existsSync(f)) { res.writeHead(404); res.end(); return; }
+  res.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' }); res.end(fs.readFileSync(f));
+}).listen(0);
+const port = server.address().port;
+const browser = await pw.launch({ args: chromium.args, executablePath: await chromium.executablePath(), headless: true });
+const mode = process.argv[2] || 'shots';
+const errors = [];
+const mk = async (vp, touch) => { const ctx = await browser.newContext({ viewport: vp, hasTouch: touch, deviceScaleFactor: 1 }); const page = await ctx.newPage(); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); }); page.on('pageerror', (e) => errors.push('PAGEERROR ' + e.message)); await page.goto('http://localhost:' + port + '/'); await page.waitForTimeout(600); return page; };
+const out = (n) => path.join(here, '..', 'shots', n + '.png');
+fs.mkdirSync(path.join(here, '..', 'shots'), { recursive: true });
+// 自动答一题：按题型做对的操作
+async function solve(page, wrongFirst) {
+  const info = await page.evaluate(() => { const { P } = window.__game.state(); if (!P || !P.r) return null; const r = P.r; return { kind: r.spec.kind, spec: r.spec, phase: r.phase, done: r.done, ri: P.ri, n: P.n }; });
+  if (!info || info.done) return info;
+  const sp = info.spec;
+  const clickAct = async (sel) => { const h = await page.$(sel); if (h) await h.click({ force: true }); };
+  const choose = async (v) => { const st = await page.evaluate((v) => { const b = document.querySelector(`#acts .choice[data-v="${v}"]`); if (!b) return 'missing'; if (b.disabled) return 'disabled'; b.click(); return 'ok'; }, v); if (st !== 'ok') console.log('  choose', v, st, info.kind, info.phase, JSON.stringify(sp.opts)); };
+  if (info.kind === 'count') { if (info.phase === 'load') { const hs = await page.$$('#world [data-act]'); for (const h of hs) { await h.click({ force: true }).catch(() => {}); await page.waitForTimeout(30); } const left = await page.$$('#world [data-act]'); for (const h of left) await h.click({ force: true }).catch(() => {}); } else { if (wrongFirst) { const w = sp.opts.find((x) => x !== sp.ans); await choose(w); await page.waitForTimeout(100); } await choose(sp.ans); } }
+  else if (info.kind === 'build') { const t = Math.floor(sp.n / 10), u = sp.n % 10; const bs = (await page.$$('#acts .act')).map((h) => ({ click: () => h.evaluate((b) => { if (!b.disabled) b.click(); }) })); if (wrongFirst) { await bs[3].click(); await page.waitForTimeout(100); } for (let k = 0; k < t; k++) await bs[0].click(); for (let k = 0; k < u; k++) await bs[1].click(); await bs[3].click(); }
+  else if (info.kind === 'hop') { let d = sp.b - sp.a; const bs = (await page.$$('#acts .act')).map((h) => ({ click: () => h.evaluate((b) => { if (!b.disabled) b.click(); }) })); while (d >= 10) { await bs[0].click(); await page.waitForTimeout(60); d -= 10; } while (d > 0) { await bs[1].click(); await page.waitForTimeout(60); d--; } }
+  else if (info.kind === 'compare') { const big = sp.x > sp.y ? 0 : 1; const k = sp.ask === 'more' ? big : 1 - big; if (wrongFirst) { await clickAct(`#world [data-act="pick"][data-k="${1 - k}"] rect[fill-opacity]`); await page.waitForTimeout(100); } await page.evaluate((k) => { const g = document.querySelector(`#world [data-act="pick"][data-k="${k}"]`); g.dispatchEvent(new MouseEvent('click', { bubbles: true })); }, k); }
+  else if (info.kind === 'board') { if (info.phase === 'fill') await choose(10 - (sp.a % 10)); else if (info.phase === 'load') { for (let k = 0; k < 12; k++) { const ok = await page.evaluate(() => { const g = document.querySelector('#world [data-act="on"]'); if (!g) return false; g.dispatchEvent(new MouseEvent('click', { bubbles: true })); return true; }); if (!ok) break; } } else await choose(sp.ans); }
+  else if (info.kind === 'alight') { if (info.phase === 'bell') { const bs = (await page.$$('#acts .act')).map((h) => ({ click: () => h.evaluate((b) => { if (!b.disabled) b.click(); }) })); for (let k = 0; k < sp.b; k++) await bs[0].click(); await bs[2].click(); } else await choose(sp.ans); }
+  else if (info.kind === 'fact' || info.kind === 'ask') { if (wrongFirst) { const w = sp.opts.find((x) => x !== sp.ans); await choose(w); await page.waitForTimeout(100); } await choose(sp.ans); }
+  else if (info.kind === 'three') { if (info.phase !== 'ask') { const g = sp.g; let pair = [0, 1]; for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) if ((g[i] + g[j]) % 10 === 0) pair = [i, j]; const order = [...pair, [0, 1, 2].find((x) => !pair.includes(x))]; for (const k of order) { await page.evaluate((k) => { const q = document.querySelector(`#world [data-act="grp"][data-k="${k}"]`); if (q) q.dispatchEvent(new MouseEvent('click', { bubbles: true })); }, k); await page.waitForTimeout(40); } } else await choose(sp.ans); }
+  else {
+    // 新玩法：都在画面里点。wrongFirst 时先点一个错的
+    const tap = (act, k) => page.evaluate(([act, k]) => { const g = document.querySelector(`#world [data-act="${act}"][data-k="${k}"]`); if (!g) return false; g.dispatchEvent(new MouseEvent('click', { bubbles: true })); return true; }, [act, k]);
+    if (info.kind === 'tunnel' || info.kind === 'fish' || info.kind === 'fix') {
+      const act = { tunnel: 'tun', fish: 'fish', fix: 'plank' }[info.kind];
+      if (wrongFirst) { await tap(act, sp.opts.findIndex((x) => x !== sp.ans)); await page.waitForTimeout(120); }
+      await tap(act, sp.opts.indexOf(sp.ans));
+    } else if (info.kind === 'eq') {
+      if (info.phase === 'count') { for (let k = 0; k < sp.g; k++) { await tap('box', k); await page.waitForTimeout(40); } } else { if (wrongFirst) { await choose(sp.opts.find((x) => x !== sp.ans)); await page.waitForTimeout(100); } await choose(sp.ans); }
+    } else if (info.kind === 'share') {
+      if (info.phase === 'deal') { if (wrongFirst) { for (let k = 0; k < sp.n; k++) await tap('car', k < sp.n - 1 ? k % sp.g : (k + 1) % sp.g); await page.waitForTimeout(150); const st = await page.evaluate(() => window.__game.state().P.r.cars); const hi = st.indexOf(Math.max(...st)), lo = st.indexOf(Math.min(...st)); await tap('car', hi); await tap('car', lo); } else for (let k = 0; k < sp.n; k++) { await tap('car', k % sp.g); } } else { if (wrongFirst) { await choose(sp.opts.find((x) => x !== sp.ans)); await page.waitForTimeout(100); } await choose(sp.ans); }
+    } else if (info.kind === 'grp') {
+      if (info.phase === 'call') { for (let k = 0; k < sp.ans; k++) { await page.evaluate(() => { const b = document.querySelector('#b-call'); if (b) b.click(); }); await page.waitForTimeout(60); } } else { if (wrongFirst) { await choose(sp.opts.find((x) => x !== sp.ans)); await page.waitForTimeout(100); } await choose(sp.ans); }
+    } else if (info.kind === 'figs') {
+      if (wrongFirst) { await tap('fig', sp.items.findIndex((x) => !x.ok)); await page.waitForTimeout(120); }
+      await tap('fig', sp.items.findIndex((x) => x.ok));
+    } else if (info.kind === 'paint') {
+      if (wrongFirst) { await page.evaluate(() => document.querySelector('#b-ok').click()); await page.waitForTimeout(120); }
+      for (let k = 0; k < sp.need; k++) await tap('part', k);
+      await page.evaluate(() => document.querySelector('#b-ok').click());
+    } else if (info.kind === 'join') {
+      if (wrongFirst) { await choose(sp.opts.find((x) => x !== sp.ans)); await page.waitForTimeout(100); } await choose(sp.ans);
+    } else if (info.kind === 'pad') {
+      if (wrongFirst) { await tap('key', (sp.ans + 1) % 10); await tap('key', -2); await page.waitForTimeout(120); }
+      for (const d of String(sp.ans)) await tap('key', d);
+      await tap('key', -2);
+    } else if (info.kind === 'order') {
+      const sorted = sp.nums.slice().sort((x, y) => (sp.desc ? y - x : x - y));
+      if (wrongFirst) { await tap('ord', sp.nums.indexOf(sorted[sorted.length - 1])); await page.waitForTimeout(120); }
+      for (const v of sorted) { await tap('ord', sp.nums.indexOf(v)); await page.waitForTimeout(60); }
+    } else if (info.kind === 'ticket') {
+      if (wrongFirst) { await tap('tick', sp.tix.findIndex((x) => !x.ok)); await page.waitForTimeout(120); }
+      for (let k = 0; k < sp.tix.length; k++) if (sp.tix[k].ok) { await tap('tick', k); await page.waitForTimeout(60); }
+    } else if (info.kind === 'pair') {
+      const left = sp.nums.map((v, k) => k);
+      if (wrongFirst) { const i = 0, j = left.find((k) => k !== 0 && sp.nums[k] + sp.nums[0] !== sp.sum); if (j != null) { await tap('pair', i); await tap('pair', j); await page.waitForTimeout(120); } }
+      while (left.length) { const i = left.shift(), jx = left.findIndex((k) => sp.nums[k] + sp.nums[i] === sp.sum), j = left.splice(jx, 1)[0]; await tap('pair', i); await page.waitForTimeout(40); await tap('pair', j); await page.waitForTimeout(60); }
+    }
+  }
+  return info;
+}
+if (mode === 'games') {
+  // 六种新玩法各截两张：刚出题、答对之后；再各截一张答错两次后的提示
+  const page = await mk({ width: 1280, height: 800 }, false);
+  for (let k = 0; k < +(process.argv[3] || 0); k++) { await page.click('#b-skin'); await page.waitForTimeout(250); }
+  const where = { fix: [0, 2], fish: [0, 3], ticket: [1, 1], tunnel: [2, 3], order: [3, 1], pair: [7, 0], fishcard: [5, 4], ticketsub: [6, 4], tunnel3: [11, 4] };
+  for (const [nm, [st, ri]] of Object.entries(where)) {
+    await page.evaluate(([st, ri]) => { window.__game.startStation(st); const { P } = window.__game.state(); P.warm = false; P.n = P.st.rounds; P.ri = ri; window.__game.nextRound(); }, [st, ri]);
+    await page.waitForTimeout(900); await page.screenshot({ path: out('g-' + nm + '-1') });
+    await solve(page, true); await page.waitForTimeout(500); await page.screenshot({ path: out('g-' + nm + '-2') });
+  }
+  for (const [nm, [st, ri]] of Object.entries({ fix: [0, 2], tunnel: [2, 3], pair: [7, 0] })) {
+    await page.evaluate(([st, ri]) => { window.__game.startStation(st); const { P } = window.__game.state(); P.warm = false; P.n = P.st.rounds; P.ri = ri; window.__game.nextRound(); }, [st, ri]);
+    await page.waitForTimeout(700);
+    await page.evaluate(() => { const { P } = window.__game.state(); const sp = P.r.spec; const act = { tunnel: 'tun', fix: 'plank', pair: 'pair' }[sp.kind]; const tap = (k) => document.querySelector(`#world [data-act="${act}"][data-k="${k}"]`)?.dispatchEvent(new MouseEvent('click', { bubbles: true })); if (sp.kind === 'pair') { for (let rep = 0; rep < 2; rep++) { const j = sp.nums.findIndex((v, k) => k !== 0 && v + sp.nums[0] !== sp.sum); tap(0); tap(j); } } else sp.opts.forEach((v, k) => { if (v !== sp.ans) tap(k); }); });
+    await page.waitForTimeout(500); await page.screenshot({ path: out('g-' + nm + '-hint') });
+  }
+}
+if (mode === 'shots') {
+  const page = await mk({ width: 1280, height: 800 }, false);
+  await page.screenshot({ path: out('home') });
+  const from = +(process.argv[4] || 0), to = +(process.argv[5] || 20);
+  for (let i = from; i < to; i++) {
+    await page.evaluate((i) => window.__game.startStation(i), i);
+    await page.waitForTimeout(900);
+    if (i >= 2 && i !== 4 && i !== 12) { await solve(page, false); await page.waitForTimeout(2300); }
+    await page.screenshot({ path: out('s' + (i + 1) + 'a') });
+    // 做到这一题的中间状态再截一张
+    const info = await solve(page, false); await page.waitForTimeout(500);
+    await page.screenshot({ path: out('s' + (i + 1) + 'b') });
+    console.log(i + 1, info && info.kind, JSON.stringify(info && info.spec.show));
+  }
+} else if (mode === 'full') {
+  const page = await mk({ width: 1024, height: 768 }, true);
+  if (process.argv[3] === 'en') { await page.click('#b-lang'); await page.waitForTimeout(1500); }
+  const from = +(process.argv[4] || 0), to = +(process.argv[5] || 20);
+  for (let i = from; i < to; i++) {
+    await page.evaluate((i) => window.__game.startStation(i), i);
+    await page.waitForTimeout(700);
+    let guard = 0, kinds = new Set();
+    while (guard++ < 80) {
+      const scr = await page.evaluate(() => window.__game.state().screen);
+      if (scr === 'result') break;
+      const info = await solve(page, guard % 5 === 0);
+      if (info) kinds.add(info.kind);
+      await page.waitForTimeout(info && info.done ? 400 : 250);
+    }
+    const res = await page.evaluate(() => { const { S, screen } = window.__game.state(); return { screen, stars: S.stars, open: S.open }; });
+    console.log('station', i + 1, [...kinds].join(','), JSON.stringify(res), 'steps', guard);
+    if (i === 0) await page.screenshot({ path: out('result') });
+  }
+  console.log('voice', await page.evaluate(() => ({ clips: window.__game.clipCount(), missing: window.__game.voiceMissing })));
+  await page.evaluate(() => { document.querySelector('#r-home').click(); }); await page.waitForTimeout(300);
+  await page.screenshot({ path: out('home-after') });
+  await page.click('#h-parents'); await page.waitForTimeout(200); await page.screenshot({ path: out('parents') });
+  await page.click('#p-close'); await page.click('#h-garage'); await page.waitForTimeout(200); await page.screenshot({ path: out('garage') });
+}
+if (mode === 'new') {   // 第 14、15 章每种玩法各截一张：刚开始、做到一半、答错两次以后
+  const page = await mk(process.env.PHONE ? { width: 390, height: 844 } : { width: 1280, height: 800 }, !!process.env.PHONE);
+  for (let k = 0; k < +(process.argv[3] || 0); k++) { await page.click('#b-skin'); await page.waitForTimeout(100); }
+  const lvl = +(process.argv[4] || 2), seen = new Set();
+  for (const st of [13, 14, 15, 17, 18, 19]) {
+    await page.evaluate((st) => window.__game.startStation(st), st); await page.waitForTimeout(500);
+    for (let k = 0; k < 9; k++) {
+      await page.evaluate((lvl) => { const P = window.__game.state().P; if (P) { P.lvl = lvl; P.streak = 0; } }, lvl);
+      const info = await page.evaluate(() => { const { P } = window.__game.state(); return P && P.r ? { kind: P.r.spec.kind, ask: P.r.spec.ask, phase: P.r.phase, direct: P.r.spec.direct, warm: P.r.spec.warm } : null; });
+      if (!info) break;
+      const id = info.kind + (info.ask ? '-' + info.ask : '') + (info.direct ? '-direct' : '');
+      if (!seen.has(id) && !info.warm && ['eq', 'share', 'grp', 'figs', 'paint', 'join'].includes(info.kind)) {
+        seen.add(id); await page.waitForTimeout(700); await page.screenshot({ path: out((process.env.PHONE ? 'p' : 'n') + '-' + id + '-1') });
+        const tapk = (act, k) => page.evaluate(([act, k]) => { const g = document.querySelector(`#world [data-act="${act}"][data-k="${k}"]`); if (g) g.dispatchEvent(new MouseEvent('click', { bubbles: true })); }, [act, k]);
+        if (info.kind === 'eq' && !info.direct) { await tapk('box', 0); await tapk('box', 1); }
+        else if (info.kind === 'share' && !info.direct) { for (let q = 0; q < 60; q++) await tapk('car', 0); }
+        else if (info.kind === 'grp' && !info.direct) { await page.evaluate(() => document.querySelector('#b-call').click()); }
+        else if (info.kind === 'figs') { const bad = await page.evaluate(() => window.__game.state().P.r.spec.items.map((x, i) => (x.ok ? -1 : i)).filter((i) => i >= 0)); await tapk('fig', bad[0]); await page.waitForTimeout(200); await tapk('fig', bad[1]); }
+        else if (info.kind === 'paint') { await tapk('part', 0); await page.evaluate(() => { const P = window.__game.state().P; if (P.r.spec.need === 1) { document.querySelector('#world [data-act="part"][data-k="1"]').dispatchEvent(new MouseEvent('click', { bubbles: true })); } }); }
+        else { await page.evaluate(() => { const b = [...document.querySelectorAll('#acts .choice')]; const P = window.__game.state().P; const w = b.filter((x) => +x.dataset.v !== P.r.spec.ans); w[0].click(); w[1] && w[1].click(); }); }
+        await page.waitForTimeout(600); await page.screenshot({ path: out((process.env.PHONE ? 'p' : 'n') + '-' + id + '-2') }); console.log(id, await page.evaluate(() => window.__game.lastText()));
+        if (info.kind === 'share' && !info.direct) { await page.evaluate(() => { const P = window.__game.state().P; const r = P.r; }); }
+      }
+      // 往下做完这一题
+      for (let q = 0; q < 4; q++) { const i2 = await solve(page, false); if (!i2 || i2.done) break; await page.waitForTimeout(250); }
+      await page.waitForTimeout(1900);
+    }
+  }
+  await page.evaluate(() => document.querySelector('#b-home').click()); await page.waitForTimeout(400); await page.screenshot({ path: out((process.env.PHONE ? 'p' : 'n') + '-home') });
+}
+if (mode === 'pad') {
+  const page = await mk({ width: 1280, height: 800 }, false);
+  for (const [st, name] of [[7, 'add'], [2, 'near']]) {
+    await page.evaluate((st) => { window.__game.startStation(st); }, st); await page.waitForTimeout(500);
+    for (let k = 0; k < 14; k++) {
+      await page.evaluate(() => { const P = window.__game.state().P; if (P) { P.lvl = 3; P.streak = 0; } });
+      const info = await page.evaluate(() => { const { P } = window.__game.state(); return P && P.r ? { kind: P.r.spec.kind, card: P.r.spec.card, say: window.__game.lastText() } : null; });
+      if (!info) break;
+      if (info.kind === (name === 'add' ? 'pad' : 'fish') && (name === 'add' || !info.card)) {
+        await page.waitForTimeout(500); await page.screenshot({ path: out('pad-' + name + '-1') }); console.log(name, info.say);
+        if (name === 'add') { for (let w = 0; w < 2; w++) { await page.evaluate(() => { const c = (k) => document.querySelector(`#world [data-act="key"][data-k="${k}"]`).dispatchEvent(new MouseEvent('click', { bubbles: true })); c(1); c(-2); }); await page.waitForTimeout(400); } await page.screenshot({ path: out('pad-add-2') }); console.log('after two misses:', await page.evaluate(() => window.__game.lastText())); }
+        break;
+      }
+      await solve(page, false); await page.waitForTimeout(1900);
+    }
+  }
+}
+if (mode === 'extra') {
+  const page = await mk({ width: 1280, height: 800 }, false);
+  await page.evaluate(() => window.__game.startStation(0)); await page.waitForTimeout(800);
+  await page.evaluate(() => { window.__game.state().P.combo = 5; document.querySelector('#b-express').disabled = false; }); 
+  await page.evaluate(() => window.__game.express()); await page.waitForTimeout(1300);
+  await page.screenshot({ path: out('express') });
+  await page.waitForTimeout(2600);
+  await page.evaluate(() => window.__game.startRide(1)); await page.waitForTimeout(1500);
+  await page.mouse.move(600, 400); await page.mouse.down(); await page.waitForTimeout(1200);
+  await page.screenshot({ path: out('ride') });
+  await page.mouse.up(); await page.waitForTimeout(12500);
+  console.log('after ride:', await page.evaluate(() => { const { screen, S, P } = window.__game.state(); return { screen, stars: S.stars, st: P && P.i }; }));
+  // 英文
+  await page.evaluate(() => window.__game.startStation(6)); await page.waitForTimeout(600);
+  await solve(page, false); await page.waitForTimeout(2300);
+  await page.click('#b-lang'); await page.waitForTimeout(300);
+  await page.screenshot({ path: out('en-alight') });
+  await page.evaluate(() => document.querySelector('#b-home').click()); await page.waitForTimeout(300);
+  await page.screenshot({ path: out('en-home') });
+  await page.evaluate(() => window.__game.startStation(3)); await page.waitForTimeout(600);
+  await solve(page, false); await page.waitForTimeout(2300);
+  await page.evaluate(() => { const P = window.__game.state().P; P.lvl = 3; }); 
+  for (let k = 0; k < 2; k++) { await solve(page, false); await page.waitForTimeout(2300); }
+  await page.screenshot({ path: out('en-compare-hidden') });
+  await page.evaluate(() => window.__game.startStation(2)); await page.waitForTimeout(600);
+  await solve(page, false); await page.waitForTimeout(2300);
+  await page.screenshot({ path: out('en-hop') });
+  // 竖着拿的手机
+  const ph = await mk({ width: 390, height: 844 }, true);
+  await ph.screenshot({ path: out('phone-home') });
+  await ph.evaluate(() => window.__game.startStation(0)); await ph.waitForTimeout(900);
+  await ph.screenshot({ path: out('phone-s1') });
+  const box = await ph.evaluate(() => { const b = document.querySelector('#world [data-act] rect[fill-opacity]').getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height)]; });
+  console.log('phone tap target px (portrait, rotated):', box);
+  // 平板点按区域
+  const pad = await mk({ width: 1024, height: 768 }, true);
+  await pad.evaluate(() => window.__game.startStation(0)); await pad.waitForTimeout(900);
+  console.log('ipad tap targets px:', await pad.evaluate(() => [...document.querySelectorAll('#world [data-act] rect[fill-opacity]')].slice(0, 3).map((e) => { const b = e.getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height)]; })));
+}
+if (mode === 'skins') {
+  // 四套皮肤：首页、数数、大步小步、比一比、加法、特快、接星星，各截一张
+  const page = await mk({ width: 1280, height: 800 }, false);
+  const ids = ['space', 'cloud', 'city', 'night'];
+  for (let k = 0; k < 4; k++) {
+    await page.evaluate(() => window.__game.startStation(-1)).catch(() => {});
+    await page.click('#b-home', { force: true }).catch(() => {});
+    await page.waitForTimeout(300);
+    if (k) { await page.click('#b-skin'); await page.waitForTimeout(400); }
+    const id = await page.evaluate(() => window.__game.state().S.skin);
+    await page.waitForTimeout(1900);
+    await page.screenshot({ path: out('k-' + id + '-home') });
+    for (const [i, nm] of [[0, 'count'], [2, 'hop'], [3, 'cmp'], [5, 'board'], [8, 'fact']]) {
+      await page.evaluate((i) => window.__game.startStation(i), i); await page.waitForTimeout(1000);
+      if (i >= 2) { await solve(page, false); await page.waitForTimeout(2400); }
+      await page.screenshot({ path: out('k-' + id + '-' + nm) });
+    }
+    await page.evaluate(() => { const { P } = window.__game.state(); P.combo = 5; window.__game.express(); }); await page.waitForTimeout(1300);
+    await page.screenshot({ path: out('k-' + id + '-express') });
+    await page.waitForTimeout(2600);
+    await page.evaluate(() => window.__game.startRide(1)); await page.waitForTimeout(2500);
+    await page.screenshot({ path: out('k-' + id + '-ride') });
+    await page.click('#b-home', { force: true }).catch(() => {}); await page.waitForTimeout(300);
+    console.log('skin', id);
+  }
+  // 换皮肤时正在玩：不该打断这一题
+  await page.evaluate(() => window.__game.startStation(5)); await page.waitForTimeout(900);
+  const before = await page.evaluate(() => window.__game.lastText());
+  await page.click('#b-skin'); await page.waitForTimeout(500);
+  const after = await page.evaluate(() => ({ t: window.__game.lastText(), skin: window.__game.state().S.skin, sc: window.__game.state().screen }));
+  console.log('mid-play switch', before === after.t, after);
+}
+if (mode === 'reveal') {
+  const page = await mk({ width: 1280, height: 800 }, false);
+  await page.evaluate(() => { window.__game.startStation(0); }); await page.waitForTimeout(700);
+  await page.evaluate(() => { const P = window.__game.state().P; P.lvl = 3; P.ri = 1; }); 
+  await solve(page, false); await page.waitForTimeout(2300);
+  for (let k = 0; k < 6; k++) { const ok = await page.evaluate(() => { const g = document.querySelector('#world [data-act]'); if (!g) return false; g.dispatchEvent(new MouseEvent('click', { bubbles: true })); return true; }); if (!ok) break; await page.waitForTimeout(40); }
+  for (let k = 0; k < 14; k++) await page.evaluate(() => { const g = document.querySelector('#world [data-act]'); if (g) g.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+  await page.waitForTimeout(300);
+  const sp = await page.evaluate(() => window.__game.state().P.r.spec);
+  const wrong = sp.opts.filter((x) => x !== sp.ans);
+  for (const w of wrong) { await page.evaluate((w) => document.querySelector(`#acts .choice[data-v="${w}"]`).click(), w); await page.waitForTimeout(300); }
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: out('reveal') });
+  console.log('reveal spec', sp.show, 'mistakes', await page.evaluate(() => window.__game.state().S.mist.length));
+  // 加一站：双胞胎
+  await page.evaluate(() => { window.__game.startStation(5); }); await page.waitForTimeout(700);
+  await solve(page, false); await page.waitForTimeout(2300);
+  await page.evaluate(() => { const P = window.__game.state().P; P.lvl = 3; });
+  for (let k = 0; k < 3; k++) { await solve(page, false); await page.waitForTimeout(300); }
+  await page.waitForTimeout(2300);
+  await page.screenshot({ path: out('twins') });
+  console.log('twins spec', JSON.stringify(await page.evaluate(() => window.__game.state().P.r.spec)));
+}
+console.log('errors:', errors);
+await browser.close(); server.close();

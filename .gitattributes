@@ -1,0 +1,2 @@
+# 语音数据是生成的：不显示逐行差异，不计入语言统计
+site/voice/*.js -diff linguist-generated

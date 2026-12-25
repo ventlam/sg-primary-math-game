@@ -1,0 +1,19 @@
+{
+  "name": "sg-primary-math-game",
+  "version": "0.1.0",
+  "description": "数字列车：按新加坡小学数学一年级的顺序做的中英双语网页数学游戏",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node serve.mjs",
+    "test": "node --test test/questions.test.mjs test/i18n.test.mjs test/voice.test.mjs",
+    "play": "node tools/play.mjs full zh 0 20 && node tools/play.mjs full en 0 20",
+    "rides": "node tools/ridetest.mjs desk && node tools/ridetest.mjs phone 3"
+  },
+  "devDependencies": {
+    "@sparticuz/chromium": "^158.0.1",
+    "playwright-core": "^1.66.1"
+  }
+}

@@ -1,0 +1,28 @@
+# 用 Whisper small 把每段英文语音听一遍，和原句对不上就列出来。用法：python3 wcheck.py <voice 目录下的 en-*.js 或 part-*.json> ...
+import sys, json, re, base64, subprocess
+import numpy as np
+sys.path.insert(0, '/home/user/zw/en')
+from faster_whisper import WhisperModel
+ONES = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split()
+TENS = {20: 'twenty', 30: 'thirty', 40: 'forty'}
+def words(n):
+    n = int(n)
+    if n < 20: return ONES[n]
+    if n >= 50: return str(n)
+    t, u = divmod(n, 10); return TENS[t * 10] + (' ' + ONES[u] if u else '')
+def nrm(t):
+    t = re.sub(r'\d+', lambda m: words(m.group()), t.lower().replace('-', ' ')); t = re.sub(r"[^a-z ]", ' ', t)
+    return ' '.join(t.split()).replace('carriages', 'carriage').replace('okay', 'ok')
+m = WhisperModel('/home/user/zw/wh/model', device='cpu', compute_type='int8', cpu_threads=int(sys.argv[1]))
+bad = []; n = 0
+for f in sys.argv[2:]:
+    s = open(f, encoding='utf-8').read(); d = json.loads(s[s.index('export default ') + 15:].rstrip().rstrip(';')) if f.endswith('.js') else json.load(open(f))
+    for t, v in d.items():
+        b = v if isinstance(v, str) else v[0]
+        raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', 'pipe:0', '-f', 's16le', '-ac', '1', '-ar', '16000', '-'], input=base64.b64decode(b), capture_output=True, check=True).stdout
+        y = np.frombuffer(raw, '<i2').astype(np.float32) / 32768; y = np.concatenate([np.zeros(4800, np.float32), y, np.zeros(8000, np.float32)])
+        segs, _ = m.transcribe(y, language='en', beam_size=3, condition_on_previous_text=False, without_timestamps=True)
+        heard = ' '.join(x.text for x in segs); n += 1
+        if nrm(heard) != nrm(t): bad.append((t, heard.strip()))
+print('checked', n, 'differ', len(bad))
+for b in bad: print(' ', b)
