@@ -329,7 +329,7 @@ const K = {
         s += `<g class="tap" data-act="box" data-k="${i}"><g ${on || r.phase !== 'count' ? '' : `class="bob" style="animation-delay:${i * 0.12}s"`}>${box(x0 + i * w, k, k, i * 10, { hi: on && !r.done, num })}</g>${hit(x0 + i * w - w / 2, 430, w, 190)}</g>`;
       }
       const sum = Array(shown).fill(k).join(' + ');
-      s += numCard(r.done ? sum + ' = ' + ans : shown === g ? sum + ' = ?' : shown ? sum : '?', 290);
+      s += numCard(r.done ? sum + ' = ' + ans : shown === g ? sum + ' = ?' : shown ? sum : '?', 312);
       el.world.innerHTML = s;
     },
     act(r, a, i) {
@@ -416,9 +416,9 @@ const K = {
   pad: {
     start(r) { r.val = ''; say([r.spec.sayk, ['padGo']]); el.acts.innerHTML = ''; },
     draw(r) {
-      let s = ground(470) + numCard(r.spec.card + ' = ' + (r.done ? r.spec.ans : r.val || '?'), 300);
-      if (r.reveal && !r.done) s += `<g class="pop"><rect x="1270" y="218" width="200" height="140" rx="60" fill="#FFC233"/><text x="1370" y="324" text-anchor="middle" font-family="${NUM}" font-size="100" font-weight="800" fill="#232A7A">${r.spec.ans}</text></g>`;
-      const key = (x, y, w, label, k, fill, ink) => `<g class="tap ${r.bad === k ? 'shake' : ''}" data-act="key" data-k="${k}"><rect x="${x}" y="${y + 12}" width="${w}" height="150" rx="46" fill="${T.frame}" opacity=".35"/><rect x="${x}" y="${y}" width="${w}" height="150" rx="46" fill="${fill}"/><text x="${x + w / 2}" y="${y + 108}" text-anchor="middle" font-family="${NUM}" font-size="96" font-weight="800" fill="${ink}">${label}</text>${hit(x - 8, y - 8, w + 16, 176)}</g>`;
+      let s = ground(470) + numCard(r.spec.card + ' = ' + (r.done ? r.spec.ans : r.val || '?'), 334);
+      if (r.reveal && !r.done) s += `<g class="pop"><rect x="1270" y="252" width="200" height="140" rx="60" fill="#FFC233"/><text x="1370" y="358" text-anchor="middle" font-family="${NUM}" font-size="100" font-weight="800" fill="#232A7A">${r.spec.ans}</text></g>`;
+      const key = (x, y, w, label, k, fill, ink) => `<g class="tap ${r.bad === k ? 'shake' : ''}" data-act="key" data-k="${k}"><rect x="${x}" y="${y + 12}" width="${w}" height="150" rx="46" fill="${T.frame}" opacity=".35"/><rect x="${x}" y="${y}" width="${w}" height="150" rx="46" fill="${fill}" stroke="${T.edge}" stroke-width="5"/><text x="${x + w / 2}" y="${y + 108}" text-anchor="middle" font-family="${NUM}" font-size="96" font-weight="800" fill="${ink}">${label}</text>${hit(x - 8, y - 8, w + 16, 176)}</g>`;
       [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].forEach((d, i) => { s += key(250 + (i % 5) * 180, 560 + Math.floor(i / 5) * 190, 160, d, d, '#fff', '#232A7A'); });
       s += key(1170, 560, 200, '←', -1, '#EEF0FF', '#232A7A') + (r.done ? '' : key(1170, 750, 200, '✓', -2, r.val ? '#2FD3B0' : '#DADFF5', '#fff'));
       el.world.innerHTML = s;
@@ -587,11 +587,12 @@ function finishStation() {
 function express() {
   if (!P || P.combo < 5 || el.stage.classList.contains('express')) return;
   P.combo = 0; S.stars += 5; save(); refreshTop(); A.sfx('express');
-  let s = `<rect width="1600" height="1000" fill="#141A5C" opacity=".86"/>`;
-  for (let k = 0; k < 40; k++) s += sparkle(R(20, 1580), R(20, 620), 0.3 + Math.random() * 0.7);
+  const vw = view();
+  let s = `<rect x="-1400" y="-3000" width="4400" height="4000" fill="#141A5C" opacity=".86"/>`;
+  for (let k = 0; k < 40; k++) s += sparkle(R(Math.round(vw.x0) + 20, Math.round(vw.x1) - 20), R(Math.round(Math.max(vw.y0, -400)) + 20, 620), 0.3 + Math.random() * 0.7);
   el.night.innerHTML = s;
   let f = '';
-  for (let k = 0; k < 14; k++) f += `<rect class="streak" style="animation-delay:${(k * 0.11).toFixed(2)}s" x="1700" y="${R(180, 640)}" width="${R(160, 420)}" height="${R(6, 14)}" rx="7" fill="${k % 3 ? '#7FF4FF' : '#FFF6C9'}"/>`;
+  for (let k = 0; k < 14; k++) f += `<rect class="streak" style="animation-delay:${(k * 0.11).toFixed(2)}s" x="${Math.round(vw.x1) + 100}" y="${R(180, 640)}" width="${R(160, 420)}" height="${R(6, 14)}" rx="7" fill="${k % 3 ? '#7FF4FF' : '#FFF6C9'}"/>`;
   for (let k = 0; k < 12; k++) f += `<g transform="translate(800 600)"><g class="burst" style="animation-delay:${(0.2 + k * 0.12).toFixed(2)}s;--dx:${R(-500, 500)}px;--dy:${R(-520, -180)}px">${star(0, 0, R(20, 40))}</g></g>`;
   el.fx.innerHTML = f;
   el.stage.classList.add('express'); toast('+5 ★');
@@ -600,10 +601,18 @@ function express() {
 
 /* ───────── 站和站之间：六种小游戏轮着来，走过一轮再来就难一点 ───────── */
 let ride = null, rideCtl = null;
+// 画面铺满窗口：设计稿是 1600×1000，贴着窗口的下边居中放；窗口更宽，两边多看到一截，窗口更高，上面多看到一截天。
+// view() 说的是窗口里现在看得见画面的哪一块（用画面里的坐标）
+function view() {
+  const w = el.stage.clientWidth || 1600, h = el.stage.clientHeight || 1000, u = Math.min(w / 1600, h / 1000);
+  const x0 = -(w / u - 1600) / 2;
+  return { x0, x1: 1600 - x0, y0: 1000 - h / u, u };
+}
 function pt(e) {
-  const r = el.stage.getBoundingClientRect(), m = getComputedStyle(el.stage).transform.split(',');
-  const turned = m.length > 4 && Math.abs(parseFloat(m[1])) > 0.5;
-  return turned ? { x: (e.clientY - r.top) / r.height * 1600, y: (r.right - e.clientX) / r.width * 1000 } : { x: (e.clientX - r.left) / r.width * 1600, y: (e.clientY - r.top) / r.height * 1000 };
+  const r = el.stage.getBoundingClientRect(), m = getComputedStyle(el.stage).transform.split(','), v = view();
+  const turned = m.length > 4 && Math.abs(parseFloat(m[1])) > 0.5;   // 竖着拿的手机，画面转了四分之一圈
+  const lx = turned ? e.clientY - r.top : e.clientX - r.left, ly = turned ? r.right - e.clientX : e.clientY - r.top;
+  return { x: v.x0 + lx / v.u, y: v.y0 + ly / v.u };
 }
 function stopRide() { if (rideCtl) { rideCtl.stop(); rideCtl = null; } ride = null; }
 function startRide(nextI, force) {
@@ -615,7 +624,7 @@ function startRide(nextI, force) {
   say(more ? [[RD.KEY[kind]], [RD.KEY[kind] + '2']] : RD.KEY[kind]);
   let got = 0;
   rideCtl = RD[kind]({
-    world: el.world, fx: el.fx, stage: el.stage, pt, lvl, alive: () => my === tok, sfx: A.sfx, wake: A.initAudio,
+    world: el.world, fx: el.fx, stage: el.stage, pt, view, lvl, alive: () => my === tok, sfx: A.sfx, wake: A.initAudio,
     add: (n) => { got = Math.max(0, got + n); el.stars.textContent = '★ ' + (S.stars + got); },
     done: () => { stopRide(); S.stars += got; save(); el.fx.innerHTML = ''; say('rideDone'); el.steam.style.visibility = ''; later(() => startStation(nextI), 1700); },
   });
@@ -635,9 +644,9 @@ function starRide(nextI, lvl) {
     ride.y += ((ride.up ? 1 : 0) - ride.y) * Math.min(1, dt * 7);
     rt.setAttribute('transform', `translate(0 ${(-ride.y * 330).toFixed(1)})`);
     ride.spawn -= dt;
-    if (ride.spawn <= 0 && ride.t < 12) { ride.spawn = (0.42 + Math.random() * 0.35) * 560 / sp; ride.stars.push({ x: 1700, lane: Math.random() < 0.5 ? 0 : 1, big: Math.random() < 0.15 }); }
-    let s = '', off = (ride.t * sp) % 160, tk = '';
-    for (let k = 0; k < 12; k++) tk += `<rect x="${k * 160 - off}" y="822" width="70" height="8" rx="4" fill="#fff" opacity=".8"/>`;
+    if (ride.spawn <= 0 && ride.t < 12) { ride.spawn = (0.42 + Math.random() * 0.35) * 560 / sp; ride.stars.push({ x: view().x1 + 100, lane: Math.random() < 0.5 ? 0 : 1, big: Math.random() < 0.15 }); }
+    let s = '', off = (ride.t * sp) % 160, tk = ''; const vw = view();
+    for (let k = Math.floor(vw.x0 / 160); k < vw.x1 / 160 + 1; k++) tk += `<rect x="${k * 160 - off}" y="822" width="70" height="8" rx="4" fill="#fff" opacity=".8"/>`;
     ticks.innerHTML = tk;
     for (const st of ride.stars) {
       st.x -= sp * dt;
@@ -645,7 +654,7 @@ function starRide(nextI, lvl) {
       if (!st.hit && st.x > 330 && st.x < 560 && Math.abs(ride.y - st.lane) < 0.38) { st.hit = true; ride.got += st.big ? 3 : 1; A.sfx('star'); el.stars.textContent = '★ ' + (S.stars + ride.got); }
       if (!st.hit) s += star(st.x, sy, st.big ? 54 : 36);
     }
-    ride.stars = ride.stars.filter((st) => st.x > -80 && !st.hit);
+    ride.stars = ride.stars.filter((st) => st.x > vw.x0 - 80 && !st.hit);
     el.fx.innerHTML = s;
     if (ride.t > 14) { S.stars += ride.got; save(); el.fx.innerHTML = ''; say('rideDone', { k: ride.got }); el.steam.style.visibility = ''; ride = null; later(() => startStation(nextI), 1700); return; }
     requestAnimationFrame(loop);

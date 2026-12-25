@@ -260,7 +260,7 @@ export function sling(env) {
       let hit = ball.cool > 0; if (hit) ball.cool -= h;
       for (let i = 0; i < 4 && !hit; i++) for (let j = 0; j < cols[i].length; j++) if (Math.abs(ball.x - CX[i]) < B / 2 + RB - 6 && Math.abs(ball.y - cols[i][j].y) < B / 2 + RB - 6) { knock(i, j); hit = true; break; }
       if (ball.y > GY - RB) { ball.y = GY - RB; ball.b++; ball.vy = -Math.abs(ball.vy) * 0.42; ball.vx *= 0.62; if (ball.b > 2 || Math.abs(ball.vx) < 70) ball = null; }
-      if (ball && (ball.x > 1700 || ball.x < -100)) ball = null;
+      if (ball && (ball.x > env.view().x1 + 100 || ball.x < env.view().x0 - 100)) ball = null;
       if (!ball) wait = 0.35;
     }
     if (!ball && !pending && cols.every((c) => !c.length) && t < 28) { pending = true; setTimeout(() => { if (env.alive()) { tower(); pending = false; } }, 500); }
@@ -287,11 +287,13 @@ export function sling(env) {
 /* ───────── 守车道：小石头滚过来，请乘客上场，用星星把它打碎 ───────── */
 export function guard(env) {
   const LY = [330, 540, 750], X0 = 300, CW = 180, NC = 5, MAX = 3, L = env.lvl;
-  let cells = LY.map(() => Array(NC).fill(null)), rocks = [], shots = [], bits = [], pl = [], tokens = MAX, tk = 0, spawn = 1.6, placed = 0, bump = 0, uid = 0;
+  // 小石头从窗口右边外面滚进来；窗口越宽路越长，第一块就早一点出发
+  const startX = () => Math.max(1690, env.view().x1 + 80);
+  let cells = LY.map(() => Array(NC).fill(null)), rocks = [], shots = [], bits = [], pl = [], tokens = MAX, tk = 0, spawn = Math.max(0.3, 1.6 - (startX() - 1690) / 85), placed = 0, bump = 0, uid = 0;
   const first = R(0, 2);
   const bg = () => {
     let s = '';
-    LY.forEach((y) => { s += `<rect x="270" y="${y - 92}" width="1400" height="184" rx="46" fill="${T.id === 'night' ? '#fff' : '#fff'}" opacity="${T.id === 'night' ? 0.12 : 0.42}"/>`; for (let c = 0; c < NC; c++) s += `<rect x="${X0 + c * CW + 12}" y="${y - 78}" width="${CW - 24}" height="156" rx="34" fill="none" stroke="${T.id === 'night' ? '#fff' : T.inkSoft}" stroke-width="5" stroke-dasharray="14 16" opacity=".6"/>`; });
+    LY.forEach((y) => { s += `<rect x="270" y="${y - 92}" width="3400" height="184" rx="46" fill="${T.id === 'night' ? '#fff' : '#fff'}" opacity="${T.id === 'night' ? 0.12 : 0.42}"/>`; for (let c = 0; c < NC; c++) s += `<rect x="${X0 + c * CW + 12}" y="${y - 78}" width="${CW - 24}" height="156" rx="34" fill="none" stroke="${T.id === 'night' ? '#fff' : T.inkSoft}" stroke-width="5" stroke-dasharray="14 16" opacity=".6"/>`; });
     s += `<rect x="30" y="216" width="216" height="648" rx="60" fill="${T.frame}"/><rect x="30" y="216" width="216" height="60" rx="30" fill="${T.led}" opacity=".9"/>`;
     LY.forEach((y) => { s += `<rect x="70" y="${y - 56}" width="136" height="112" rx="34" fill="${T.lit}"/>`; });
     return s;
@@ -311,10 +313,10 @@ export function guard(env) {
   const stop2 = run(env, 34, (dt, t) => {
     if (tokens < MAX) { tk += dt; if (tk > 2.4) { tk = 0; tokens++; } } else tk = 0;
     spawn -= dt; bump -= dt;
-    if (spawn <= 0 && t < 27) { const big = t > (L > 1 ? 5 : 12) && Math.random() < (L > 1 ? 0.45 : 0.35); rocks.push({ lane: rocks.length || placed ? R(0, 2) : first, x: 1690, hp: big ? 5 : 3, big, rot: 0, v: L > 2 ? rnd(104, 128) : L > 1 ? rnd(90, 112) : rnd(74, 92), fl: 0 }); spawn = L > 2 ? Math.max(1.3, 2.4 - t * 0.05) : L > 1 ? Math.max(1.5, 2.7 - t * 0.05) : Math.max(1.9, 3.3 - t * 0.05); }
+    if (spawn <= 0 && t < 27) { const big = t > (L > 1 ? 5 : 12) && Math.random() < (L > 1 ? 0.45 : 0.35); rocks.push({ lane: rocks.length || placed ? R(0, 2) : first, x: startX(), hp: big ? 5 : 3, big, rot: 0, v: L > 2 ? rnd(104, 128) : L > 1 ? rnd(90, 112) : rnd(74, 92), fl: 0 }); spawn = L > 2 ? Math.max(1.3, 2.4 - t * 0.05) : L > 1 ? Math.max(1.5, 2.7 - t * 0.05) : Math.max(1.9, 3.3 - t * 0.05); }
     cells.forEach((row, l) => row.forEach((s, c) => { if (!s) return; s.cd -= dt; if (s.cd <= 0 && rocks.some((r) => r.lane === l && r.x > cx(c) && r.x < 1640)) { shots.push({ lane: l, x: cx(c) + 50 }); s.cd = 1; env.sfx('tap'); } }));
     for (const s of shots) { s.x += 640 * dt; const r = rocks.find((q) => !q.dead && q.lane === s.lane && Math.abs(q.x - s.x) < (q.big ? 76 : 58)); if (r) { s.dead = true; r.hp--; r.fl = 0.12; if (r.hp <= 0) smash(r, true); } }
-    shots = shots.filter((s) => !s.dead && s.x < 1660);
+    shots = shots.filter((s) => !s.dead && s.x < env.view().x1 + 60);
     for (const r of rocks) {
       if (r.dead) continue; r.x -= r.v * dt; r.rot -= r.v * dt * 1.1; r.fl -= dt;
       const rad = r.big ? 68 : 52;
