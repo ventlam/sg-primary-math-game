@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>数字列车</title>
-<meta name="description" content="数字列车，一个给六岁左右孩子的数学小游戏，中英文可切换，内容范围照新加坡数学一年级下。一列磁浮列车，一节车厢十个座位，孩子让大眼睛的小乘客上车下车：认识 40 以内的数，做 40 以内的加减，几组一样多的加起来，平分和分组，一半和四分之一。共二十站，每站换着玩几种小游戏，难度跟着孩子调，最难一档自己按出答案。站和站之间有六种小游戏轮着来：打地鼠、消消乐、切果子、弹弓打积木、守车道、接星星，越往后越难一点。还有特快大招、车库和家长页，四套可以切换的画面。中文、英文读题都是整句合成的语音。">
+<meta name="description" content="数字列车，一个给六岁左右孩子的数学小游戏，中英文可切换，内容范围照新加坡数学一年级下。一列磁浮列车，一节车厢十个座位，孩子让大眼睛的小乘客上车下车：认识 40 以内的数，做 40 以内的加减，几组一样多的加起来，平分和分组，一半和四分之一。共二十站，每站换着玩几种小游戏，难度跟着孩子调，最难一档自己按出答案。站和站之间有六种小游戏轮着来：打地鼠、消消乐、切果子、弹弓打积木、守车道、接星星，越往后越难一点。还有特快大招、可以喂养和打扮的小伙伴、家长页，四套可以切换的画面。中文、英文读题都是整句合成的语音。">
 <style>
 :root { --cq: min(1vw, 1.6vh); --navy: #232A7A; --title: #232A7A; --title-sh: #fff; --onplat: #232A7A; --dot: rgba(35,42,122,.22); --num: 'Arial Rounded MT Bold','Nunito','Baloo 2','Varela Round','Helvetica Neue','PingFang SC',Arial,sans-serif; --txt: 'PingFang SC','HarmonyOS Sans SC','Microsoft YaHei','Noto Sans SC','Arial Rounded MT Bold',system-ui,sans-serif; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -30,7 +30,7 @@ button:focus-visible { outline: calc(.4 * var(--cq)) solid #FF6BB5; outline-offs
 .ic.off { opacity: .5; }
 #corner { position: absolute; top: calc(1.2 * var(--cq) + var(--it)); right: calc(1.2 * var(--cq) + var(--ir)); display: flex; gap: calc(.8 * var(--cq)); align-items: center; z-index: 9; }
 #starcount { background: #fff; color: #E08A00; font: 800 calc(2.3 * var(--cq)) var(--num); padding: 0 calc(1.4 * var(--cq)); height: calc(5.2 * var(--cq)); border-radius: calc(2.6 * var(--cq)); display: grid; place-items: center; box-shadow: 0 calc(.35 * var(--cq)) 0 rgba(35,42,122,.3), 0 0 0 calc(.18 * var(--cq)) rgba(35,42,122,.22); min-width: calc(8 * var(--cq)); }
-#hud { position: absolute; top: calc(1.2 * var(--cq) + var(--it)); left: calc(1.2 * var(--cq) + var(--il)); right: calc(28.5 * var(--cq) + var(--ir)); display: flex; gap: calc(1 * var(--cq)); align-items: flex-start; z-index: 4; }
+#hud { position: absolute; top: calc(1.2 * var(--cq) + var(--it)); left: calc(1.2 * var(--cq) + var(--il)); right: calc(31 * var(--cq) + var(--ir)); display: flex; gap: calc(1 * var(--cq)); align-items: flex-start; z-index: 4; }
 #prompt { flex: 1; max-width: calc(66 * var(--cq)); background: #fff; border-radius: calc(2.6 * var(--cq)); padding: calc(.8 * var(--cq)) calc(.9 * var(--cq)) calc(.8 * var(--cq)) calc(1.8 * var(--cq)); font-size: calc(2.3 * var(--cq)); line-height: 1.36; color: var(--navy); font-weight: 700; display: flex; gap: calc(1 * var(--cq)); align-items: center; justify-content: space-between; min-height: calc(5.2 * var(--cq)); box-shadow: 0 calc(.35 * var(--cq)) 0 rgba(35,42,122,.3), 0 0 0 calc(.18 * var(--cq)) rgba(35,42,122,.22); }
 #ptext span { display: inline-block; }
 #prompt.pulse { animation: pulse .5s ease; }
@@ -66,7 +66,7 @@ button:focus-visible { outline: calc(.4 * var(--cq)) solid #FF6BB5; outline-offs
 .act:disabled { opacity: .7; }
 .note { position: absolute; bottom: calc(11.6 * var(--cq)); left: 50%; transform: translateX(-50%); background: var(--navy); color: #fff; border-radius: calc(2 * var(--cq)); padding: calc(.4 * var(--cq)) calc(1.6 * var(--cq)); font-size: calc(2 * var(--cq)); font-weight: 700; white-space: nowrap; }
 .note:empty { display: none; }
-#toast { position: absolute; left: 50%; top: calc(9.2 * var(--cq) + var(--it)); transform: translate(-50%, 0) scale(.6); opacity: 0; background: #FFC233; color: var(--navy); font-weight: 800; font-size: calc(3 * var(--cq)); padding: calc(.8 * var(--cq)) calc(2.6 * var(--cq)); border-radius: calc(3 * var(--cq)); pointer-events: none; z-index: 10; white-space: nowrap; box-shadow: 0 calc(.5 * var(--cq)) 0 #E39A0B; }
+#toast { position: absolute; left: 50%; top: calc(9.2 * var(--cq) + var(--it)); transform: translate(-50%, 0) scale(.6); opacity: 0; background: #FFC233; color: var(--navy); font-weight: 800; font-size: calc(3 * var(--cq)); padding: calc(.8 * var(--cq)) calc(2.6 * var(--cq)); border-radius: calc(3 * var(--cq)); pointer-events: none; z-index: 13; white-space: nowrap; box-shadow: 0 calc(.5 * var(--cq)) 0 #E39A0B; }
 #toast.on { animation: toast 1.7s ease both; }
 @keyframes toast { 0% { opacity: 0; transform: translate(-50%, calc(1 * var(--cq))) scale(.6); } 12% { opacity: 1; transform: translate(-50%, 0) scale(1.06); } 20% { transform: translate(-50%, 0) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, calc(-1 * var(--cq))) scale(1); } }
 /* 首页的标题、出发按钮和站牌跟着列车待在中间那一块，不跟着窗口往两边跑 */
@@ -108,9 +108,12 @@ button:focus-visible { outline: calc(.4 * var(--cq)) solid #FF6BB5; outline-offs
 .row { display: flex; gap: calc(1.4 * var(--cq)); justify-content: center; margin-top: calc(1.8 * var(--cq)); }
 .card .act { height: calc(7.6 * var(--cq)); }
 .card.wide { max-width: calc(90 * var(--cq)); width: calc(90 * var(--cq)); }
-.card.scroll { max-height: calc(56 * var(--cq)); overflow: auto; text-align: left; -webkit-overflow-scrolling: touch; }
-/* 家长页很长：关上的按钮一直停在卡片底边，不用滚到最后才找得到 */
-.card.scroll .row { position: sticky; bottom: calc(-3 * var(--cq)); margin-bottom: calc(-3 * var(--cq)); padding: calc(2.4 * var(--cq)) 0 calc(2.2 * var(--cq)); background: linear-gradient(rgba(255,255,255,0), #fff 34%); }
+.card.scroll { max-height: calc(56 * var(--cq)); display: flex; flex-direction: column; text-align: left; }
+/* 家长页很长：只有中间这一块滚动，关上的按钮放在滚动区外面，一直看得到。
+   不用 position: sticky：竖着拿的 iPhone 和 iPad 上画面转了四分之一圈，Safari 在转过的画面里不认它，按钮会掉到屏幕外面 */
+.card.scroll .body { flex: 1 1 auto; min-height: 0; overflow: auto; -webkit-overflow-scrolling: touch; }
+.card.scroll .row { flex: none; position: relative; margin-top: calc(1 * var(--cq)); }
+.card.scroll .row::before { content: ''; position: absolute; left: 0; right: 0; bottom: calc(100% + 1 * var(--cq)); height: calc(2.4 * var(--cq)); background: linear-gradient(rgba(255,255,255,0), #fff); pointer-events: none; }
 .card table { width: 100%; border-collapse: collapse; font-size: calc(1.9 * var(--cq)); }
 .card td, .card th { padding: calc(.5 * var(--cq)) calc(.8 * var(--cq)); border-bottom: 1px solid #E3E6FA; text-align: left; }
 .dim { color: #9AA0C8; }
@@ -118,11 +121,79 @@ button:focus-visible { outline: calc(.4 * var(--cq)) solid #FF6BB5; outline-offs
 .togs { display: flex; flex-wrap: wrap; gap: calc(1 * var(--cq)); margin: calc(1 * var(--cq)) 0 calc(1.4 * var(--cq)); }
 .tog { font-size: calc(1.9 * var(--cq)); padding: calc(.9 * var(--cq)) calc(1.6 * var(--cq)); border-radius: calc(2 * var(--cq)); border: 0; background: #EEF0FF; color: var(--navy); font-weight: 700; }
 .card ul { font-size: calc(1.9 * var(--cq)); padding-left: calc(2.4 * var(--cq)); margin: calc(.4 * var(--cq)) 0; }
-.grow { display: flex; gap: calc(1.6 * var(--cq)); justify-content: center; margin-top: calc(1 * var(--cq)); }
-.gcard { background: #F4F6FF; border-radius: calc(3 * var(--cq)); padding: calc(1 * var(--cq)); display: flex; flex-direction: column; align-items: center; gap: calc(.8 * var(--cq)); width: calc(19 * var(--cq)); }
-.gcard svg { width: calc(16 * var(--cq)); height: calc(13 * var(--cq)); }
-.gcard.use { outline: calc(.5 * var(--cq)) solid #FFC233; }
-.gcard .act { height: calc(6 * var(--cq)); min-width: calc(14 * var(--cq)); }
+/* 答题时下面的按钮：左边一块往上加，右边一块退回、重来、出发 */
+.room { width: calc(15 * var(--cq)); flex: none; }
+.zone { display: flex; gap: calc(1.1 * var(--cq)); padding: calc(1 * var(--cq)) calc(1.3 * var(--cq)) calc(1.7 * var(--cq)); border-radius: calc(4.2 * var(--cq)); background: rgba(255,255,255,.5); box-shadow: inset 0 0 0 calc(.24 * var(--cq)) rgba(35,42,122,.16); }
+.zone.add { background: rgba(255,226,140,.6); }
+.zone .act { height: calc(10.4 * var(--cq)); min-width: calc(9.6 * var(--cq)); padding: 0 calc(1 * var(--cq)); }
+.zone .act.ten, .zone .act.one { min-width: calc(13.6 * var(--cq)); }
+.zone .act.ten b, .zone .act.one b { font-size: calc(3.5 * var(--cq)); }
+/* 矮一点的：大步小步、分得一样多，按钮上面还有数和乘客 */
+.zone.slim { padding: calc(.5 * var(--cq)) calc(1 * var(--cq)) calc(1.1 * var(--cq)); border-radius: calc(3.6 * var(--cq)); }
+.zone.slim .act { height: calc(8.4 * var(--cq)); } .zone.slim svg.pic { height: calc(4.4 * var(--cq)); } .zone.slim svg.ico { width: calc(3.6 * var(--cq)); height: calc(3.6 * var(--cq)); }
+.zone .act.go { min-width: calc(14 * var(--cq)); }
+.zone .act:disabled { opacity: 1; } .zone .act[data-tool]:disabled { opacity: .45; box-shadow: none; transform: translateY(calc(.4 * var(--cq))); }
+.act svg.pic { width: calc(10.4 * var(--cq)); height: calc(5.8 * var(--cq)); }
+.act svg.ico { width: calc(4.2 * var(--cq)); height: calc(4.2 * var(--cq)); }
+.act svg.ico.long { width: calc(11 * var(--cq)); }
+.note.side { left: calc(4 * var(--cq) + var(--il)); bottom: calc(5 * var(--cq)); transform: none; }
+#stage[data-screen="play"] #scene { touch-action: none; }
+/* 到站页 */
+.card.res { width: calc(86 * var(--cq)); max-width: none; padding: calc(2 * var(--cq)) calc(2.4 * var(--cq)) calc(2.6 * var(--cq)); }
+.res .top { display: flex; gap: calc(2 * var(--cq)); align-items: stretch; }
+.rpet { position: relative; flex: none; width: calc(27 * var(--cq)); border: 0; border-radius: calc(3.4 * var(--cq)); background: radial-gradient(circle at 50% 55%, #FFF6D2, #DCE7FF); padding: 0; display: grid; place-items: center; }
+.rpet svg.pet { width: calc(23 * var(--cq)); height: calc(22 * var(--cq)); }
+.gain { position: absolute; left: calc(1 * var(--cq)); top: calc(1 * var(--cq)); background: #fff; color: #E08A00; font: 800 calc(2.4 * var(--cq)) var(--num); border-radius: calc(2 * var(--cq)); padding: calc(.4 * var(--cq)) calc(1.1 * var(--cq)); }
+.want { position: absolute; right: calc(1 * var(--cq)); top: calc(1 * var(--cq)); width: calc(5 * var(--cq)); height: calc(5 * var(--cq)); border-radius: 50%; background: #FF6BB5; color: #fff; font: 800 calc(3 * var(--cq)) var(--num); display: grid; place-items: center; animation: call .6s ease-in-out infinite alternate; }
+.rmain { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.res h2 { margin: 0 0 calc(.4 * var(--cq)); }
+.marks { display: flex; justify-content: center; width: 100%; gap: calc(.5 * var(--cq)); margin-top: calc(.6 * var(--cq)); }
+.marks svg { flex: 0 1 calc(4.8 * var(--cq)); min-width: 0; height: calc(5.5 * var(--cq)); }
+.marks svg.off { filter: grayscale(1); opacity: .32; }
+.rmsg { display: flex; align-items: center; gap: calc(1.6 * var(--cq)); margin-top: calc(1.4 * var(--cq)); background: #EEF0FF; border-radius: calc(3 * var(--cq)); padding: calc(.8 * var(--cq)) calc(1.4 * var(--cq)); }
+.rmsg .light { width: calc(4.6 * var(--cq)); height: calc(7.4 * var(--cq)); flex: none; overflow: visible; }
+.rmsg p { flex: 1; text-align: left; font-size: calc(2.7 * var(--cq)); line-height: 1.3; margin: 0; }
+.res .row .act { position: relative; height: calc(10 * var(--cq)); min-width: calc(19 * var(--cq)); }
+.res .row .act span { font-size: calc(2.2 * var(--cq)); }
+.res .row .act.go { min-width: calc(30 * var(--cq)); } .res .row .act.go span { font-size: calc(2.8 * var(--cq)); }
+.call { animation: call .75s ease-in-out infinite alternate; }
+@keyframes call { to { transform: scale(1.05); } }
+.act.call:active { animation: none; }
+.hand { position: absolute; right: calc(-1.4 * var(--cq)); bottom: calc(-3 * var(--cq)); width: calc(8 * var(--cq)); height: calc(8 * var(--cq)); pointer-events: none; overflow: visible; }
+/* 小伙伴的家 */
+.homebtns .withpet { flex-direction: row; gap: calc(.6 * var(--cq)); padding: 0 calc(1.6 * var(--cq)) 0 calc(.8 * var(--cq)); }
+.withpet svg.pet { width: calc(5.8 * var(--cq)); height: calc(5.6 * var(--cq)); }
+.card.house { position: relative; width: calc(95 * var(--cq)); max-width: none; padding: calc(1.8 * var(--cq)); display: flex; gap: calc(1.8 * var(--cq)); }
+#g-close { position: absolute; right: calc(1.6 * var(--cq)); top: calc(1.6 * var(--cq)); background: #EEF0FF; z-index: 1; }
+.hleft { width: calc(51 * var(--cq)); flex: none; display: flex; flex-direction: column; gap: calc(1 * var(--cq)); }
+.tellbox { display: flex; align-items: center; justify-content: space-between; gap: calc(1 * var(--cq)); min-height: calc(7.4 * var(--cq)); border: 0; border-radius: calc(2.6 * var(--cq)); background: #EEF0FF; color: var(--navy); font-weight: 700; font-size: calc(2.2 * var(--cq)); line-height: 1.3; text-align: left; padding: calc(.6 * var(--cq)) calc(1.6 * var(--cq)); }
+.tellbox svg { width: calc(3 * var(--cq)); height: calc(3 * var(--cq)); flex: none; }
+.roompic { width: 100%; height: calc(35 * var(--cq)); border-radius: calc(3 * var(--cq)); display: block; cursor: pointer; }
+/* 还没有小伙伴：没有喂星星的按钮，房间画大一点 */
+.nopet .hfoot { display: none; } .nopet .roompic { height: calc(44.6 * var(--cq)); }
+.hfoot { height: calc(8.6 * var(--cq)); display: flex; align-items: center; justify-content: center; gap: calc(2.4 * var(--cq)); }
+.slots { display: flex; align-items: center; gap: calc(.4 * var(--cq)); } .slots svg { width: calc(4.4 * var(--cq)); height: calc(4.4 * var(--cq)); }
+.slots b { font-size: calc(2.6 * var(--cq)); margin-left: calc(1 * var(--cq)); }
+.feed { min-width: calc(19 * var(--cq)); flex-direction: row; gap: calc(1.2 * var(--cq)); } .feed b { font-size: calc(3 * var(--cq)); white-space: nowrap; }
+.act.feed.poor { background: #E9ECF9; color: #7F87C6; box-shadow: 0 calc(.5 * var(--cq)) 0 #C3C9EE; }
+.hright { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: calc(1.2 * var(--cq)); }
+.hstars { height: calc(5.2 * var(--cq)); line-height: calc(5.2 * var(--cq)); text-align: left; color: #E08A00; font: 800 calc(3 * var(--cq))/calc(5.2 * var(--cq)) var(--num); padding-left: calc(.8 * var(--cq)); }
+.tabs { display: flex; gap: calc(.8 * var(--cq)); }
+.tab { flex: 1; height: calc(7.4 * var(--cq)); border: 0; border-radius: calc(2.4 * var(--cq)); background: #EEF0FF; color: var(--navy); font-weight: 700; font-size: calc(1.7 * var(--cq)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(.2 * var(--cq)); padding: 0; }
+.tab svg { width: calc(5.4 * var(--cq)); height: calc(4.2 * var(--cq)); }
+.tab.on { background: #FFE9A8; box-shadow: inset 0 0 0 calc(.35 * var(--cq)) #FFC233; }
+.items { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(.9 * var(--cq)); align-content: start; }
+.item { position: relative; border: 0; border-radius: calc(2.2 * var(--cq)); background: #F4F6FF; color: var(--navy); padding: calc(.5 * var(--cq)) 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between; height: calc(12.2 * var(--cq)); }
+.items[data-t="pet"] .item, .items[data-t="train"] .item { height: calc(17.4 * var(--cq)); }
+.item svg { width: calc(9.4 * var(--cq)); height: calc(7.6 * var(--cq)); }
+.items[data-t="pet"] .item svg, .items[data-t="train"] .item svg { width: calc(11.4 * var(--cq)); height: calc(12.6 * var(--cq)); }
+.item em { font-style: normal; font-weight: 800; font-size: calc(1.9 * var(--cq)); min-height: calc(2.6 * var(--cq)); white-space: nowrap; }
+.item em span { color: #E08A00; } .item em span.no { color: #9AA0C8; }
+.item.use { background: #FFF6DA; box-shadow: inset 0 0 0 calc(.45 * var(--cq)) #FFC233; }
+.item.shut svg { opacity: .4; filter: grayscale(.6); }
+.item.fresh svg { animation: nudge 2.4s ease-in-out infinite; } .item.fresh:nth-child(2n) svg { animation-delay: .3s; } .item.fresh:nth-child(3n) svg { animation-delay: .6s; }
+.nope { animation: nope .4s; }
+@keyframes nope { 20%, 60% { transform: translateX(calc(-.6 * var(--cq))); } 40%, 80% { transform: translateX(calc(.6 * var(--cq))); } }
 /* 皮肤：换的是天空、站台、列车的窗和轨道，还有直接写在画面上的字 */
 #stage[data-skin="cloud"] { background: #BDEBFF; --title: #2B3F8F; --onplat: #2B3F8F; }
 #stage[data-skin="city"] { background: #C774E0; --title: #fff; --title-sh: #43308F; --onplat: #43308F; --dot: rgba(67,48,143,.3); }
@@ -141,6 +212,28 @@ button:focus-visible { outline: calc(.4 * var(--cq)) solid #FF6BB5; outline-offs
 .gem.hintw > g { animation: wig .45s ease-in-out infinite alternate; }
 @keyframes wig { from { transform: rotate(-10deg) scale(1.04); } to { transform: rotate(10deg) scale(1.14); } }
 /* 画面里的动画 */
+.nudge, .glow, .tapme, .walkoff > *, .breathe, .jump, .wob, .born, .fly, .flash { transform-box: fill-box; transform-origin: center; }
+/* 十位一组的摇一摇：歇一会儿，摇几下 */
+.nudge { animation: nudge 2.4s ease-in-out infinite; }
+@keyframes nudge { 0%, 50%, 100% { transform: none; } 58%, 74%, 90% { transform: rotate(-6deg) scale(1.05); } 66%, 82% { transform: rotate(6deg) scale(1.08); } }
+.glow { animation: glow 1.2s ease-in-out infinite alternate; }
+@keyframes glow { from { opacity: .25; } to { opacity: 1; } }
+.tapme { animation: tapme .8s ease-in-out infinite; }
+@keyframes tapme { 0%, 100% { transform: translate(8px, 14px); } 50% { transform: translate(0, 0) scale(.92); } }
+.walkoff { animation: walkoff .8s ease-in both; }
+@keyframes walkoff { 30% { transform: translate(-10px, 90px); opacity: 1; } 100% { transform: translate(-300px, 130px); opacity: 0; } }
+.breathe { transform-origin: 50% 100%; animation: breathe 1.8s ease-in-out infinite alternate; }
+@keyframes breathe { to { transform: scale(1.02, .965); } }
+.jump { transform-origin: 50% 100%; animation: jump .7s ease; }
+@keyframes jump { 0%, 100% { transform: none; } 15% { transform: scale(1.08, .88); } 45% { transform: translateY(-46px) scale(.96, 1.05); } 80% { transform: scale(1.06, .93); } }
+.wob { transform-origin: 50% 100%; animation: wob .6s ease-in-out; }
+@keyframes wob { 20%, 60% { transform: rotate(-9deg); } 40%, 80% { transform: rotate(9deg); } }
+.born { transform-origin: 50% 100%; animation: born .8s cubic-bezier(.3,1.6,.5,1) both; }
+@keyframes born { from { transform: scale(.4); } to { transform: none; } }
+.fly { animation: fly .48s ease-in both; }
+@keyframes fly { from { transform: translateY(150px) scale(1.2); } to { transform: translateY(-20px) scale(.4); } }
+.flash { animation: flash .7s ease-out both; }
+@keyframes flash { from { opacity: 1; transform: scale(.3); } to { opacity: 0; transform: scale(1.5); } }
 .tap { cursor: pointer; }
 .bob { animation: bob .9s ease-in-out infinite alternate; }
 @keyframes bob { to { transform: translateY(-8px); } }
@@ -173,19 +266,19 @@ button:focus-visible { outline: calc(.4 * var(--cq)) solid #FF6BB5; outline-offs
 @keyframes streak { to { transform: translateX(-3800px); } }
 .burst { animation: burst 1.5s ease-out both; opacity: 0; }
 @keyframes burst { 0% { opacity: 0; transform: translate(0, 0) scale(.3); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1.4); } }
-@media (prefers-reduced-motion: reduce) { .bob, .bobslow, .hover, .sway, .drift, .blink, .blinkdot, .tw, #b-express.ready { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .bob, .bobslow, .hover, .sway, .drift, .blink, .blinkdot, .tw, #b-express.ready, .nudge, .glow, .tapme, .breathe, .jump, .wob, .born, .call, .want, .item.fresh svg { animation: none; } }
 </style>
 </head>
 <body>
 <div id="app"><div id="stage" data-screen="home">
   <svg id="scene" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><defs id="defs"></defs><g id="bg"></g><g id="night"></g><g id="world"></g><g id="fx"></g></svg>
   <div id="hud" hidden>
-    <button id="b-home" class="ic" aria-label="回车站"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5M6 10v9h4.5v-5h3v5H18v-9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-    <div id="prompt"><span id="ptext"></span><button id="b-say" class="ic" aria-label="再读一遍"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18V6L7.5 9.5z" fill="currentColor"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+    <button id="b-home" class="ic" data-tip="home" aria-label="回车站"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5M6 10v9h4.5v-5h3v5H18v-9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <div id="prompt"><span id="ptext"></span><button id="b-say" class="ic" data-tip="say" aria-label="再读一遍"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18V6L7.5 9.5z" fill="currentColor"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
   </div>
-  <div id="dots"></div>
-  <div id="steam"><i></i><i></i><i></i><i></i><i></i><button id="b-express" disabled></button></div>
-  <div id="corner"><span id="starcount"></span><button id="b-skin" class="ic" aria-label="换皮肤"><i></i></button><button id="b-lang" class="ic" aria-label="中文 / English"></button><button id="b-music" class="ic" aria-label="音乐"><svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.8" fill="currentColor"/><circle cx="16.5" cy="16" r="2.8" fill="currentColor"/></svg></button></div>
+  <div id="dots" data-tip="dots"></div>
+  <div id="steam" data-tip="steam"><i></i><i></i><i></i><i></i><i></i><button id="b-express" data-tip="steam" disabled></button></div>
+  <div id="corner"><span id="starcount" data-tip="stars"></span><button id="b-skin" class="ic" data-tip="skin" aria-label="换皮肤"><i></i></button><button id="b-lang" class="ic" data-tip="lang" aria-label="中文 / English"></button><button id="b-music" class="ic" data-tip="music" aria-label="音乐"><svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.8" fill="currentColor"/><circle cx="16.5" cy="16" r="2.8" fill="currentColor"/></svg></button></div>
   <div id="acts"></div>
   <div id="toast" role="status"></div>
   <div id="home"></div>

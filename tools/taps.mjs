@@ -39,7 +39,7 @@ for (let i = +(process.env.FROM || 0); i < 44; i++) {   // FROM=35 只点后面�
       const btn = (k) => page.evaluate((k) => { const e = document.querySelectorAll('#acts .act')[k]; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, k);
       for (let q = 0; q < Math.floor(sp.b / 10); q++) { const c = await btn(0); await tapAt(c.x, c.y); await page.waitForTimeout(90); }
       for (let q = 0; q < sp.b % 10; q++) { const c = await btn(1); await tapAt(c.x, c.y); await page.waitForTimeout(90); }
-      const c = await btn(3); await tapAt(c.x, c.y); await page.waitForTimeout(250);
+      const c = await btn(4); await tapAt(c.x, c.y); await page.waitForTimeout(250);   // 两块按钮：上十位、上一位、退回、重来、发车
       note('adj', (await state()).phase === 'ask', `站${i + 1} ${sp.show} 按完没到问答`);
     } else if (st.kind === 'clock') {
       // 拨钟：下面的按钮按坐标真的点，最后点发车

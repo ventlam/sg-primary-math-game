@@ -9,6 +9,7 @@ def words(n):
     n = int(n)
     if n < 20: return ONES[n]
     if n == 100: return 'one hundred'
+    if 100 < n < 110: return 'one hundred and ' + ONES[n - 100]
     if n > 100: return str(n)
     t, u = divmod(n, 10); return TENS[t * 10] + (' ' + ONES[u] if u else '')
 def clock(m):
@@ -23,7 +24,7 @@ def nrm(t):
     t = re.sub(r'(\d+)\.(\d\d)(?!\d)', clock, t)   # Whisper 把时间写成 10.05、205
     t = re.sub(r'(?<![\d$])(\d{1,2})(\d\d)(?!\d)', lambda m: clock(m) if 1 <= int(m.group(1)) <= 12 and int(m.group(2)) % 5 == 0 and int(m.group(2)) < 60 else m.group(), t)
     t = re.sub(r'\d+', lambda m: words(m.group()), t.lower().replace('-', ' ')); t = re.sub(r"[^a-z ]", ' ', t)
-    return ' '.join(t.split()).replace('carriages', 'carriage').replace('okay', 'ok').replace('a hundred', 'one hundred')
+    return ' '.join(t.split()).replace('carriages', 'carriage').replace('okay', 'ok').replace('a hundred', 'one hundred').replace('one hundred and ', 'one hundred ')
 m = WhisperModel('/home/user/zw/wh/model', device='cpu', compute_type='int8', cpu_threads=int(sys.argv[1]))
 bad = []; n = 0
 for f in sys.argv[2:]:

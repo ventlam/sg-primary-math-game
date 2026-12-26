@@ -1,0 +1,62 @@
+// 鼠标停在一样东西上会念它是什么。把每个画面里能点的东西都查一遍：有没有话可念、每句有没有录音、念的数和上面写的数是不是一样；
+// 再用真的鼠标停上去，看是不是真的出声，题目还在念的时候会不会等。
+// 用法：node tools/tips.mjs zh | en
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
+import chromium from '@sparticuz/chromium'; import { chromium as pw } from 'playwright-core';
+import { STATIONS } from '../site/js/levels.js';
+const here = path.dirname(new URL(import.meta.url).pathname), root = path.join(here, '..', 'site'), lang = process.argv[2] || 'zh';
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
+const server = http.createServer((req, res) => { const f = path.join(root, req.url === '/' ? 'index.html' : req.url.split('?')[0]); if (!f.startsWith(root) || !fs.existsSync(f)) { res.writeHead(404); res.end(); return; } res.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' }); res.end(fs.readFileSync(f)); }).listen(0);
+const have = new Set(); for (const f of fs.readdirSync(path.join(root, 'voice'))) if (f.startsWith(lang + '-')) for (const k of Object.keys((await import(path.join(root, 'voice', f))).default)) have.add(k);
+const split = (s) => (s.match(/[^。！？.!?]+[。！？.!?]+/g) || [s]).map((x) => x.trim());
+const browser = await pw.launch({ args: chromium.args, executablePath: await chromium.executablePath(), headless: true });
+const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
+const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+await page.addInitScript(() => { window.__starts = 0; const s = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { window.__starts++; return s.apply(this, a); }; });
+const open = async (save) => { await page.goto(`http://localhost:${server.address().port}/`); await page.evaluate(([l, s]) => localStorage.setItem('number-train-v1', JSON.stringify({ lang: l, music: false, ...s })), [lang, save]); await page.reload(); await page.waitForTimeout(500); };
+const bad = [], kinds = {}; let n = 0;
+// 这个画面里能点的、能看的，一样一样问它会念什么
+const audit = async (where) => {
+  const list = await page.evaluate(() => {
+    const over = ['garage', 'panel', 'result'].map((id) => document.getElementById(id)).find((e) => !e.hidden), rr = window.__game.state().P && window.__game.state().P.r, done = rr && rr.done, face = rr && rr.spec.face;   // 选项是钟面、硬币的题，上面的字不是答案，不比对
+    return [...(over || document.getElementById('stage')).querySelectorAll('button, [data-act], [data-num], [data-tip], #g-room')].filter((e) => !e.closest('[hidden]') && !(done && e.dataset.act) && getComputedStyle(e).display !== 'none' && e.getClientRects().length).map((e) => ({ what: e.id || e.dataset.act || e.dataset.tip || e.className, tip: window.__game.tipOf(e), text: !face && (['tun', 'fish', 'plank', 'ord', 'pair', 'tick'].includes(e.dataset.act) || e.matches('.choice')) ? e.textContent.trim() : '' }));
+  });
+  for (const x of list) {
+    n++; kinds[x.what] = (kinds[x.what] || 0) + 1;
+    if (!x.tip || /undefined|\{/.test(x.tip)) { bad.push(`${where} ${x.what} 没有话念：${x.tip}`); continue; }
+    for (const q of split(x.tip)) if (!have.has(q)) bad.push(`${where} ${x.what} 没有录音：${q}`);
+    const a = (x.text.match(/\d+/g) || []).join(','), b = (x.tip.match(/\d+/g) || []).join(','); if (x.text && a !== b) bad.push(`${where} ${x.what} 写的是 ${x.text}，念的是 ${x.tip}`);
+  }
+};
+await open({}); await audit('首页（新）'); await page.evaluate(() => document.querySelector('#h-garage').click()); await audit('家（没有伙伴）');
+await open({ voice: false, unlockAll: true, stars: 500, pet: 'fox', pets: { fox: 3, whale: 17 }, items: ['cap'], wear: ['cap'] }); await audit('首页（全开）');
+await page.evaluate(() => document.querySelector('#h-garage').click()); for (const t of ['pet', 'wear', 'train']) { await page.evaluate((t) => document.querySelector(`.tab[data-t="${t}"]`).click(), t); await audit('家 ' + t); }
+await page.evaluate(() => { document.querySelector('#g-close').click(); document.querySelector('#h-parents').click(); }); await audit('家长页'); await page.evaluate(() => document.querySelector('#p-close').click());
+for (let i = +(process.env.FROM || 0); i < STATIONS.length; i++) for (let ri = 0; ri < 10; ri++) for (const lvl of [1, 2, 3]) {
+  const ok = await page.evaluate(([i, ri, lvl]) => { window.__game.startStation(i); const { P } = window.__game.state(); if (ri >= P.n) return false; P.lvl = lvl; P.ri = ri; window.__game.nextRound(); return true; }, [i, ri, lvl]);
+  if (!ok) continue; await audit(`站${i + 1} 第${ri + 1}题 ${lvl}档`);
+  // 走一步再查：选答案的按钮、−10、涂过的格子这些要做到一半才出来
+  await page.evaluate(() => { const r = window.__game.state().P.r, k = r.spec.kind, c = (s) => { const e = document.querySelector(s); if (e) e.dispatchEvent(new MouseEvent('click', { bubbles: true })); }; if (k === 'build') { c('.act.ten'); c('.act.one'); } else if (k === 'count') for (let q = 0; q < 14; q++) c('#world [data-act]'); else if (k === 'board') for (let q = 0; q < 12; q++) c('#world [data-act="on"]'); else if (k === 'eq') for (let q = 0; q < r.spec.g; q++) c(`#world [data-act="box"][data-k="${q}"]`); else if (k === 'share') c('#world [data-act="car"]'); else if (k === 'paint') c('#world [data-act="part"]'); else if (k === 'adj') { c('.act.ten'); c('.act.one'); } else if (k === 'clock') c('#acts .act'); else if (k === 'pay') { c('#world [data-act="coin"]'); c('#world [data-act="coin"]'); } });
+  await audit(`站${i + 1} 第${ri + 1}题 ${lvl}档 做到一半`);
+}
+for (const ok of [true, false]) { await page.evaluate((ok) => { window.__game.startStation(0); const { P } = window.__game.state(); P.first = ok ? P.n : 2; P.marks = Array.from({ length: P.n }, (_, k) => ok || k < 2); P.ri = P.n; window.__game.nextRound(); }, ok); await page.waitForTimeout(100); await audit('到站页'); }
+if (process.env.MISSING) fs.writeFileSync(process.env.MISSING, JSON.stringify([...new Set(bad)]));
+console.log(lang, '查了', n, '样，不对的', bad.length, [...new Set(bad)].slice(0, 12)); console.log('  ', JSON.stringify(kinds));
+
+// 真的把鼠标停上去
+const res = [], check = (name, ok, more = '') => res.push(`${ok ? '对' : '不对'} ${name}${more}`);
+const starts = () => page.evaluate(() => window.__starts), at = async (sel) => { const b = await (await page.$(sel)).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+const hover = async (sel) => { const [x, y] = await at(sel); await page.mouse.move(x - 3, y - 3); await page.mouse.move(x, y); };
+const quiet = async () => { for (let k = 0; k < 80 && await page.evaluate(() => window.__game.talking()); k++) await page.waitForTimeout(150); };
+await open({ stars: 30 }); await page.mouse.click(640, 780); await page.waitForFunction((n) => window.__game.clipCount() >= n, have.size, { timeout: 20000 }).catch(() => {});
+check('录音全部装上', await page.evaluate(() => window.__game.clipCount()) >= have.size);
+await page.evaluate(() => document.querySelector('.stn').click()); await quiet();
+for (const sel of ['#h-garage', '#h-parents', '#b-lang', '.stn[data-i="4"]', '#starcount']) { const a = await starts(); await hover(sel); for (let k = 0; k < 10 && await starts() === a; k++) await page.waitForTimeout(200);   /* 停 0.35 秒才念，第一段录音还要解码：最多等两秒 */ check('停在 ' + sel, await starts() > a); await quiet(); }
+{ const a = await starts(); await hover('#h-parents'); await page.waitForTimeout(120); await page.mouse.move(640, 790); await page.waitForTimeout(700); check('一晃而过不念', await starts() === a); }
+{ await page.evaluate(() => { window.__game.startStation(1); const { P } = window.__game.state(); P.warm = false; P.ri = 0; window.__game.nextRound(); }); await page.waitForTimeout(400); const a = await starts(); await hover('.act.ten'); await page.waitForTimeout(900);
+  const mid = await starts(); check('题目还在念就先等着', mid - a <= 1 && await page.evaluate(() => window.__game.talking()), ` 多了 ${mid - a} 段`); await quiet(); await page.waitForTimeout(700); check('题目念完接着念提示', await starts() > mid); await quiet();
+  const b = await starts(); await hover('.act.one'); await page.waitForTimeout(500); await quiet(); check('换一个按钮就念另一句', await starts() > b);
+  const c = await starts(); await page.mouse.move(640, 300); await page.waitForTimeout(100); await hover('.act.one'); await page.waitForTimeout(700); check('同一句 6 秒里不重复', await starts() === c); }
+{ await page.evaluate(() => { document.querySelector('#b-home').click(); document.querySelector('#h-parents').click(); document.querySelector('#p-say').click(); document.querySelector('#p-close').click(); }); await page.waitForTimeout(200); const a = await starts(); await hover('#h-garage'); await page.waitForTimeout(800); check('关掉读题声音以后不念', await starts() === a); }
+console.log(lang, res.join('\n   ')); console.log('errors', errors);
+await browser.close(); server.close(); process.exit(bad.length || errors.length || res.some((x) => x.startsWith('不对')) ? 1 : 0);
