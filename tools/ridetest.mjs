@@ -36,7 +36,7 @@ const ev = async (type, c) => { if (phone) await cdp.send('Input.dispatchTouchEv
 const tap = async (p) => { const c = await toClient(p); await ev('down', c); await ev('up', c); };
 const dragTo = async (a, b, steps = 6) => { const ca = await toClient(a), cb = await toClient(b); await ev('down', ca); for (let k = 1; k <= steps; k++) { await ev('move', { x: ca.x + (cb.x - ca.x) * k / steps, y: ca.y + (cb.y - ca.y) * k / steps }); await page.waitForTimeout(16); } await ev('up', cb); };
 const kinds = ['whack', 'match', 'slice', 'sling', 'guard', 'stars'];
-for (let n = +(process.env.FROM || 1); n <= 19; n++) {
+for (let n = +(process.env.FROM || 1); n <= +(process.env.TO || 43); n++) {
   const kind = kinds[(n - 1) % 6], lvl = 1 + Math.floor((n - 1) / 6); if (only && only !== kind) continue;
   const before = await page.evaluate(() => window.__game.state().S.stars);
   await page.evaluate((n) => window.__game.startRide(n), n);

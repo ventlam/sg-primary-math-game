@@ -2,13 +2,21 @@
 export const STR = {
   zh: {
     title: '数字列车', go: '出发', goTo: '出发：{name}',
-    unit1: '第一段　认识 40 以内的数', unit2: '第二段　40 以内的加和减', unit3: '第三段　分组和平分', unit4: '第四段　一半和四分之一',
-    names: ['数一数', '十个和一个', '大步和小步', '比一比', '第一大站', '又来几位', '到站下车', '先坐满这节', '加法好帮手', '坐满的车厢有人下', '减法好帮手', '三队乘客', '第二大站', '一样多的小车', '分得一样多', '要几节小车', '第三大站', '一半', '四分之一', '第四大站'],
-    garage: '小伙伴', parents: '家长', back: '回车站', locked: '先开到前面的站，这一站就开了',
+    unit1: '第一段　认识 40 以内的数', unit2: '第二段　40 以内的加和减', unit3: '第三段　分组和平分', unit4: '第四段　一半和四分之一', unit5: '第五段　认识 100 以内的数', unit6: '第六段　100 以内的加和减', unit7: '第七段　认钟表', unit8: '第八段　认钱',
+    names: ['数一数', '十个和一个', '大步和小步', '比一比', '第一大站', '又来几位', '到站下车', '先坐满这节', '加法好帮手', '坐满的车厢有人下', '减法好帮手', '三队乘客', '第二大站', '一样多的小车', '分得一样多', '要几节小车', '第三大站', '一半', '四分之一', '第四大站', '数到一百', '几十几', '座位表', '谁大谁小', '第五大站', '再上几位', '又来几十位', '坐满再上', '几十几加几十几', '下去几位', '整节车厢有人下', '这节不够下', '下去几十位', '几十几减几十几', '第六大站', '几点钟', '几点半', '五分五分地走', '第七大站', '认硬币', '数一数钱', '认纸币', '买东西', '第八大站'],
+    garage: '小伙伴', parents: '家长', pgPrev: '前面的站', pgNext: '后面的站', back: '回车站', locked: '先开到前面的站，这一站就开了',
     countLoad: '点一点，让乘客上车。', countAsk: '车上一共有多少位乘客？', tenTip: '十位坐在一起的，点一下，就一起上车。',
     build: '这趟车要坐 {n} 位乘客。你来安排，好了就按发车。',
     add10: '来十位', add1: '来一位', undo: '退回', redo: '重来', depart: '发车', buildOff: '点一点车上的乘客，请他下来。',
-    buildLess: '还不够。现在是 {m} 位。', buildMore: '多了。现在是 {m} 位。', buildNone: '车上还没有乘客。', buildFull: '车上最多坐 40 位。',
+    buildLess: '还不够。现在是 {m} 位。', buildMore: '多了。现在是 {m} 位。', buildNone: '车上还没有乘客。', buildFull: '车上最多坐 40 位。', buildFull100: '车上最多坐 100 位。',
+    calc: '算一算，等于多少？', chartTell: '座位表上有个号码不见了。', chartAsk: '问号那里是几号？点一点。',
+    clkAsk: '钟上是几点？', clkPick: '牌子上写着时间。哪个钟是这个时间？点一点它。', clkSet: '牌子上写着开车的时间。把钟调到这个时间，好了就按发车。', clkNo: '还不对。再看一看牌子上的时间。', clkHelp: '我来帮你调好。', clkHour: '小时', clkMin: '分钟',
+    isV: '是 {v}。', moneySum: '一共有多少钱？', coinAsk: '这个硬币是多少钱？',
+    coin_zc1: '点一点 1 角的硬币。', coin_zc5: '点一点 5 角的硬币。', coin_zc10: '点一点 1 元的硬币。', coin_ec1: '点一点 1 美分的硬币。', coin_ec5: '点一点 5 美分的硬币。', coin_ec10: '点一点 10 美分的硬币。', coin_ec25: '点一点 25 美分的硬币。',
+    paySet: '看一看要多少钱。点一点下面的钱，放得不多也不少，再按付钱。', payLess: '钱还不够，再放一点。', payMore: '钱放多了，拿回一些。', payFull: '放不下了，先拿回一些。', payHelp: '我来帮你放好。', payAsk: '一共放了多少钱？', payBack: '拿回一个', payGo: '付钱',
+    shopSum: '两样都买，一共要多少钱？', costMost: '哪个最贵？点一点它。', costLeast: '哪个最便宜？点一点它。', changeAsk: '带了这么多钱，买了这一样。还剩多少钱？',
+    adjAdd: '车上有 {a} 位乘客。牌子上写着还要上几位。你来安排，好了就按发车。', adjSub: '车上有 {a} 位乘客。牌子上写着要下几位。你来安排，好了就按发车。', adjNo: '再看看牌子。现在是 {m} 位。', adjEmpty: '车上没有那么多乘客。', adjHelp: '我来帮你安排。',
+    on10: '上十位', on1: '上一位', off10: '下十位', off1: '下一位',
     hop: '我们在 {a} 号站。要开到 {b} 号站。', hopTens: '我们在 {a} 号站。要开到 {b} 号站。这次只走大步。', hopFuel: '只能走 {k} 步。',
     hop10: '大步', hop1: '小步', hopOver: '开过头了，退回来。', hopOut: '步子用完了，从头再来。',
     cmpMore: '哪列车上的乘客多？点一点那列车。', cmpLess: '哪列车上的乘客少？点一点那列车。',
@@ -27,7 +35,7 @@ export const STR = {
     toN: '要开到 {n} 号站。', ticketAsk: '谁的票算出来是这个数？点他们上车。', ticketNo: '这张票不对，再算一算。',
     pairTell: '两个数凑成十，就坐满一节车厢。', pairAsk: '点两个能凑成十的数。', pairNo: '这两个数凑不成十，再试试。', sum3: '三个数加起来是多少？', think: '再想一想。', isN: '是 {n}。',
     cmpWrong: '再看一看，哪一列坐的人多？', review: '回头看看',
-    resTitle: '到站了！', resGreen: '绿灯亮了！点黄色的大按钮，开去下一站。', resAgain: '点黄色的大按钮，再玩一次，能拿更多星星。', resStars: '第一次就答对 {a} 题，一共 {b} 题', next: '下一站', again: '再玩一次', done: '四段铁路都修通了！',
+    resTitle: '到站了！', resGreen: '绿灯亮了！点黄色的大按钮，开去下一站。', resAgain: '点黄色的大按钮，再玩一次，能拿更多星星。', resStars: '第一次就答对 {a} 题，一共 {b} 题', next: '下一站', again: '再玩一次', done: '整条铁路都修通了！',
     ride: '按住屏幕飞高，松手落下，去接星星。', rideDone: '星星都收好了，开往下一站！',
     more1: '比 {n} 多 1 的数是几？', less1: '比 {n} 少 1 的数是几？', more10: '比 {n} 多 10 的数是几？', less10: '从 {n} 号站往回开 10 站，是几号站？', padGo: '按数字，把答案按出来。',
     eqTell: '{g} 节小车，每节坐 {k} 位。', eqTap: '一节一节点，跟着往下数。', eqAsk: '一共多少位？', eqQ: '{g} 个 {k} 加起来，是多少？',
@@ -38,6 +46,7 @@ export const STR = {
     figSee: '看，是亮起来的这一个。', shadeHalf: '哪一个涂了一半？点一点它。', shadeFour: '哪一个涂了四分之一？点一点它。', joinHalf: '几个一半，能拼成一整个？', joinFour: '几个四分之一，能拼成一整个？',
     rWhack: '小地鼠一冒头，就拍它一下！', rWhack2: '戴帽子的地鼠，要拍两下。', rMatch: '把挨着的两个换一换。三个一样的排成一排，就消掉了！', rSlice: '果子飞上来了！手指划过去，把它切开。', rSlice2: '小乘客也飞上来了，别切到他们。',
     rSling: '往后拉，再松手，把积木打下来！', rSling2: '灰色的石头积木，要打两次。', rGuard: '小石头滚过来了！点一点空格子，请乘客来帮忙。',
+    rWhack3: '小乘客也会探出头来，别拍到他们。', rMatch3: '这一次又多了一种图案。', rSlice3: '大果子要切两下。', rSling3: '有一朵云挡在路上。从它上面或者下面打过去。', rGuard3: '小石子滚得特别快，早一点请乘客来。', ride3: '小石头也飞过来了，躲开它们。',
     express: '特快', expressTip: '蒸汽满了，按特快！',
     petPick: '挑一颗你喜欢的星星蛋。', petEgg: '点一点大按钮，喂它吃星星，它就会孵出来。', petFeed: '喂它吃星星，它会慢慢长大。', petHatch: '孵出来了！', petGrow: '它长大了！', petMax: '它变得闪闪发光了！', petNeed: '星星不够了。再开一站，就有新的星星。', petWait: '先把现在的小伙伴养大，再来挑新的蛋。',
     feed: '喂星星', petTop: '长成了', tabPet: '伙伴', tabWear: '打扮', tabTrain: '列车', petNames: { bunny: '跳跳', fox: '火火', dragon: '豆豆', whale: '泡泡', unicorn: '亮亮' },
@@ -51,6 +60,8 @@ export const STR = {
       named: '{n}。', close: '关上。', pat: '点一点，跟它玩。', egg: '里面住着一个小伙伴。', slots: '星星放满了，它就会长大。', feed: '喂它吃星星。', tabPet: '挑伙伴。', tabWear: '挑打扮。', tabTrain: '挑列车。', cost: '{n} 颗星星。', using: '正在用。',
       bow: '蝴蝶结。', cap: '列车长的帽子。', scarf: '红围巾。', party: '派对帽。', glass: '星星眼镜。', flower: '花环。', balloon: '气球。', cape: '披风。', mint: '绿色列车。', coral: '红色列车。', violet: '紫色列车。', orange: '橙色列车。', rainbow: '彩虹列车。', starry: '星空列车。',
       pSay: '读题的声音，开和关。', pUnlock: '打开所有的车站。', pReset: '清空进度，从头开始。',
+      pgPrev: '看前面的车站。', pgNext: '看后面的车站。', adjOn10: '再上来十位乘客。', adjOn1: '再上来一位乘客。', adjOff10: '下去十位乘客。', adjOff1: '下去一位乘客。',
+      clk60: '往前拨一个小时。', clk30: '往前拨半个小时。', clk5: '往前拨五分钟。', coin: '点一下，放一个上去。', payBack: '拿回一个。', payGo: '钱放好了，就按这里。',
     },
     pTitle: '家长页', pIntro: '每一站六题左右，三分钟内能玩完。难度会跟着孩子调：连着又快又对，数就变大；同一类连错两次，就退回带数字提示的版本。',
     pSt: '站', pPlays: '玩过', pFirst: '第一次答对', pLvl: '难度', pNone: '还没玩',
@@ -60,13 +71,21 @@ export const STR = {
   },
   en: {
     title: 'Number Train', go: 'Go', goTo: 'Go: {name}',
-    unit1: 'Part 1 · Numbers to 40', unit2: 'Part 2 · Adding and taking away within 40', unit3: 'Part 3 · Grouping and sharing', unit4: 'Part 4 · Halves and fourths',
-    names: ['Count them', 'Tens and ones', 'Big hops, small hops', 'Which is more', 'Big Station One', 'A few more', 'Getting off', 'Fill it up first', 'Adding helpers', 'Off a full carriage', 'Taking-away helpers', 'Three groups', 'Big Station Two', 'Equal groups', 'Sharing equally', 'How many cars', 'Big Station Three', 'Halves', 'Fourths', 'Big Station Four'],
-    garage: 'My buddy', parents: 'Parents', back: 'Home', locked: 'Reach the stations before this one to open it',
+    unit1: 'Part 1 · Numbers to 40', unit2: 'Part 2 · Adding and taking away within 40', unit3: 'Part 3 · Grouping and sharing', unit4: 'Part 4 · Halves and fourths', unit5: 'Part 5 · Numbers to 100', unit6: 'Part 6 · Adding and taking away within 100', unit7: 'Part 7 · Telling time', unit8: 'Part 8 · Money',
+    names: ['Count them', 'Tens and ones', 'Big hops, small hops', 'Which is more', 'Big Station One', 'A few more', 'Getting off', 'Fill it up first', 'Adding helpers', 'Off a full carriage', 'Taking-away helpers', 'Three groups', 'Big Station Two', 'Equal groups', 'Sharing equally', 'How many cars', 'Big Station Three', 'Halves', 'Fourths', 'Big Station Four', 'Count to 100', 'Tens and ones to 100', 'The seat chart', 'Bigger or smaller', 'Big Station Five', 'A few more get on', 'Whole tens get on', 'Fill up, then more', 'Adding two big numbers', 'A few get off', 'Off a full carriage', 'Not enough in this one', 'Whole tens get off', 'Taking away two big numbers', 'Big Station Six', 'On the hour', 'Half past', 'Five minutes at a time', 'Big Station Seven', 'Coins', 'Counting money', 'Bills', 'Shopping', 'Big Station Eight'],
+    garage: 'My buddy', parents: 'Parents', pgPrev: 'Earlier stations', pgNext: 'Later stations', back: 'Home', locked: 'Reach the stations before this one to open it',
     countLoad: 'Tap the passengers to get them on.', countAsk: 'How many passengers are on the train?', tenTip: 'Tap a group of ten, and they all get on together.',
     build: 'This train needs {n} passengers. Set it up, then press Go.',
     add10: 'Add ten', add1: 'Add one', undo: 'Undo', redo: 'Restart', depart: 'Go', buildOff: 'Tap a passenger on the train to let them off.',
-    buildLess: 'Not enough yet. That is {m}.', buildMore: 'Too many. That is {m}.', buildNone: 'Nobody is on the train yet.', buildFull: 'The train holds 40 at most.',
+    buildLess: 'Not enough yet. That is {m}.', buildMore: 'Too many. That is {m}.', buildNone: 'Nobody is on the train yet.', buildFull: 'The train holds 40 at most.', buildFull100: 'The train holds 100 at most.',
+    calc: 'Work it out. What is the answer?', chartTell: 'A number is missing from the seat chart.', chartAsk: 'Which number goes where the question mark is? Tap it.',
+    clkAsk: 'What time is it?', clkPick: 'The sign shows a time. Which clock shows that time? Tap it.', clkSet: 'The sign shows when the train leaves. Set the clock to that time, then press Go.', clkNo: 'Not yet. Look at the time on the sign again.', clkHelp: 'Let me set it for you.', clkHour: 'hour', clkMin: 'minutes',
+    isV: 'It is {v}.', moneySum: 'How much money is there?', coinAsk: 'How much is this coin worth?',
+    coin_zc1: 'Tap the 1 jiao coin.', coin_zc5: 'Tap the 5 jiao coin.', coin_zc10: 'Tap the 1 yuan coin.', coin_ec1: 'Tap the penny.', coin_ec5: 'Tap the nickel.', coin_ec10: 'Tap the dime.', coin_ec25: 'Tap the quarter.',
+    paySet: 'Look at the price. Tap the money below to put in the exact amount, then press Pay.', payLess: 'That is not enough yet. Put in some more.', payMore: 'That is too much. Take some back.', payFull: 'No more room. Take some back first.', payHelp: 'Let me put it in for you.', payAsk: 'How much did we put in?', payBack: 'Take one back', payGo: 'Pay',
+    shopSum: 'How much for both?', costMost: 'Which costs the most? Tap it.', costLeast: 'Which costs the least? Tap it.', changeAsk: 'You have this much and buy this one. How much is left?',
+    adjAdd: '{a} passengers are on the train. The sign says how many more get on. Set it up, then press Go.', adjSub: '{a} passengers are on the train. The sign says how many get off. Set it up, then press Go.', adjNo: 'Look at the sign again. That is {m}.', adjEmpty: 'There are not that many passengers on the train.', adjHelp: 'Let me set it up for you.',
+    on10: 'Ten get on', on1: 'One gets on', off10: 'Ten get off', off1: 'One gets off',
     hop: 'We are at station {a}. Drive to station {b}.', hopTens: 'We are at station {a}. Drive to station {b}. Big hops only.', hopFuel: 'You have {k} hops.',
     hop10: 'Big hop', hop1: 'Small hop', hopOver: 'Too far. Back we go.', hopOut: 'Out of hops. Start again.',
     cmpMore: 'Which train has more passengers? Tap it.', cmpLess: 'Which train has fewer passengers? Tap it.',
@@ -85,7 +104,7 @@ export const STR = {
     toN: 'This train goes to station {n}.', ticketAsk: 'Whose ticket makes this number? Tap them on.', ticketNo: 'Not that ticket. Work it out again.',
     pairTell: 'Two numbers that make ten fill a carriage.', pairAsk: 'Tap two numbers that make ten.', pairNo: 'Those two do not make ten. Try again.', sum3: 'What do the three numbers add up to?', think: 'Think again.', isN: 'The answer is {n}.',
     cmpWrong: 'Look again. Which one has more?', review: 'Look back',
-    resTitle: 'Station reached!', resGreen: 'Green light! Tap the big yellow button to go to the next station.', resAgain: 'Tap the big yellow button to ride again and win more stars.', resStars: 'Right first time: {a} of {b}', next: 'Next', again: 'Play again', done: 'All four parts of the line are open!',
+    resTitle: 'Station reached!', resGreen: 'Green light! Tap the big yellow button to go to the next station.', resAgain: 'Tap the big yellow button to ride again and win more stars.', resStars: 'Right first time: {a} of {b}', next: 'Next', again: 'Play again', done: 'The whole line is open!',
     ride: 'Hold to fly up, let go to come down. Catch the stars.', rideDone: 'Stars packed. On to the next station!',
     more1: 'What is 1 more than {n}?', less1: 'What is 1 less than {n}?', more10: 'What is 10 more than {n}?', less10: 'What is 10 less than {n}?', padGo: 'Tap the numbers to type the answer.',
     eqTell: '{g} cars, {k} in each.', eqTap: 'Tap each car and count on.', eqAsk: 'How many in all?', eqQ: 'What is {g} groups of {k}?',
@@ -96,6 +115,7 @@ export const STR = {
     figSee: 'Look, it is the one that lights up.', shadeHalf: 'Which one has one half colored? Tap it.', shadeFour: 'Which one has one fourth colored? Tap it.', joinHalf: 'How many halves make one whole?', joinFour: 'How many fourths make one whole?',
     rWhack: 'Tap the moles when they pop up!', rWhack2: 'Moles with hats need two taps.', rMatch: 'Swap two neighbors. Line up three of a kind to pop them!', rSlice: 'Here comes the fruit! Swipe to slice it.', rSlice2: 'Passengers fly up too. Do not slice them!',
     rSling: 'Pull back and let go. Knock down the blocks!', rSling2: 'Gray stone blocks need two hits.', rGuard: 'Rocks are rolling in! Tap a square to call a helper.',
+    rWhack3: 'Passengers pop up too. Do not tap them.', rMatch3: 'There is one more kind this time.', rSlice3: 'Big fruit needs two cuts.', rSling3: 'A cloud is in the way. Shoot over it or under it.', rGuard3: 'Small pebbles roll very fast. Call your helpers early.', ride3: 'Rocks fly by too. Keep away from them.',
     express: 'Express', expressTip: 'Steam is full. Hit Express!',
     petPick: 'Pick a star egg you like.', petEgg: 'Tap the big button to give it stars, and it will hatch.', petFeed: 'Give it stars, and it will grow.', petHatch: 'It hatched!', petGrow: 'It grew bigger!', petMax: 'Look how it shines!', petNeed: 'Not enough stars. Ride to one more station to get new ones.', petWait: 'Help your buddy grow up first, then pick a new egg.',
     feed: 'Feed', petTop: 'All grown up', tabPet: 'Buddies', tabWear: 'Dress up', tabTrain: 'Trains', petNames: { bunny: 'Honey', fox: 'Rusty', dragon: 'Bean', whale: 'Bubbles', unicorn: 'Twinkle' },
@@ -108,6 +128,8 @@ export const STR = {
       named: 'This is {n}.', close: 'Close.', pat: 'Tap to play with it.', egg: 'A little buddy lives inside.', slots: 'Fill up the stars to help it grow.', feed: 'Give it some stars.', tabPet: 'Choose a buddy.', tabWear: 'Choose something to wear.', tabTrain: 'Choose a train.', cost: 'It costs {n} stars.', using: 'You are using this one.',
       bow: 'A pink bow.', cap: 'A train driver hat.', scarf: 'A red scarf.', party: 'A party hat.', glass: 'Star glasses.', flower: 'A ring of flowers.', balloon: 'A red balloon.', cape: 'A red cape.', mint: 'The green train.', coral: 'The red train.', violet: 'The purple train.', orange: 'The orange train.', rainbow: 'The rainbow train.', starry: 'The night sky train.',
       pSay: 'Reading voice, on and off.', pUnlock: 'Open all the stations.', pReset: 'Clear everything and start over.',
+      pgPrev: 'See the stations before these.', pgNext: 'See the stations after these.', adjOn10: 'Ten more passengers get on.', adjOn1: 'One more passenger gets on.', adjOff10: 'Ten passengers get off.', adjOff1: 'One passenger gets off.',
+      clk60: 'Move the clock one hour ahead.', clk30: 'Move the clock half an hour ahead.', clk5: 'Move the clock five minutes ahead.', coin: 'Tap to put one in.', payBack: 'Take one back.', payGo: 'When the money is right, press here.',
     },
     pTitle: 'For parents', pIntro: 'Each station has about six questions and takes under three minutes. Difficulty follows the child: fast and right twice in a row makes the numbers bigger; two misses of one kind brings back the version with number hints.',
     pSt: 'Station', pPlays: 'Played', pFirst: 'Right first time', pLvl: 'Level', pNone: 'Not played yet',
@@ -116,6 +138,13 @@ export const STR = {
     langBtn: '中', rotate: '', skinBtn: 'Change look', skins: { space: 'Day Space', cloud: 'Cloud Maglev', city: 'Future City', night: 'Starry Night' },
   },
 };
+// 牌子上的时间怎么写。words 为真时用字写：3 点、3 点半、3 点零 5 分；英文是 3 o'clock、half past 3，别的还是 3:25
+export function timeText(lang, m, words) {
+  const h = Math.floor(m / 60), mm = m % 60, dig = h + ':' + String(mm).padStart(2, '0');
+  if (!words) return dig;
+  if (lang === 'zh') return mm === 0 ? h + ' 点' : mm === 30 ? h + ' 点半' : mm < 10 ? h + ' 点零 ' + mm + ' 分' : h + ' 点 ' + mm + ' 分';
+  return mm === 0 ? h + " o'clock" : mm === 30 ? 'half past ' + h : dig;
+}
 // 英文里数是 1 的时候，把后面的词改成单数
 const ONE = [[/\b1 more are here/, '1 more is here'], [/\b1 want to get off/, '1 wants to get off'], [/\bbell 1 times/, 'bell 1 time'], [/\b1 more fill it up/, '1 more fills it up'], [/\b1 groups of ten/, '1 group of ten'], [/\bhave 1 hops/, 'have 1 hop']];
 export function tr(lang, key, vars) {

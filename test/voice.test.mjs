@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { cover } from '../tools/voice/cover.mjs';
 import { STR, tr } from '../site/js/i18n.js';
 import { ORDER, KEY } from '../site/js/rides.js';
-import { STATIONS } from '../site/js/levels.js';
+import { STATIONS, fmt } from '../site/js/levels.js';
 import { WEAR } from '../site/js/pets.js';
 import { TRAINS } from '../site/js/art.js';
 
@@ -27,7 +27,7 @@ for (const lang of ['zh', 'en']) {
   test(`${lang}：站间小游戏和通用的话都有录音`, async () => {
     const have = await clips(lang), miss = [];
     const need = (key) => { const v = STR[lang][key]; for (const one of Array.isArray(v) ? v : [tr(lang, key)]) for (const q of split(one)) if (!have[q]) miss.push(`${key}: ${q}`); };
-    for (const kind of ORDER) { need(KEY[kind]); if (STR[lang][KEY[kind] + '2']) need(KEY[kind] + '2'); }
+    for (const kind of ORDER) { need(KEY[kind]); if (STR[lang][KEY[kind] + '2']) need(KEY[kind] + '2'); if (STR[lang][KEY[kind] + '3']) need(KEY[kind] + '3'); }
     for (const key of PLAIN) need(key);
     assert.deepEqual(miss, []);
   });
@@ -39,7 +39,10 @@ for (const lang of ['zh', 'en']) {
     fill('stop', STATIONS.map((_, i) => i + 1)); fill('cost', [...WEAR, ...TRAINS].map((x) => x.cost).filter(Boolean)); fill('named', Object.values(STR[lang].petNames));
     for (const x of [...WEAR, ...TRAINS]) assert.ok(tips[x.id], `${x.id} 没有写停在上面念什么`);
     STR[lang].names.forEach((n) => need(dot(n)));
-    for (let n = 0; n < 100; n++) need(dot(n));   // 题目里的数，还有车票算式里的数
+    for (let n = 0; n < 110; n++) need(dot(n));   // 题目里的数，还有车票算式里的数；加法的错选项最大到 109
+    for (let h = 1; h <= 12; h++) for (let m = 0; m < 60; m += 5) need(dot(fmt(h * 60 + m, 'time')));   // 选项上的时间
+    for (let v = 1; v <= 100; v++) for (const u of lang === 'zh' ? ['yuan'] : ['usd', 'cent']) need(dot(fmt(v, u)));   // 选项上的钱
+    if (lang === 'zh') for (let v = 1; v <= 10; v++) need(dot(fmt(v, 'jiao')));
     assert.deepEqual(miss, []);
   });
 

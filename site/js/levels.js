@@ -1,4 +1,4 @@
-// 二十站的出题规则。范围和顺序照 Dimensions Math 1B 第 12 到 15 章，题目自己出。
+// 四十四站的出题规则。范围和顺序照 Dimensions Math 1B 第 12 到 19 章，题目自己出。
 // lvl 是难度 1 到 3；scaf 为真时给数字提示。
 import { CUTS, LET, PARTS_ON } from './shapes.js';
 export const R = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
@@ -36,10 +36,10 @@ const q3 = (lvl) => { const g = triple(Math.min(lvl, 2)), ans = g[0] + g[1] + g[
 
 /* ───────── 六种换着玩的小游戏的出题 ───────── */
 // 多给几个选项，可以排除画面上已经有的数
-const optsN = (ans, extra, n, skip = []) => {
+const optsN = (ans, extra, n, skip = [], hi = 49) => {
   const set = [ans];
   const c = [...extra, ...shuffle([ans + 1, ans - 1, ans + 10, ans - 10]), ans + 2, ans - 2, ans + 3, ans + 11, ans - 11, ans + 20];
-  for (const x of c) if (set.length < n && x >= 0 && x <= 49 && !set.includes(x) && !skip.includes(x)) set.push(x);
+  for (const x of c) if (set.length < n && x >= 0 && x <= hi && !set.includes(x) && !skip.includes(x)) set.push(x);
   return shuffle(set);
 };
 const qf = (a, b, op) => { const ans = op === '+' ? a + b : a - b; return { sayk: [op === '+' ? 'factAdd' : 'factSub', { a, b }], card: a + (op === '+' ? ' + ' : ' − ') + b, ans, show: a + (op === '+' ? '+' : '−') + b, extra: op === '+' ? [ans - 10, ans + 10] : [ans + 10, ans - 10] }; };
@@ -70,8 +70,8 @@ const qFindUp = (lvl) => (lvl === 1 ? qFind(1) : qNear(lvl));
 // 最难的一档不给选项，自己把答案按出来
 const pad = (q) => ({ kind: 'pad', ...q });
 const fp = (q, l) => (l >= 3 ? pad(q) : fish(q));
-const tunnel = (q) => ({ kind: 'tunnel', ...q, opts: optsN(q.ans, q.extra || [], 3) });
-const fish = (q) => ({ kind: 'fish', ...q, opts: q.opts || optsN(q.ans, q.extra || [], 4) });
+const tunnel = (q) => ({ kind: 'tunnel', ...q, opts: q.opts || optsN(q.ans, q.extra || [], 3, q.skip || [], q.hi) });
+const fish = (q) => ({ kind: 'fish', ...q, opts: q.opts || optsN(q.ans, q.extra || [], 4, q.skip || [], q.hi) });
 // 修铁轨：一串数里缺一个。tens 为真时十个十个地数
 const fix = (lvl, tens) => {
   let seq;
@@ -200,6 +200,210 @@ const paintS = (n, lvl, tell) => {
 // 几个一半（四分之一）拼成一整个
 const joinS = (n) => { const f = figOf(n === 2 ? ['V0', 'H0'] : ['X'], [], PARTS_ON), ask = n === 2 ? 'joinHalf' : 'joinFour'; return { kind: 'join', ...f, ask, ans: n, opts: [2, 3, 4], show: n === 2 ? '½+½' : '¼+¼+¼+¼', lines: [[ask], ['think'], ['isN', { n }]] }; };
 
+/* ───────── 第 16 章：100 以内的数 ───────── */
+const HI = 109;
+const tensOf = (lvl) => [0, R(4, 5), R(6, 7), R(8, 9)][lvl];
+const two = (lvl) => tensOf(lvl) * 10 + R(1, 9);
+// 整十的数：坐满几节车厢
+const bldT = (lvl) => ({ kind: 'build', n: [0, pick([50, 60]), pick([70, 80]), pick([90, 100])][lvl], show: 'tens' });
+const bld100 = (lvl) => { const n = two(lvl); return { kind: 'build', n, show: String(n) }; };
+// 修铁轨：整十整十地数、一个一个数（会跨过整十）、从随便哪个数起十个十个数
+const fix100 = (lvl, mode) => {
+  let seq;
+  if (mode === 'tens') { const st = R(1, 6) * 10; seq = [0, 1, 2, 3, 4].map((k) => st + k * 10); if (lvl === 3) seq.reverse(); }
+  else if (mode === 'ones') {
+    if (lvl === 1) { const st = R(4, 9) * 10 + R(1, 5); seq = [0, 1, 2, 3, 4].map((k) => st + k); }
+    else if (lvl === 2) { const st = R(4, 8) * 10 + R(7, 9); seq = [0, 1, 2, 3, 4].map((k) => st + k); }
+    else { const st = R(5, 9) * 10 + R(1, 3); seq = [0, 1, 2, 3, 4].map((k) => st - k); }
+  } else if (lvl === 3) { const st = R(6, 9) * 10 + R(1, 9); seq = [0, 1, 2, 3].map((k) => st - k * 10); }
+  else { const st = R(lvl === 1 ? 2 : 1, 5) * 10 + R(1, 9); seq = (lvl === 1 ? [0, 1, 2, 3] : [0, 1, 2, 3, 4]).map((k) => st + k * 10); }
+  const gap = lvl === 1 ? R(1, seq.length - 2) : R(0, seq.length - 1), ans = seq[gap], far = mode === 'ones' ? 10 : 1;
+  return { kind: 'fix', seq, gap, ans, opts: optsN(ans, [ans + far, ans - far, ans + (mode === 'ones' ? 2 : 5)], 3, seq.filter((v) => v !== ans), HI), show: seq.map((v, k) => (k === gap ? '?' : v)).join(' ') };
+};
+// 数轴一直到 100，只走大步。出发的站不超过 40
+const hopT = (lvl) => {
+  const a = lvl === 1 ? pick([0, 10, 20]) : lvl === 2 ? pick([10, 20, 30, 40]) : R(1, 9) + 10 * R(0, 3), b = a + 10 * (lvl === 1 ? R(3, 5) : R(4, 6));
+  return { kind: 'hop', a, b, fuel: null, tensOnly: true, max: 100, show: a + '→' + b };
+};
+// 找整十的数：混进一个容易听错的（七十和十七）
+const qFindT = (lvl) => { const t = lvl === 1 ? R(5, 7) : R(6, 10), n = t * 10, near = shuffle([n - 10, n + 10, n - 20, n + 20].filter((v) => v >= 30 && v <= 100)); return { sayk: ['findN', { n }], card: null, ans: n, show: String(n), opts: shuffle([n, ...(t < 10 ? [10 + t] : []), ...near].slice(0, 4)) }; };
+const qTens100 = (lvl) => { const t = tensOf(lvl), u = R(1, 9), n = t * 10 + u; return { sayk: ['qTens', { t, u }], card: t * 10 + ' + ' + u, ans: n, show: t + '×10+' + u, extra: [swap(n), t + u, n + 10], hi: HI }; };
+const ticketT = (lvl) => {
+  for (let guard = 0; guard < 60; guard++) {
+    const t = tensOf(lvl), u = R(1, 9), n = t * 10 + u, good = [], bad = [];
+    const mk = (a, b) => ({ label: a + ' + ' + b, val: a + b });
+    const add = (list, x) => { if (!good.concat(bad).some((y) => y.label === x.label)) list.push(x); };
+    add(good, mk(t * 10, u)); add(good, mk(u, t * 10)); add(good, mk((t - 1) * 10, 10 + u));
+    for (const x of shuffle([mk(u * 10, t), mk(t * 10, u === 9 ? 8 : u + 1), mk(t, u), mk((t + 1) * 10, u), mk(t * 10, u === 1 ? 2 : u - 1), mk((t - 1) * 10, u)])) if (x.val !== n) add(bad, x);
+    const total = lvl === 1 ? 4 : 5, ng = lvl === 1 ? 2 : R(2, 3);
+    if (bad.length < total - ng) continue;
+    return { kind: 'ticket', n, tix: shuffle([...good.slice(0, ng).map((x) => ({ label: x.label, ok: true })), ...bad.slice(0, total - ng).map((x) => ({ label: x.label, ok: false }))]), show: '→' + n };
+  }
+  return { kind: 'ticket', n: 54, tix: shuffle([{ label: '50 + 4', ok: true }, { label: '4 + 50', ok: true }, { label: '40 + 5', ok: false }, { label: '50 + 5', ok: false }]), show: '→54' };
+};
+// 座位表：一百以内的数排成十个一行，缺一格。往右多 1，往下多 10
+const chartQ = (lvl) => {
+  const r0 = R(2, 5), row = R(lvl === 2 ? 1 : 0, lvl === 2 ? 3 : 4), col = R(lvl === 1 ? 1 : 0, lvl === 1 ? 8 : 9), ans = (r0 + row) * 10 + col + 1;
+  const hide = [];
+  for (let i = 0; i < 50; i++) {
+    const rr = Math.floor(i / 10), cc = i % 10, same = rr === row && cc === col;
+    if (same) continue;
+    if (lvl === 1) { if ((cc === col && Math.abs(rr - row) === 1) || (!(rr === row && Math.abs(cc - col) <= 2) && Math.random() < 0.3)) hide.push(i); }
+    else if (lvl === 2) { if (rr === row || (Math.abs(rr - row) > 1 && Math.random() < 0.4) || (Math.abs(rr - row) === 1 && cc !== col && Math.random() < 0.5)) hide.push(i); }
+    else if (rr !== 0 && cc !== 0) hide.push(i);
+  }
+  const shown = []; for (let i = 0; i < 50; i++) if (!hide.includes(i) && !(Math.floor(i / 10) === row && i % 10 === col)) shown.push(r0 * 10 + i + 1);
+  // 错的选项不用表上已经写着的数
+  const cands = [...shuffle(lvl === 1 ? [ans + 10, ans - 10] : [ans + 1, ans - 1]), ...shuffle([ans + 11, ans - 11, ans + 9, ans - 9, ans + 10, ans - 10, ans + 1, ans - 1]), ans + 20, ans - 20, ans + 2, ans - 2].filter((v) => v >= 1 && v <= HI && !shown.includes(v));
+  return { kind: 'chart', r0, row, col, hide, ans, opts: shuffle([ans, ...new Set(cands)].slice(0, 3)), show: '表 ' + ans };
+};
+// 比大小：第一档看车厢，后两档只看牌子上的数
+const cmp100 = (lvl) => {
+  let x, y;
+  if (lvl === 1) { const a = R(4, 9); let b; do { b = R(4, 9); } while (b === a); x = a * 10 + R(1, 9); y = b * 10 + R(1, 9); }
+  else if (lvl === 2) { const t = R(4, 9) * 10; x = t + R(1, 4); y = t + R(5, 9); }
+  else { const a = R(4, 8), b = R(a + 1, 9); x = a * 10 + b; y = b * 10 + a; }
+  if (Math.random() < 0.5) [x, y] = [y, x];
+  return { kind: 'compare', x, y, ask: lvl === 1 ? 'more' : pick(['more', 'less']), hidden: lvl >= 2, show: x + ' ? ' + y };
+};
+const nums100 = (lvl) => {
+  if (lvl === 1) return shuffle([4, 5, 6, 7, 8, 9]).slice(0, 4).map((t) => t * 10 + R(1, 9));
+  if (lvl === 2) { const t = R(4, 9) * 10; return shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 4).map((u) => t + u); }
+  const a = R(4, 7), b = R(a + 1, 9); return shuffle([a * 10 + b, b * 10 + a, a * 10 + a, b * 10 + b]);
+};
+const order100 = (lvl) => { const nums = nums100(lvl); return { kind: 'order', nums, desc: lvl === 3 && Math.random() < 0.5, show: nums.join(',') }; };
+const qBig100 = (lvl) => { const nums = nums100(lvl), most = lvl === 1 || Math.random() < 0.5; return { sayk: [most ? 'fishMost' : 'fishLeast'], card: null, ans: most ? Math.max(...nums) : Math.min(...nums), opts: nums, show: nums.join(',') }; };
+
+/* ───────── 第 17 章：100 以内的加和减 ───────── */
+// 算式写在牌子上，念的时候只说“算一算”
+const qc = (a, b, op) => { const ans = op === '+' ? a + b : a - b; return { sayk: ['calc'], card: a + (op === '+' ? ' + ' : ' − ') + b, ans, show: a + (op === '+' ? '+' : '−') + b, extra: op === '+' ? [ans - 10, ans + 10, ans + 1] : [ans + 10, ans - 10, ans - 1], hi: HI }; };
+const P = {
+  // 加几个一，不用凑满
+  addOnes: (lvl) => { const o = R(1, 5), a = tensOf(lvl) * 10 + o, b = R(lvl === 1 ? 1 : 2, Math.min(lvl === 1 ? 3 : 8, 9 - o)); return { a, b, op: '+' }; },
+  // 加整十
+  addTens: (lvl) => { if (lvl === 1) { const a = R(1, 5) * 10, b = R(1, 4) * 10; return { a, b, op: '+' }; } const a = lvl === 2 ? R(11, 49) : R(21, 68), b = R(lvl === 2 ? 1 : 2, Math.floor((99 - a) / 10)) * 10; return { a, b, op: '+' }; },
+  // 加几个一，先凑满这一节
+  addCross: (lvl) => { const o = R(6, 9), a = [0, R(4, 5), R(5, 7), R(6, 8)][lvl] * 10 + o, b = R(11 - o, lvl === 1 ? Math.min(9, 13 - o) : 9); return { a, b, op: '+' }; },
+  // 加几十几：第一档个位不用凑满，后两档要凑满
+  addTwo: (lvl) => { for (;;) { const a = R(11, lvl === 1 ? 45 : 58), b = R(11, lvl === 1 ? 44 : 39), ones = (a % 10) + (b % 10); if (a % 10 && b % 10 && a + b <= 99 && (lvl === 1 ? ones < 10 : ones > 10)) return { a, b, op: '+' }; } },
+  // 减几个一，这一节够减
+  subOnes: (lvl) => { const o = R(4, 9), a = tensOf(lvl) * 10 + o, b = R(lvl === 1 ? 1 : 2, lvl === 1 ? Math.min(3, o) : o - (lvl === 2 ? 1 : 0)); return { a, b, op: '-' }; },
+  // 从整十里减
+  subFromTens: (lvl) => ({ a: [0, R(4, 5), R(6, 7), R(8, 10)][lvl] * 10, b: [0, R(1, 4), R(3, 7), R(5, 9)][lvl], op: '-' }),
+  // 减几个一，这一节不够，要从前面一节里减
+  subCross: (lvl) => { const o = R(1, 5), a = tensOf(lvl) * 10 + o, b = R(o + 1, lvl === 1 ? Math.min(9, o + 3) : 9); return { a, b, op: '-' }; },
+  // 减整十
+  subTens: (lvl) => { if (lvl === 1) { const a = R(4, 9) * 10, b = R(1, a / 10 - 1) * 10; return { a, b, op: '-' }; } const a = lvl === 2 ? R(41, 79) : R(61, 99), b = R(lvl === 2 ? 1 : 2, Math.floor(a / 10) - 1) * 10; return { a, b, op: '-' }; },
+  // 减几十几：第一档个位够减，后两档不够
+  subTwo: (lvl) => { for (;;) { const a = R(lvl === 1 ? 45 : 51, 99), b = R(11, lvl === 1 ? 44 : 48); if (a % 10 && b % 10 && a - b >= 11 && (lvl === 1 ? a % 10 > b % 10 : a % 10 < b % 10)) return { a, b, op: '-' }; } },
+};
+const calc = (g) => (lvl) => { const { a, b, op } = g(lvl); return qc(a, b, op); };
+const o100 = (ans, extra) => options(ans, extra, 0, HI);
+const brd100 = (lvl) => { const { a, b } = P.addOnes(lvl); return { kind: 'board', a, b, twins: false, fillAsk: false, ans: a + b, opts: o100(a + b, [a + b + 10, a + b - 10]), show: a + '+' + b }; };
+const brdFill100 = (lvl) => { const { a, b } = P.addCross(lvl); return { kind: 'board', a, b, twins: false, fillAsk: true, ans: a + b, opts: o100(a + b, [a + b - 10, a + b + 10]), show: a + '+' + b }; };
+const off100 = (g) => (lvl) => { const { a, b } = g(lvl); return { kind: 'alight', a, b, ans: a - b, opts: o100(a - b, [a - b + 10, a - b - 10]), show: a + '−' + b }; };
+// 自己安排：车上本来有 a 位，照牌子上写的再上（或者下去）b 位
+const adj = (g) => (lvl) => { const { a, b, op } = g(lvl), ans = op === '+' ? a + b : a - b; return { kind: 'adj', a, b, op, ans, blind: lvl === 3, opts: o100(ans, op === '+' ? [ans - 10, ans + 10] : [ans + 10, ans - 10]), show: a + (op === '+' ? '+' : '−') + b }; };
+// 检票：票上的算式，算出来是 n 的才上车。算式是整十加几十几，或者几十几减整十
+const ticketC = (mode) => (lvl) => {
+  for (let guard = 0; guard < 80; guard++) {
+    const n = R(lvl === 1 ? 41 : 52, lvl === 3 ? 98 : 79), good = [], bad = [];
+    if (n % 10 === 0) continue;
+    const lab = (a, b, op) => a + (op === '+' ? ' + ' : ' − ') + b;
+    for (const k of shuffle([1, 2, 3, 4, 5])) {
+      const plus = mode === '+' || (mode === 'mix' && k % 2 === 1), t = k * 10;
+      if (plus ? n - t >= 11 : n + t <= 99) { if (good.length < 3) good.push(plus ? lab(t, n - t, '+') : lab(n + t, t, '-')); const d = pick([1, -1, 10, -10]); const w = plus ? [t, n - t + d, '+'] : [n + t + d, t, '-']; if (w[plus ? 1 : 0] >= 1 && w[plus ? 1 : 0] <= 99 && bad.length < 4) bad.push(lab(...w)); }
+    }
+    const total = lvl === 1 ? 4 : 5, ng = Math.min(good.length, lvl === 1 ? 2 : R(2, 3)), all = [...good.slice(0, ng), ...bad.slice(0, total - ng)];
+    if (ng < 2 || bad.length < total - ng || new Set(all).size !== all.length) continue;
+    return { kind: 'ticket', n, tix: shuffle([...good.slice(0, ng).map((label) => ({ label, ok: true })), ...bad.slice(0, total - ng).map((label) => ({ label, ok: false }))]), show: '→' + n };
+  }
+  return { kind: 'ticket', n: 54, tix: shuffle([{ label: '20 + 34', ok: true }, { label: '30 + 24', ok: true }, { label: '20 + 35', ok: false }, { label: '40 + 24', ok: false }]), show: '→54' };
+};
+
+/* ───────── 第 18 章：认钟表。一个时间用“从 0 点起过了多少分钟”这一个数来记，3:30 就是 210 ───────── */
+// 选项、牌子上的写法：time 是几点几分，yuan 元，jiao 角（10 角写成 1 元），cent 美分，usd 美元
+export const fmt = (v, u) => (u === 'time' ? Math.floor(v / 60) + ':' + String(v % 60).padStart(2, '0') : u === 'yuan' ? v + ' 元' : u === 'jiao' ? (v === 10 ? '1 元' : v + ' 角') : u === 'cent' ? v + '¢' : u === 'usd' ? '$' + v : String(v));
+// 钱跟着语言走：中文用人民币，英文用美元
+let CUR = 'zh';
+export const setCur = (lang) => { CUR = lang === 'en' ? 'en' : 'zh'; };
+const t12 = (m) => ((m - 60 + 7200) % 720) + 60;   // 钟面上只有 1:00 到 12:55
+// type：hour 整点，half 半点，five 五分五分地看，mix 三种都有
+const tmOf = (type, lvl) => {
+  if (type === 'mix') type = pick(['hour', 'half', 'five', 'five']);
+  const h = R(1, 12);
+  if (type === 'hour') return [h * 60, type];
+  if (type === 'half') return [h * 60 + 30, type];
+  // 第一档长针在右半边，短针离整点近；后两档长针转到左半边，短针快到下一个数了
+  return [h * 60 + pick(lvl === 1 ? [5, 10, 15, 20, 25] : lvl === 2 ? [10, 20, 25, 35, 40, 45] : [35, 40, 45, 50, 55, 5]), type];
+};
+// 看钟容易看错成什么：把长针指的数当成几点，短针快到下一个数就读成下一个钟头，长针指 5 就读成 5 分
+const optsT = (m, type, lvl, n) => {
+  const h = Math.floor(m / 60), mm = m % 60, c = [];
+  if (type === 'hour') c.push(...shuffle([m + 60, m - 60]), 720, m + 120, m - 120);
+  else if (type === 'half') c.push(m + 60, ...shuffle([m - 30, m + 30]), m - 60, 6 * 60 + 30);
+  else {
+    const swapped = (mm / 5 || 12) * 60 + (h % 12) * 5;
+    c.push(...shuffle([m + 60, swapped]), h * 60 + (mm % 25 === 0 ? mm / 5 : mm), ...shuffle([m + 5, m - 5]), m - 60, m + 30);
+  }
+  const set = [m];
+  for (const x of c.map(t12)) if (set.length < n && !set.includes(x)) set.push(x);
+  for (let k = 1; set.length < n; k++) { const x = t12(m + k * (type === 'five' ? 10 : 120)); if (!set.includes(x)) set.push(x); }
+  return shuffle(set);
+};
+const clockQ = (type, lvl, n) => { const [m, ty] = tmOf(type, lvl); return { sayk: ['clkAsk'], pic: { t: 'clock', m }, unit: 'time', ans: m, opts: optsT(m, ty, lvl, n), show: fmt(m, 'time') }; };
+// 看钟选时间：开进隧道，或者点星星
+const clkTun = (type) => (lvl) => tunnel(clockQ(type, lvl, 3));
+const clkFish = (type) => (lvl) => fish(clockQ(type, lvl, lvl === 3 ? 4 : 3));
+// 牌子上写着时间，从几个钟里点出对的那一个
+const clkPick = (type) => (lvl) => { const [m, ty] = tmOf(type, lvl); return { kind: 'fish', face: 'clock', sayk: ['clkPick'], pic: { t: 'sign', m, words: lvl === 3 }, unit: 'time', ans: m, opts: optsT(m, ty, Math.max(2, lvl), 3), show: '→' + fmt(m, 'time') }; };
+// 自己拨钟：牌子上写着开车的时间，按“过一小时”“过半小时”“过 5 分钟”把钟拨到那个时间
+const clkSet = (type) => (lvl) => {
+  const [m, ty] = tmOf(type, lvl), h0 = Math.floor(m / 60) * 60;
+  const start = ty === 'hour' ? m - 60 * R(1, lvl === 1 ? 2 : 4) : lvl === 1 ? h0 : h0 - 60 * R(ty === 'half' ? 1 : 0, ty === 'half' ? 3 : 1);
+  return { kind: 'clock', type: ty, start: t12(start), words: lvl === 3, unit: 'time', ans: m, opts: optsT(m, ty, 2, 3), show: '→' + fmt(m, 'time') };
+};
+
+/* ───────── 第 19 章：认钱。四套钱：zc 角（1 角、5 角、1 元硬币），zy 元，ec 美分硬币，eb 美元纸币 ───────── */
+const UNIT = { zc: 'jiao', zy: 'yuan', ec: 'cent', eb: 'usd' };
+// 一笔钱用哪几种面值、是多少。cls：coin 认硬币，count 数钱，bill 纸币，shop 买东西
+const amount = (cls, lvl) => {
+  const zh = CUR === 'zh';
+  if (cls === 'coin') return zh ? { set: 'zc', den: [5, 1], v: [0, R(2, 4), R(6, 9), 10][lvl] } : { set: 'ec', den: [[], [5, 1], [10, 5, 1], [25, 10, 5, 1]][lvl], v: [0, R(6, 9), R(11, 24), R(26, 45)][lvl] };
+  if (cls === 'count') {
+    if (zh) return { set: 'zy', den: [[], [10, 1], [10, 5, 1], [20, 10, 5, 1]][lvl], v: lvl === 1 ? R(1, 3) * 10 + R(1, 4) : lvl === 2 ? R(1, 4) * 10 + R(5, 9) : R(51, 99) };
+    return { set: 'ec', den: [[], [10, 1], [10, 5, 1], [25, 10, 5, 1]][lvl], v: lvl === 1 ? R(1, 4) * 10 + R(1, 4) : lvl === 2 ? R(1, 5) * 10 + R(5, 9) : R(51, 99) };
+  }
+  // 纸币和买东西：先是整十，再带上 5，最后几十几
+  const v = lvl === 1 ? R(2, 9) * 10 : lvl === 2 ? R(1, 9) * 10 + 5 : R(21, 99);
+  return zh ? { set: 'zy', den: lvl === 1 ? [50, 20, 10] : [50, 20, 10, 5, 1], v } : { set: 'eb', den: lvl === 1 ? [20, 10] : [20, 10, 5, 1], v };
+};
+// 用最少的张数凑出 v
+export const breakup = (v, den) => { const out = []; for (const d of den) while (v >= d) { out.push(d); v -= d; } return out; };
+const amountOk = (cls, lvl) => { for (;;) { const a = amount(cls, lvl); if (breakup(a.v, a.den).length <= 9) return a; } };
+// 数一数有多少钱：摆出几个钱，问一共多少
+const moneyQ = (cls) => (lvl) => {
+  const a = amountOk(cls, lvl), items = breakup(a.v, a.den), big = a.den[0];
+  return { sayk: ['moneySum'], pic: { t: 'purse', set: a.set, items: lvl === 1 ? items : shuffle(items) }, unit: UNIT[a.set], ans: a.v, extra: [a.v + big, a.v - big, a.v + 5, a.v - 5], skip: [0], hi: cls === 'coin' && CUR === 'zh' ? 10 : 100, show: fmt(a.v, UNIT[a.set]) };
+};
+// 付钱：看价钱，从钱包里点钱放进去，放得正好再按付钱
+const pay = (cls) => (lvl) => {
+  const a = amountOk(cls, lvl), u = UNIT[a.set];
+  return { kind: 'pay', set: a.set, den: a.den, good: cls === 'shop' ? R(0, 5) : 6, unit: u, blind: lvl === 3, ans: a.v, opts: optsN(a.v, [a.v + a.den[0], a.v - a.den[0], a.v + 5], 3, [0], cls === 'coin' && CUR === 'zh' ? 10 : 100), show: '→ ' + fmt(a.v, u) };
+};
+// 认硬币：听名字点硬币；看硬币说它是多少钱
+const coinPick = () => { const set = CUR === 'zh' ? 'zc' : 'ec', den = set === 'zc' ? [1, 5, 10] : [1, 5, 10, 25], v = pick(den); return { kind: 'fish', face: 'money', set, sayk: ['coin_' + set + v], unit: UNIT[set], ans: v, opts: shuffle(den), show: '→ ' + fmt(v, UNIT[set]) }; };
+const coinVal = (kind) => () => { const set = CUR === 'zh' ? 'zc' : 'ec', den = set === 'zc' ? [1, 5, 10] : [1, 5, 10, 25], v = pick(den); return { kind, sayk: ['coinAsk'], pic: { t: 'purse', set, items: [v] }, unit: UNIT[set], ans: v, opts: shuffle([v, ...shuffle(den.filter((x) => x !== v)).slice(0, 2)]), show: fmt(v, UNIT[set]) + '?' }; };
+// 买东西：两样都买一共多少；哪个价钱最贵、最便宜；买了以后还剩多少
+const shopSet = () => (CUR === 'zh' ? 'zy' : 'eb');
+const two2 = () => { const g = shuffle([0, 1, 2, 3, 4, 5]); return [g[0], g[1]]; };
+const sum2 = (lvl) => { const set = shopSet(), { a, b } = [0, P.addOnes, P.addTens, P.addTwo][lvl](Math.min(lvl, 2)); return { sayk: ['shopSum'], pic: { t: 'tags', set, goods: two2(), prices: [a, b] }, unit: UNIT[set], ans: a + b, extra: [a + b + 10, a + b - 10], skip: [0], hi: 100, show: a + '+' + b }; };
+const cost = (lvl) => { const set = shopSet(), nums = nums100(lvl), most = Math.random() < 0.5; return { kind: 'fish', sayk: [most ? 'costMost' : 'costLeast'], card: null, unit: UNIT[set], ans: most ? Math.max(...nums) : Math.min(...nums), opts: nums, show: nums.join(',') }; };
+const change = (lvl) => { const set = shopSet(); let { a, b } = P.subFromTens(lvl); if (set === 'eb' && a > 60) a -= 40; /* 美元最大的一张是 20，带的钱多了画不下 */ return { sayk: ['changeAsk'], pic: { t: 'change', set, have: breakup(a, set === 'zy' ? [50, 20, 10] : [20, 10]), good: R(0, 5), price: b }, unit: UNIT[set], ans: a - b, extra: [a - b + 10, a - b - 10, a - 10 + (b % 10)], skip: [0], hi: 100, show: a + '−' + b }; };
+const mTun = (g) => (lvl) => tunnel(g(lvl));
+const mFish = (g) => (lvl) => fish(g(lvl));
+const mFp = (g) => (lvl) => fp(g(lvl), lvl);
+
 // 每站六题（大站十题），先动手做，再换两种小游戏玩同一个本领；相邻两站用的小游戏不一样
 export const STATIONS = [
   { unit: 1, rounds: 6, gen: seqOf([cnt, cnt, (l) => fix(l, false), (l) => fish(qFindUp(l)), cnt, (l) => fix(l, false)]), quick: (l) => fish(qFindUp(l)) },
@@ -224,4 +428,32 @@ export const STATIONS = [
   { unit: 4, rounds: 6, gen: seqOf([(l) => paintS(2, l, true), (l) => cutPick(2, l), (l) => paintS(2, l), (l) => shadePick(2, l), (l) => cutPick(2, l), () => joinS(2)]), quick: (l) => cutPick(2, l) },
   { unit: 4, rounds: 6, gen: seqOf([(l) => paintS(4, l, true), (l) => cutPick(4, l), (l) => paintS(4, l), (l) => shadePick(4, l), (l) => cutPick(4, l), () => joinS(4)]), quick: (l) => cutPick(4, l) },
   { unit: 4, rounds: 10, big: true, gen: seqOf([(l) => cutPick(2, l), (l) => shadePick(2, l), (l) => paintS(4, l), (l) => cutPick(4, l), (l) => tunnel(eqQ(l)), (l) => shadePick(4, l), (l) => shareS(l, true), (l) => paintS(2, Math.max(l, 3)), () => joinS(4), (l) => cutPick(4, l)]) },
+  // 第 16 章：100 以内的数
+  { unit: 5, rounds: 6, gen: seqOf([bldT, (l) => fix100(l, 'tens'), hopT, (l) => fish(qFindT(l)), bldT, (l) => fix100(l, 'tens')]), quick: (l) => fix100(l, 'tens') },
+  { unit: 5, rounds: 6, gen: seqOf([bld100, ticketT, bld100, (l) => fp(qTens100(l), l), bld100, ticketT]), quick: (l) => fish(qTens100(l)) },
+  { unit: 5, rounds: 6, gen: seqOf([chartQ, (l) => fix100(l, 'ones'), chartQ, (l) => fix100(l, 'skip'), chartQ, (l) => fix100(l, l > 1 ? 'skip' : 'ones')]), quick: chartQ },
+  { unit: 5, rounds: 6, gen: seqOf([cmp100, order100, cmp100, (l) => fish(qBig100(l)), order100, cmp100]), quick: cmp100 },
+  { unit: 5, rounds: 10, big: true, gen: seqOf([(l) => fix100(l, 'tens'), ticketT, chartQ, order100, (l) => fp(qTens100(l), l), (l) => fix100(l, 'skip'), cmp100, hopT, (l) => fish(qBig100(l)), chartQ]) },
+  // 第 17 章：100 以内的加和减
+  { unit: 6, rounds: 6, gen: seqOf([brd100, brd100, (l) => tunnel(calc(P.addOnes)(l)), brd100, (l) => pad(calc(P.addOnes)(l)), (l) => tunnel(calc(P.addOnes)(l))]), quick: (l) => tunnel(calc(P.addOnes)(l)) },
+  { unit: 6, rounds: 6, gen: seqOf([adj(P.addTens), hopT, adj(P.addTens), (l) => fish(calc(P.addTens)(l)), adj(P.addTens), (l) => fp(calc(P.addTens)(l), l)]), quick: (l) => fish(calc(P.addTens)(l)) },
+  { unit: 6, rounds: 6, gen: seqOf([pairQ, brdFill100, brdFill100, ticketC('+'), brdFill100, (l) => fp(calc(P.addCross)(l), l)]), quick: (l) => tunnel(calc(P.addCross)(l)) },
+  { unit: 6, rounds: 6, gen: seqOf([adj(P.addTwo), adj(P.addTwo), ticketC('+'), (l) => tunnel(calc(P.addTwo)(l)), adj(P.addTwo), (l) => fp(calc(P.addTwo)(l), l)]), quick: (l) => tunnel(calc(P.addTwo)(l)) },
+  { unit: 6, rounds: 6, gen: seqOf([off100(P.subOnes), off100(P.subOnes), (l) => fish(calc(P.subOnes)(l)), off100(P.subOnes), () => fix100(3, 'ones'), (l) => fp(calc(P.subOnes)(l), l)]), quick: (l) => fish(calc(P.subOnes)(l)) },
+  { unit: 6, rounds: 6, gen: seqOf([pairQ, off100(P.subFromTens), off100(P.subFromTens), (l) => tunnel(calc(P.subFromTens)(l)), off100(P.subFromTens), (l) => fp(calc(P.subFromTens)(l), l)]), quick: (l) => tunnel(calc(P.subFromTens)(l)) },
+  { unit: 6, rounds: 6, gen: seqOf([off100(P.subCross), off100(P.subCross), (l) => fish(calc(P.subCross)(l)), off100(P.subCross), (l) => pad(calc(P.subCross)(l)), (l) => fish(calc(P.subCross)(l))]), quick: (l) => fish(calc(P.subCross)(l)) },
+  { unit: 6, rounds: 6, gen: seqOf([adj(P.subTens), adj(P.subTens), () => fix100(3, 'skip'), (l) => tunnel(calc(P.subTens)(l)), adj(P.subTens), (l) => fp(calc(P.subTens)(l), l)]), quick: (l) => tunnel(calc(P.subTens)(l)) },
+  { unit: 6, rounds: 6, gen: seqOf([adj(P.subTwo), adj(P.subTwo), ticketC('mix'), (l) => fish(calc(P.subTwo)(l)), adj(P.subTwo), (l) => fp(calc(P.subTwo)(l), l)]), quick: (l) => fish(calc(P.subTwo)(l)) },
+  { unit: 6, rounds: 10, big: true, gen: seqOf([(l) => tunnel(calc(P.addOnes)(l)), (l) => fp(calc(P.subOnes)(l), l), ticketC('mix'), (l) => fish(calc(P.addTens)(l)), (l) => tunnel(calc(P.subFromTens)(l)), adj(P.addTwo), (l) => fp(calc(P.addCross)(l), l), (l) => fish(calc(P.subCross)(l)), adj(P.subTwo), (l) => tunnel(calc(P.subTens)(l))]) },
+  // 第 18 章：认钟表
+  { unit: 7, rounds: 6, gen: seqOf([clkSet('hour'), clkPick('hour'), clkSet('hour'), clkTun('hour'), clkSet('hour'), clkFish('hour')]), quick: clkTun('hour') },
+  { unit: 7, rounds: 6, gen: seqOf([clkSet('half'), clkTun('half'), clkSet('half'), clkPick('half'), clkSet('half'), clkFish('half')]), quick: clkFish('half') },
+  { unit: 7, rounds: 6, gen: seqOf([clkSet('five'), clkFish('five'), clkSet('five'), clkPick('five'), clkTun('five'), clkSet('five')]), quick: clkTun('five') },
+  { unit: 7, rounds: 10, big: true, gen: seqOf([clkTun('hour'), clkSet('half'), clkPick('five'), clkFish('half'), clkSet('five'), clkTun('five'), clkPick('hour'), clkSet('mix'), clkFish('five'), clkPick('half')]) },
+  // 第 19 章：认钱。中文用人民币，英文用美元
+  { unit: 8, rounds: 6, gen: seqOf([coinPick, pay('coin'), coinVal('tunnel'), coinPick, pay('coin'), mFish(moneyQ('coin'))]), quick: coinVal('tunnel') },
+  { unit: 8, rounds: 6, gen: seqOf([pay('count'), mTun(moneyQ('count')), pay('count'), mFish(moneyQ('count')), pay('count'), mFp(moneyQ('count'))]), quick: mTun(moneyQ('count')) },
+  { unit: 8, rounds: 6, gen: seqOf([pay('bill'), mFish(moneyQ('bill')), pay('bill'), mTun(moneyQ('bill')), pay('bill'), mFp(moneyQ('bill'))]), quick: mFish(moneyQ('bill')) },
+  { unit: 8, rounds: 6, gen: seqOf([pay('shop'), mTun(sum2), pay('shop'), cost, mFp(sum2), mTun(change)]), quick: mTun(sum2) },
+  { unit: 8, rounds: 10, big: true, gen: seqOf([clkTun('five'), mFish(moneyQ('count')), clkSet('half'), mTun(sum2), pay('bill'), clkPick('five'), mFp(moneyQ('bill')), mTun(change), clkSet('five'), pay('shop')]) },
 ];
