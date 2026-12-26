@@ -1,7 +1,8 @@
 // 声音：一段轻快的循环音乐、几个音效、读题目。
-// 中文、英文读题都用事先合成好的整句语音（voice/ 里的数据）；哪句没有，才用浏览器自带的朗读。
+// 中文、英文读题都用事先合成好的整句语音，要念哪句装哪句，见 voice.js；哪句没有，才用浏览器自带的朗读。
+import * as V from './voice.js';
 let ctx = null, master = null, musicGain = null, voiceGain = null, musicOn = false, timer = null, step = 0, nextT = 0;
-const clips = {}, bufs = new Map(); let vtok = 0, vsrc = null;
+const bufs = new Map(); let vtok = 0, vsrc = null;
 export const missing = [];
 const N = (n) => 440 * Math.pow(2, (n - 69) / 12);
 const MEL = [72, 76, 79, 76, 74, 77, 81, 77, 72, 76, 79, 84, 83, 79, 76, 74, 69, 72, 76, 72, 71, 74, 79, 74, 72, 76, 79, 76, 77, 74, 71, 67];
@@ -58,23 +59,14 @@ export function sfx(name) {
   else if (name === 'grow') { for (let i = 0; i < 9; i++) tone(440 * Math.pow(2, i / 7), t + i * 0.07, 0.2, 'triangle', 0.22); [1047, 1319, 1568].forEach((f) => tone(f, t + 0.72, 0.6, 'triangle', 0.2)); }
   else if (name === 'win') { [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, t + i * 0.12, 0.26, 'triangle', 0.3)); }
 }
-/* 中文语音：一句一段，按句子的文字去找 */
-let wait = null, loadsLeft = 0;
-export function expectClips(n) { loadsLeft += n; }
-export const clipCount = () => Object.keys(clips).length;
-// 装进一份语音。要是有一句话正等着这份语音，装好就念
-export function addClips(m) {
-  Object.assign(clips, m || {}); loadsLeft = Math.max(0, loadsLeft - 1);
-  if (!wait) return;
-  const w = wait;
-  if (w.my !== vtok) { wait = null; return; }
-  if (w.parts.every((p) => clips[p])) { wait = null; if (ctx) playClips(w.parts); }
-  else if (!loadsLeft) { wait = null; device(w.text, w.lang); }
-}
+/* 整句语音：一句一段，按句子的文字去找 */
+export const clipCount = V.count, fill = V.fill, ready = V.book;
 export const sentences = (text) => (text.match(/[^。！？.!?]+[。！？.!?]+/g) || [text]).map((x) => x.trim()).filter(Boolean);
+// 等一会儿会念到的话，先取来。还没点过屏幕、没有声音的时候不取
+export function soon(lang, texts) { if (ctx) for (const x of texts) V.soon(lang, sentences(x)); }
 function buffer(key) {
   if (!bufs.has(key)) {
-    const bin = atob(clips[key]), u = new Uint8Array(bin.length);
+    const bin = atob(V.clip(key)), u = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
     bufs.set(key, new Promise((res, rej) => { try { ctx.decodeAudioData(u.buffer, res, rej); } catch (e) { rej(e); } }).catch(() => null));
   }
@@ -87,20 +79,7 @@ function duck(on) {
 }
 let saying = false;
 // 有没有话正在念，或者等着念
-export const talking = () => saying || !!wait || !!(window.speechSynthesis && window.speechSynthesis.speaking);
-async function playClips(parts) {
-  const my = ++vtok; saying = true; duck(true);
-  for (const p of parts) {
-    const b = await buffer(p);
-    if (my !== vtok) return;
-    if (!b) continue;
-    await new Promise((res) => { const src = ctx.createBufferSource(); src.buffer = b; src.connect(voiceGain); src.onended = res; vsrc = src; src.start(); });
-    if (my !== vtok) return;
-    await new Promise((res) => setTimeout(res, 150));
-    if (my !== vtok) return;
-  }
-  vsrc = null; saying = false; duck(false);
-}
+export const talking = () => saying || !!(window.speechSynthesis && window.speechSynthesis.speaking);
 function device(text, lang) {
   try {
     const ss = window.speechSynthesis; if (!ss) return;
@@ -109,16 +88,26 @@ function device(text, lang) {
     ss.speak(u);
   } catch (e) { /* 没有朗读就不读 */ }
 }
-export function speak(text, lang) {
-  hush();
-  const parts = sentences(text), lack = parts.filter((p) => !clips[p]);
-  if (!lack.length) { if (ctx) playClips(parts); return; }
-  if (loadsLeft) { wait = { my: vtok, parts, text, lang }; return; }
+// 几句一起去取，取到第一句就开始念。有哪句没有录音，整段都用设备自带的朗读；取到一半没网了，剩下的用自带的朗读
+export async function speak(text, lang) {
+  hush(); if (!ctx) return;
+  const my = vtok, parts = sentences(text); saying = true;
+  const lack = await V.lack(lang, parts); if (my !== vtok) return;
   for (const p of lack) if (!missing.includes(p)) missing.push(p);
-  device(text, lang);
+  const got = lack.length ? [] : parts.map((p) => V.get(lang, p));
+  for (let k = 0; k < parts.length; k++) {
+    const b = await got[k] ? await buffer(parts[k]) : null; if (my !== vtok) return;
+    if (!b) { saying = false; duck(false); device(parts.slice(k).join(lang === 'zh' ? '' : ' '), lang); return; }
+    duck(true);
+    await new Promise((res) => { const src = ctx.createBufferSource(); src.buffer = b; src.connect(voiceGain); src.onended = res; vsrc = src; src.start(); });
+    if (my !== vtok) return;
+    await new Promise((res) => setTimeout(res, 150));
+    if (my !== vtok) return;
+  }
+  vsrc = null; saying = false; duck(false);
 }
 export function hush() {
-  vtok++; saying = false; wait = null;
+  vtok++; saying = false;
   if (vsrc) { try { vsrc.stop(); } catch (e) { /* */ } vsrc = null; }
   duck(false);
   try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) { /* */ }

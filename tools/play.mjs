@@ -4,14 +4,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import chromium from '@sparticuz/chromium';
 import { chromium as pw } from 'playwright-core';
+import { handler } from '../serve.mjs';
 import { fmt } from '../site/js/levels.js';
 const here = path.dirname(new URL(import.meta.url).pathname), root = path.join(here, '..', 'site');
-const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
-const server = http.createServer((req, res) => {
-  const f = path.join(root, req.url === '/' ? 'index.html' : req.url.split('?')[0]);
-  if (!f.startsWith(root) || !fs.existsSync(f)) { res.writeHead(404); res.end(); return; }
-  res.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' }); res.end(fs.readFileSync(f));
-}).listen(0);
+const server = http.createServer(handler(root)).listen(0);
 const port = server.address().port;
 const browser = await pw.launch({ args: chromium.args, executablePath: await chromium.executablePath(), headless: true });
 const mode = process.argv[2] || 'shots';
