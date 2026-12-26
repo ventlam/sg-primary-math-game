@@ -19,6 +19,8 @@ if (await round(page, 14, 'share')) { for (const k of [0, 1, 2, 0, 1]) { await t
 if (await round(page, 17, 'paint')) { await tap(page, 'part', 0); await page.waitForTimeout(500); await shot(page, 'paint'); }
 if (await round(page, 5, 'pad', 3)) await shot(page, 'pad');
 if (await round(page, 17, 'figs')) await shot(page, 'figs');
+if (await round(page, 22, 'chart')) await shot(page, 'chart');
+if (await round(page, 28, 'adj')) { for (const k of [0, 0, 1, 1, 1]) { await page.evaluate((k) => document.querySelectorAll('#acts .act')[k].click(), k); await page.waitForTimeout(200); } await page.waitForTimeout(500); await shot(page, 'adj'); }
 for (const [kind, n, wait] of [['sling', 4, 3500], ['match', 2, 3000]]) { await page.evaluate(([n, kind]) => window.__game.startRide(n, kind), [n, kind]); await page.waitForTimeout(wait); await shot(page, kind); }
 // 守车道：请两位乘客上场，等小石头滚到跟前
 await page.evaluate(() => window.__game.startRide(5, 'guard')); await page.waitForTimeout(1500);

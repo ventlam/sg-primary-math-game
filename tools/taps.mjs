@@ -17,12 +17,12 @@ const tapAt = async (x, y) => { if (touch) await page.touchscreen.tap(x, y); els
 const centre = (act, k) => page.evaluate(([act, k]) => { const g = document.querySelector(`#world [data-act="${act}"][data-k="${k}"]`); if (!g) return null; const r = g.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, in: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }; }, [act, k]);
 const state = () => page.evaluate(() => { const { P } = window.__game.state(); const r = P.r; return { kind: r.spec.kind, spec: r.spec, done: !!r.done, phase: r.phase, aboard: r.aboard, val: r.val }; });
 const tally = {}; const note = (kind, ok, why) => { const t = tally[kind] ||= { tried: 0, ok: 0, bad: [] }; t.tried++; if (ok) t.ok++; else t.bad.push(why); };
-for (let i = 0; i < 20; i++) {
+for (let i = 0; i < 35; i++) {
   for (const ri of [0, 1, 2, 3, 4]) {
     await page.evaluate(([i, ri]) => { window.__game.startStation(i); const { P } = window.__game.state(); if (ri) { P.ri = ri; window.__game.nextRound(); } }, [i, ri]);
     await page.waitForTimeout(750);
     const st = await state(), sp = st.spec; if (st.done) continue;
-    const one = { tunnel: 'tun', fish: 'fish', fix: 'plank' }[st.kind];
+    const one = { tunnel: 'tun', fish: 'fish', fix: 'plank', chart: 'plank' }[st.kind];
     if (one) {
       const c = await centre(one, sp.opts.indexOf(sp.ans)); if (!c) { note(st.kind, false, `站${i + 1} 找不到`); continue; }
       await tapAt(c.x, c.y); await page.waitForTimeout(200); const s2 = await state();
@@ -34,6 +34,13 @@ for (let i = 0; i < 20; i++) {
       for (const d of String(sp.ans)) { const c = await centre('key', d); await tapAt(c.x, c.y); await page.waitForTimeout(120); }
       const mid = await state(); const c = await centre('key', -2); await tapAt(c.x, c.y); await page.waitForTimeout(250);
       note('pad', mid.val === String(sp.ans) && (await state()).done, `站${i + 1} 按出来的是 ${mid.val}，要的是 ${sp.ans}`);
+    } else if (st.kind === 'adj') {
+      // 照牌子上下车：下面的按钮按坐标真的点，十位十位、一位一位，再点发车
+      const btn = (k) => page.evaluate((k) => { const e = document.querySelectorAll('#acts .act')[k]; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, k);
+      for (let q = 0; q < Math.floor(sp.b / 10); q++) { const c = await btn(0); await tapAt(c.x, c.y); await page.waitForTimeout(90); }
+      for (let q = 0; q < sp.b % 10; q++) { const c = await btn(1); await tapAt(c.x, c.y); await page.waitForTimeout(90); }
+      const c = await btn(3); await tapAt(c.x, c.y); await page.waitForTimeout(250);
+      note('adj', (await state()).phase === 'ask', `站${i + 1} ${sp.show} 按完没到问答`);
     } else if (st.kind === 'count' && st.phase === 'load') {
       const c = await page.evaluate(() => { const g = document.querySelector('#world [data-act]'); const r = g.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
       await tapAt(c.x, c.y); await page.waitForTimeout(200);

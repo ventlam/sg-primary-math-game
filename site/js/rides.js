@@ -67,8 +67,8 @@ export function whack(env) {
     spawn -= dt;
     const free = H.filter((h) => !h.up && h.p < 0.03);
     if (spawn <= 0 && t < 18.6 && free.length > (L > 1 ? 2 : 3)) {
-      const h = free[R(0, free.length - 1)]; h.up = true; h.hit = false; h.gold = Math.random() < 0.14; h.hat = L > 1 && !h.gold && Math.random() < (L > 2 ? 0.46 : 0.34); h.t = (L > 2 ? 1.45 : L > 1 ? 1.65 : 1.9) - Math.min(0.6, t * 0.035) + (h.hat ? 0.5 : 0);
-      M[H.indexOf(h)].innerHTML = moleArt(h.gold, false, h.hat); spawn = Math.max(L > 2 ? 0.34 : L > 1 ? 0.4 : 0.5, (L > 2 ? 0.68 : L > 1 ? 0.8 : 0.95) - t * 0.025);
+      const h = free[R(0, free.length - 1)]; h.up = true; h.hit = false; h.gold = Math.random() < 0.14; h.hat = L > 1 && !h.gold && Math.random() < (L > 2 ? 0.46 : 0.34); h.t = (L > 3 ? 1.32 : L > 2 ? 1.45 : L > 1 ? 1.65 : 1.9) - Math.min(0.6, t * 0.035) + (h.hat ? 0.5 : 0);
+      M[H.indexOf(h)].innerHTML = moleArt(h.gold, false, h.hat); spawn = Math.max(L > 3 ? 0.3 : L > 2 ? 0.34 : L > 1 ? 0.4 : 0.5, (L > 2 ? 0.68 : L > 1 ? 0.8 : 0.95) - t * 0.025);
     }
     H.forEach((h, i) => {
       if (h.up) { h.t -= dt; if (h.t <= 0) h.up = false; }
@@ -206,7 +206,7 @@ export function slice(env) {
     if (spawn <= 0 && t < 18.5) {
       const n = t > 6 && Math.random() < (L > 1 ? 0.55 : 0.35) ? 2 : 1;
       for (let k = 0; k < n; k++) { const x = rnd(280, 1320); F.push({ x, y: 1070, vx: (800 - x) * rnd(0.15, 0.5), vy: -rnd(1130, 1290), rot: rnd(0, 360), vr: rnd(-120, 120), c: R(0, 4), gold: Math.random() < 0.12, pal: L > 1 && t > 2 && Math.random() < (L > 2 ? 0.28 : 0.2) }); }
-      spawn = L > 2 ? rnd(0.5, 0.8) : L > 1 ? rnd(0.6, 0.95) : rnd(0.75, 1.15);
+      spawn = L > 3 ? rnd(0.44, 0.72) : L > 2 ? rnd(0.5, 0.8) : L > 1 ? rnd(0.6, 0.95) : rnd(0.75, 1.15);
     }
     for (const f of F) { f.x += f.vx * dt; f.y += f.vy * dt; f.vy += G * dt; f.rot += f.vr * dt; }
     F = F.filter((f) => !f.cut && !(f.y > 1100 && f.vy > 0));
@@ -228,7 +228,7 @@ export function sling(env) {
   env.world.innerHTML = `<g id="ridebg">${bg()}</g>` + timebar();
   const tower = () => {
     cols = CX.map(() => []); tops = new Set();
-    CX.forEach((x, i) => { const h = L > 1 ? R(3, 5) : R(2, 4); for (let j = 0; j < h; j++) cols[i].push({ y: GY - B / 2 - j * B - 500 - j * 40, vy: 0, c: R(0, 4), hp: L > 1 && Math.random() < (L > 2 ? 0.45 : 0.3) ? 2 : 1 }); });
+    CX.forEach((x, i) => { const h = L > 1 ? R(3, 5) : R(2, 4); for (let j = 0; j < h; j++) cols[i].push({ y: GY - B / 2 - j * B - 500 - j * 40, vy: 0, c: R(0, 4), hp: L > 1 && Math.random() < (L > 3 ? 0.55 : L > 2 ? 0.45 : 0.3) ? 2 : 1 }); });
     const a = R(0, 3); tops.add(a); tops.add((a + R(1, 3)) % 4);
   };
   tower();
@@ -313,7 +313,7 @@ export function guard(env) {
   const stop2 = run(env, 34, (dt, t) => {
     if (tokens < MAX) { tk += dt; if (tk > 2.4) { tk = 0; tokens++; } } else tk = 0;
     spawn -= dt; bump -= dt;
-    if (spawn <= 0 && t < 27) { const big = t > (L > 1 ? 5 : 12) && Math.random() < (L > 1 ? 0.45 : 0.35); rocks.push({ lane: rocks.length || placed ? R(0, 2) : first, x: startX(), hp: big ? 5 : 3, big, rot: 0, v: L > 2 ? rnd(104, 128) : L > 1 ? rnd(90, 112) : rnd(74, 92), fl: 0 }); spawn = L > 2 ? Math.max(1.3, 2.4 - t * 0.05) : L > 1 ? Math.max(1.5, 2.7 - t * 0.05) : Math.max(1.9, 3.3 - t * 0.05); }
+    if (spawn <= 0 && t < 27) { const big = t > (L > 1 ? 5 : 12) && Math.random() < (L > 1 ? 0.45 : 0.35); rocks.push({ lane: rocks.length || placed ? R(0, 2) : first, x: startX(), hp: big ? 5 : 3, big, rot: 0, v: L > 3 ? rnd(112, 136) : L > 2 ? rnd(104, 128) : L > 1 ? rnd(90, 112) : rnd(74, 92), fl: 0 }); spawn = L > 2 ? Math.max(1.3, 2.4 - t * 0.05) : L > 1 ? Math.max(1.5, 2.7 - t * 0.05) : Math.max(1.9, 3.3 - t * 0.05); }
     cells.forEach((row, l) => row.forEach((s, c) => { if (!s) return; s.cd -= dt; if (s.cd <= 0 && rocks.some((r) => r.lane === l && r.x > cx(c) && r.x < 1640)) { shots.push({ lane: l, x: cx(c) + 50 }); s.cd = 1; env.sfx('tap'); } }));
     for (const s of shots) { s.x += 640 * dt; const r = rocks.find((q) => !q.dead && q.lane === s.lane && Math.abs(q.x - s.x) < (q.big ? 76 : 58)); if (r) { s.dead = true; r.hp--; r.fl = 0.12; if (r.hp <= 0) smash(r, true); } }
     shots = shots.filter((s) => !s.dead && s.x < env.view().x1 + 60);

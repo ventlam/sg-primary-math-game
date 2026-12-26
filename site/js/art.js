@@ -25,7 +25,7 @@ export const TRAINS = [
 
 const ENGINE_BODY = 'M850 504A74 74 0 0 1 924 430H1130C1270 430 1342 560 1342 664V692A60 60 0 0 1 1282 752H924A74 74 0 0 1 850 678z';
 export function defs() {
-  return `<clipPath id="cw"><rect width="108" height="108" rx="34"/></clipPath><clipPath id="ct"><rect x="-200" width="3000" height="700"/></clipPath><clipPath id="cd"><rect x="900" y="300" width="300" height="136"/></clipPath><clipPath id="cbody"><rect x="0" y="430" width="690" height="322" rx="74"/></clipPath><clipPath id="ceng"><path d="${ENGINE_BODY}"/></clipPath>
+  return `<clipPath id="cw"><rect width="108" height="108" rx="34"/></clipPath><clipPath id="ct"><rect x="-200" width="3000" height="700"/></clipPath><clipPath id="cd"><rect x="900" y="300" width="300" height="136"/></clipPath><clipPath id="cbody"><rect x="0" y="430" width="690" height="322" rx="74"/></clipPath><clipPath id="cbodyc"><rect x="0" y="430" width="296" height="322" rx="62"/></clipPath><clipPath id="ceng"><path d="${ENGINE_BODY}"/></clipPath>
   <linearGradient id="gb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="${T.shade}"/></linearGradient>
   <linearGradient id="gsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${T.sky[0]}"/><stop offset="${T.id === 'city' ? 0.5 : 0.55}" stop-color="${T.sky[1]}"/><stop offset="1" stop-color="${T.sky[2]}"/></linearGradient>
   <linearGradient id="gpl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE3BD"/><stop offset="1" stop-color="#FFA5C0"/></linearGradient>
@@ -91,6 +91,26 @@ export function carriage(tr, x0, filled, base = 0, popFrom = 99, label = '') {
   return s + `</g>`;
 }
 
+// 小一号的车厢：数过了四十，车厢就画窄一点，一列能挂十节。
+// 座位排成两竖排，一排五个，先坐满左边一排；坐满还是十位
+export function carriageC(tr, x0, filled, base = 0, popFrom = 99, label = '') {
+  let s = `<g transform="translate(${x0} 0)">`;
+  s += `<ellipse cx="150" cy="786" rx="166" ry="14" fill="${T.dark}" opacity="${T.id === 'night' ? 0.4 : 0.17}"/><ellipse cx="150" cy="780" rx="110" ry="6" fill="${T.led}" opacity=".7"/>`;
+  s += `<rect x="58" y="744" width="180" height="20" rx="10" fill="${T.dark}"/><rect x="78" y="760" width="140" height="6" rx="3" fill="${T.led}"/>`;
+  s += `<rect x="76" y="410" width="144" height="34" rx="14" fill="${T.dim}" stroke="${T.frame}" stroke-width="5"/><rect x="92" y="418" width="112" height="7" rx="3.5" fill="#fff" opacity=".6"/>`;
+  s += `<rect x="0" y="430" width="296" height="322" rx="62" fill="${tr.accent}"/><path d="M0 700V492A62 62 0 0 1 62 430H234A62 62 0 0 1 296 492V700z" fill="url(#gb)"/>`;
+  for (let i = 0; i < 10; i++) {
+    const cx = 94 + Math.floor(i / 5) * 108, cy = 474 + (i % 5) * 47, on = i < filled;
+    s += `<g${on && base + i >= popFrom ? ' class="pop"' : ''}><circle cx="${cx}" cy="${cy}" r="24" fill="${on ? T.lit : T.dim}" stroke="${T.frame}" stroke-width="5"/>${on ? mini(cx, cy + 1, 17, base + i) : `<circle cx="${cx - 7}" cy="${cy - 7}" r="6" fill="#fff" opacity=".3"/>`}</g>`;
+  }
+  s += `<g clip-path="url(#cbodyc)"><rect x="0" y="728" width="296" height="30" fill="#141a52" opacity=".16"/><rect x="0" y="700" width="296" height="5" fill="#fff" opacity=".35"/></g>`;
+  for (let k = 0; k < 3; k++) s += `<rect x="${56 + k * 66}" y="712" width="52" height="9" rx="4.5" fill="#fff" opacity=".8"/>`;
+  s += `<rect x="0" y="430" width="296" height="322" rx="62" fill="none" stroke="${T.frame}" stroke-width="6"/>`;
+  s += `<rect x="292" y="560" width="32" height="120" rx="12" fill="${T.dark}"/>`;
+  if (label) s += `<rect x="58" y="296" width="180" height="96" rx="48" fill="${T.sign}"/><text x="148" y="370" text-anchor="middle" font-family="${NUM}" font-size="${String(label).length > 2 ? 62 : 74}" font-weight="800" fill="#fff">${label}</text>`;
+  return s + `</g>`;
+}
+
 // 车头：圆头、表情屏、玻璃罩里的小车长。mood: smile / happy / oops
 export function engine(tr, x0, mood = 'smile') {
   const body = ENGINE_BODY;
@@ -118,16 +138,18 @@ export function engine(tr, x0, mood = 'smile') {
 }
 
 // 一列车：n 位乘客，坐满的车厢排在左边，没坐满的那节挨着车头
+// 车厢多过四节（数过了四十）就用小一号的车厢
+export const PITCH = 720, PITCH_C = 324;
 export function train(tr, n, o = {}) {
-  const cars = Math.max(1, o.cars || Math.ceil(n / 10));
+  const cars = Math.max(1, o.cars || Math.ceil(n / 10)), small = o.compact ?? cars > 4, pitch = small ? PITCH_C : PITCH;
   let s = '';
   for (let k = 0; k < cars; k++) {
     const f = Math.max(0, Math.min(10, n - k * 10));
     const lab = o.labels && f === 10 ? String((k + 1) * 10) : (o.labels && f > 0 && o.labelOnes ? String(n) : '');
-    s += carriage(tr, k * 720, o.hidden ? 0 : f, k * 10, o.popFrom ?? 999, lab);
+    s += (small ? carriageC : carriage)(tr, k * pitch, o.hidden ? 0 : f, k * 10, o.popFrom ?? 999, lab);
   }
-  s += engine(tr, cars * 720, o.mood);
-  return { svg: s, width: cars * 720 + 500, cars };
+  s += engine(tr, cars * pitch, o.mood);
+  return { svg: s, width: cars * pitch + 500, cars, pitch };
 }
 
 export function sparkle(x, y, z, cls = 'tw') { return `<path class="${cls}" transform="translate(${x} ${y}) scale(${z})" d="M0-26Q4-4 26 0Q4 4 0 26Q-4 4-26 0Q-4-4 0-26z" fill="#FFF9D6"/>`; }

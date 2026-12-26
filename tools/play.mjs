@@ -27,6 +27,7 @@ async function solve(page, wrongFirst) {
   const choose = async (v) => { const st = await page.evaluate((v) => { const b = document.querySelector(`#acts .choice[data-v="${v}"]`); if (!b) return 'missing'; if (b.disabled) return 'disabled'; b.click(); return 'ok'; }, v); if (st !== 'ok') console.log('  choose', v, st, info.kind, info.phase, JSON.stringify(sp.opts)); };
   if (info.kind === 'count') { if (info.phase === 'load') { const hs = await page.$$('#world [data-act]'); for (const h of hs) { await h.click({ force: true }).catch(() => {}); await page.waitForTimeout(30); } const left = await page.$$('#world [data-act]'); for (const h of left) await h.click({ force: true }).catch(() => {}); } else { if (wrongFirst) { const w = sp.opts.find((x) => x !== sp.ans); await choose(w); await page.waitForTimeout(100); } await choose(sp.ans); } }
   else if (info.kind === 'build') { const t = Math.floor(sp.n / 10), u = sp.n % 10; const bs = (await page.$$('#acts .act')).map((h) => ({ click: () => h.evaluate((b) => { if (!b.disabled) b.click(); }) })); if (wrongFirst) { await bs[3].click(); await page.waitForTimeout(100); } for (let k = 0; k < t; k++) await bs[0].click(); for (let k = 0; k < u; k++) await bs[1].click(); await bs[3].click(); }
+  else if (info.kind === 'adj') { if (info.phase === 'move') { const bs = (await page.$$('#acts .act')).map((h) => ({ click: () => h.evaluate((b) => { if (!b.disabled) b.click(); }) })); if (wrongFirst) { await bs[3].click(); await page.waitForTimeout(100); } for (let k = 0; k < Math.floor(sp.b / 10); k++) await bs[0].click(); for (let k = 0; k < sp.b % 10; k++) await bs[1].click(); await bs[3].click(); } else { if (wrongFirst) { await choose(sp.opts.find((x) => x !== sp.ans)); await page.waitForTimeout(100); } await choose(sp.ans); } }
   else if (info.kind === 'hop') { let d = sp.b - sp.a; const bs = (await page.$$('#acts .act')).map((h) => ({ click: () => h.evaluate((b) => { if (!b.disabled) b.click(); }) })); while (d >= 10) { await bs[0].click(); await page.waitForTimeout(60); d -= 10; } while (d > 0) { await bs[1].click(); await page.waitForTimeout(60); d--; } }
   else if (info.kind === 'compare') { const big = sp.x > sp.y ? 0 : 1; const k = sp.ask === 'more' ? big : 1 - big; if (wrongFirst) { await clickAct(`#world [data-act="pick"][data-k="${1 - k}"] rect[fill-opacity]`); await page.waitForTimeout(100); } await page.evaluate((k) => { const g = document.querySelector(`#world [data-act="pick"][data-k="${k}"]`); g.dispatchEvent(new MouseEvent('click', { bubbles: true })); }, k); }
   else if (info.kind === 'board') { if (info.phase === 'fill') await choose(10 - (sp.a % 10)); else if (info.phase === 'load') { for (let k = 0; k < 12; k++) { const ok = await page.evaluate(() => { const g = document.querySelector('#world [data-act="on"]'); if (!g) return false; g.dispatchEvent(new MouseEvent('click', { bubbles: true })); return true; }); if (!ok) break; } } else await choose(sp.ans); }
@@ -36,8 +37,8 @@ async function solve(page, wrongFirst) {
   else {
     // 新玩法：都在画面里点。wrongFirst 时先点一个错的
     const tap = (act, k) => page.evaluate(([act, k]) => { const g = document.querySelector(`#world [data-act="${act}"][data-k="${k}"]`); if (!g) return false; g.dispatchEvent(new MouseEvent('click', { bubbles: true })); return true; }, [act, k]);
-    if (info.kind === 'tunnel' || info.kind === 'fish' || info.kind === 'fix') {
-      const act = { tunnel: 'tun', fish: 'fish', fix: 'plank' }[info.kind];
+    if (info.kind === 'tunnel' || info.kind === 'fish' || info.kind === 'fix' || info.kind === 'chart') {
+      const act = { tunnel: 'tun', fish: 'fish', fix: 'plank', chart: 'plank' }[info.kind];
       if (wrongFirst) { await tap(act, sp.opts.findIndex((x) => x !== sp.ans)); await page.waitForTimeout(120); }
       await tap(act, sp.opts.indexOf(sp.ans));
     } else if (info.kind === 'eq') {
@@ -94,7 +95,7 @@ if (mode === 'games') {
 if (mode === 'shots') {
   const page = await mk({ width: 1280, height: 800 }, false);
   await page.screenshot({ path: out('home') });
-  const from = +(process.argv[4] || 0), to = +(process.argv[5] || 20);
+  const from = +(process.argv[4] || 0), to = +(process.argv[5] || 35);
   for (let i = from; i < to; i++) {
     await page.evaluate((i) => window.__game.startStation(i), i);
     await page.waitForTimeout(900);
@@ -108,7 +109,7 @@ if (mode === 'shots') {
 } else if (mode === 'full') {
   const page = await mk({ width: 1024, height: 768 }, true);
   if (process.argv[3] === 'en') { await page.click('#b-lang'); await page.waitForTimeout(1500); }
-  const from = +(process.argv[4] || 0), to = +(process.argv[5] || 20);
+  const from = +(process.argv[4] || 0), to = +(process.argv[5] || 35);
   for (let i = from; i < to; i++) {
     await page.evaluate((i) => window.__game.startStation(i), i);
     await page.waitForTimeout(700);
@@ -129,6 +130,55 @@ if (mode === 'shots') {
   await page.screenshot({ path: out('home-after') });
   await page.click('#h-parents'); await page.waitForTimeout(200); await page.screenshot({ path: out('parents') });
   await page.click('#p-close'); await page.click('#h-garage'); await page.waitForTimeout(200); await page.screenshot({ path: out('garage') });
+}
+if (mode === 'kids') {   // 两种孩子：每题都先错好几次的，和每题都想很久的。看会不会卡住、错题本记得对不对
+  // 用法：node tools/play.mjs kids [从第几站] [到第几站]　　SLOW=3000 是想很久的孩子（不故意选错）
+  const page = await mk({ width: 1024, height: 768 }, true);
+  const from = +(process.argv[3] || 21) - 1, to = +(process.argv[4] || 35), slow = +(process.env.SLOW || 0);
+  const st = () => page.evaluate(() => { const { P, S, screen } = window.__game.state(); const r = P && P.r; return r && screen !== 'result' ? { kind: r.spec.kind, spec: r.spec, phase: r.phase || '', done: !!r.done, reveal: !!r.reveal, total: r.total, i: P.i, ri: P.ri, lvl: P.lvl, now: Date.now(), mist: S.mist } : null; });
+  const tapW = (act, k) => page.evaluate(([act, k]) => { const g = document.querySelector(`#world [data-act="${act}"][data-k="${k}"]`); if (g) g.dispatchEvent(new MouseEvent('click', { bubbles: true })); return !!g; }, [act, k]);
+  const btn = (k) => page.evaluate((k) => { const b = document.querySelectorAll('#acts .act')[k]; if (b && !b.disabled) b.click(); }, k);
+  const pickBtn = (v) => page.evaluate((v) => { const b = document.querySelector(`#acts .choice[data-v="${v}"]`); if (b && !b.disabled) { b.click(); return true; } return false; }, v);
+  const tally = {}, bad = [], lvls = [];
+  const note = (k, ok, why) => { const t = tally[k] ||= [0, 0]; t[1]++; if (ok) t[0]++; else bad.push(why); };
+  for (let i = from; i < to; i++) {
+    await page.evaluate((i) => window.__game.startStation(i), i); await page.waitForTimeout(600);
+    const seen = new Set(); let guard = 0, stuck = 0, lastKey = '';
+    while (guard++ < 140) {
+      const s = await st(); if (!s) break;
+      if (s.done) { await page.waitForTimeout(350); continue; }
+      const sp = s.spec, key = `${s.ri}:${s.kind}:${s.phase}`, where = `第 ${i + 1} 站 第 ${s.ri + 1} 题 ${s.kind}${s.phase ? '/' + s.phase : ''} ${sp.show}`;
+      if (key === lastKey) { if (++stuck > 14) { bad.push(where + ' 卡住了'); break; } } else { stuck = 0; lastKey = key; }
+      if (slow) { if (!seen.has(key)) { seen.add(key); await page.waitForTimeout(slow); } }
+      else if (!seen.has(key)) {
+        seen.add(key); const wrong = []; let logs = true;
+        const one = { tunnel: 'tun', fish: 'fish', fix: 'plank', chart: 'plank' }[s.kind];
+        if (one) { for (let k = 0; k < sp.opts.length; k++) if (sp.opts[k] !== sp.ans) { await tapW(one, k); wrong.push(sp.opts[k]); await page.waitForTimeout(60); } }
+        else if (s.kind === 'pad') { for (let q = 1; q <= 3; q++) { const w = (sp.ans + q) % 100; for (const d of String(w)) await tapW('key', d); await tapW('key', -2); wrong.push(w); await page.waitForTimeout(60); } }
+        else if (s.kind === 'compare') { const big = sp.x > sp.y ? 0 : 1, k = sp.ask === 'more' ? 1 - big : big; for (let q = 0; q < 3; q++) { await tapW('pick', k); wrong.push([sp.x, sp.y][k]); await page.waitForTimeout(60); } }
+        else if (s.kind === 'ticket') { for (let k = 0; k < sp.tix.length; k++) if (!sp.tix[k].ok) { await tapW('tick', k); wrong.push(null); await page.waitForTimeout(60); } logs = false; }
+        else if (s.kind === 'order') { const far = sp.desc ? Math.min(...sp.nums) : Math.max(...sp.nums); for (let q = 0; q < 3; q++) { await tapW('ord', sp.nums.indexOf(far)); wrong.push(null); await page.waitForTimeout(60); } logs = false; }
+        else if (s.kind === 'build') { for (let q = 0; q < 3; q++) { await btn(3); wrong.push(0); await page.waitForTimeout(60); } }
+        else if (s.kind === 'adj' && s.phase === 'move') { for (let q = 0; q < 3; q++) { await btn(3); wrong.push(sp.a); await page.waitForTimeout(60); } }
+        else if (s.kind === 'alight' && s.phase === 'bell') { for (let q = 0; q < 3; q++) { await btn(2); wrong.push(null); await page.waitForTimeout(60); } logs = false; }
+        else if (await page.evaluate(() => !!document.querySelector('#acts .choice'))) { const opts = await page.evaluate(() => [...document.querySelectorAll('#acts .choice')].map((b) => +b.dataset.v)); const right = s.kind === 'board' && s.phase === 'fill' ? 10 - (sp.a % 10) : sp.ans; for (const v of opts) if (v !== right) { if (await pickBtn(v)) wrong.push(s.phase === 'fill' ? null : v); await page.waitForTimeout(60); } if (s.phase === 'fill') logs = false; }
+        if (wrong.length) {
+          await page.waitForTimeout(150); const s2 = await st();
+          const fresh = s2 ? s2.mist.filter((m) => m.d >= s.now) : [];
+          const okLog = !logs || (fresh.length === wrong.length && fresh.every((m) => m.s === i && m.q === sp.show) && String(fresh[0].a) === String(wrong[wrong.length - 1]));
+          note(s.kind + (s.phase ? '/' + s.phase : ''), s2 && !s2.done && okLog, where + (s2 && s2.done ? ' 选错了却算过了' : ` 错题本记了 ${fresh.length} 条，应当 ${wrong.length} 条：${JSON.stringify(fresh.slice(0, 2))}`));
+          if (s.kind === 'adj' && s.phase === 'move') note('adj 错三次以后替孩子安排', s2 && s2.phase === 'ask' && s2.total === sp.ans, where + ' 错三次以后没有替孩子安排好');
+        }
+      }
+      await solve(page, false); await page.waitForTimeout(260);
+    }
+    const res = await page.evaluate(() => { const { S, screen, P } = window.__game.state(); return { screen, lvl: P ? P.lvl : S.st[S.st.length - 1] && null }; });
+    const rec = await page.evaluate((i) => { const { S } = window.__game.state(); return S.st[i] ? S.st[i].lvl : null; }, i);
+    lvls.push(rec); if (res.screen !== 'result') bad.push(`第 ${i + 1} 站没有玩到到站，停在 ${res.screen}`);
+    console.log('station', i + 1, res.screen, '到站时的档', rec, 'steps', guard);
+  }
+  console.log(slow ? `想很久的孩子（每题等 ${slow} 毫秒）` : '一直先选错的孩子', JSON.stringify(Object.fromEntries(Object.entries(tally).map(([k, v]) => [k, v[0] + '/' + v[1]]))));
+  console.log('不对的地方', bad.length, bad.slice(0, 12)); console.log('errors', errors.slice(0, 5));
 }
 if (mode === 'new') {   // 第 14、15 章每种玩法各截一张：刚开始、做到一半、答错两次以后
   const page = await mk(process.env.PHONE ? { width: 390, height: 844 } : { width: 1280, height: 800 }, !!process.env.PHONE);

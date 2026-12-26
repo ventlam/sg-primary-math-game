@@ -21,7 +21,7 @@ applySkin();
 const voiceLoaded = {};
 function loadVoice(lang) {
   if (voiceLoaded[lang]) return; voiceLoaded[lang] = true;
-  const files = ['base', 'ride', 'lv', 'c14', 'more', 'num', 'add', 'sub']; A.expectClips(files.length);
+  const files = ['base', 'ride', 'lv', 'c14', 'more', 'num', 'add', 'sub', 'c16']; A.expectClips(files.length);
   (async () => { for (const f of files) { try { A.addClips((await import(`../voice/${lang}-${f}.js`)).default); } catch (e) { A.addClips(null); /* 装不上就用设备自带的朗读 */ } } })();
 }
 loadVoice(S.lang);
@@ -55,8 +55,11 @@ function refreshTop() {
 
 /* ───────── 画列车 ───────── */
 function placeTrain(n, o = {}) {
-  const tn = train(skin(), n, o);
-  const fitW = (o.fitCars ? o.fitCars * 720 + 500 : tn.width);
+  // 这道题里车厢最多会到几节：过了四节，全程都用小一号的车厢，免得玩到一半车厢忽然变样
+  const most = Math.max(o.fitCars || 0, o.cars || 0, Math.ceil(n / 10), 1), small = o.compact ?? most > 4;
+  // 小车厢上的乘客小，坐满的车厢顶上都标出 10、20、30……，好十个十个地数（比大小那一题不标）
+  const tn = train(skin(), n, { ...o, compact: small, labels: o.labels || (small && !o.plain) });
+  const fitW = (o.fitCars ? o.fitCars * tn.pitch + 500 : tn.width);
   const s = Math.min(o.maxScale || 0.78, (o.maxW || 1500) / fitW);
   const railY = o.railY || 600;
   const tx = o.x != null ? o.x : (1600 - fitW * s) / 2;
@@ -94,7 +97,7 @@ function win() {
   rec.total++;
   if (first) { rec.first++; P.first++; P.combo = Math.min(5, P.combo + 1); S.stars++; } else P.combo = Math.max(0, P.combo - 1);
   if (!r.spec.warm) {
-    const fast = { count: 30000, board: 30000, alight: 30000, three: 30000, build: 25000, hop: 25000, ticket: 30000, order: 25000, pair: 30000, fix: 15000, pad: 20000, eq: 30000, share: 40000, grp: 30000, figs: 15000, paint: 20000, join: 15000 }[r.spec.kind] || 12000;
+    const fast = { adj: 30000, chart: 15000, count: 30000, board: 30000, alight: 30000, three: 30000, build: 25000, hop: 25000, ticket: 30000, order: 25000, pair: 30000, fix: 15000, pad: 20000, eq: 30000, share: 40000, grp: 30000, figs: 15000, paint: 20000, join: 15000 }[r.spec.kind] || 12000;
     if (first && dt < fast) { P.streak++; P.miss = 0; if (P.streak >= 2) { P.lvl = Math.min(3, P.lvl + 1); P.streak = 0; P.scaf = false; } }
     else if (!first) { P.miss++; P.streak = 0; if (P.miss >= 2) { P.lvl = Math.max(1, P.lvl - 1); P.miss = 0; P.scaf = true; } }
     else P.streak = 0;
@@ -164,7 +167,7 @@ const K = {
   build: {
     start(r) { r.total = 0; r.hist = []; say('build', { n: r.spec.n }); this.ui(r); },
     ui(r) {
-      const add = (d) => () => { if (r.done) return; if (r.total + d > 40) { say('buildFull'); return; } r.hist.push(d); r.total += d; r.popFrom = d === 1 ? r.total - 1 : 999; A.sfx(d === 10 ? 'ten' : 'board'); draw(); };
+      const add = (d) => () => { if (r.done) return; if (r.total + d > (r.spec.n > 40 ? 100 : 40)) { say(r.spec.n > 40 ? 'buildFull100' : 'buildFull'); return; } r.hist.push(d); r.total += d; r.popFrom = d === 1 ? r.total - 1 : 999; A.sfx(d === 10 ? 'ten' : 'board'); draw(); };
       actionButtons([
         { big: '+10', label: t('add10'), fn: add(10) }, { big: '+1', label: t('add1'), fn: add(1) },
         { label: t('undo'), cls: 'soft', fn: () => { if (r.done || !r.hist.length) return; r.total -= r.hist.pop(); r.popFrom = 999; A.sfx('tap'); draw(); } },
@@ -174,13 +177,13 @@ const K = {
     draw(r) { el.world.innerHTML = base() + placeTrain(r.total, { fitCars: Math.max(1, Math.ceil(r.spec.n / 10), Math.ceil(r.total / 10)), labels: r.reveal, mood: r.mood, popFrom: r.popFrom }) + signBoard(150, 800, r.spec.n, 0.95); },
   },
   hop: {
-    X: (n) => 100 + n * 35,
+    X: (n, max) => (max > 40 ? 100 + n * 14 : 100 + n * 35),
     start(r) { r.pos = r.spec.a; r.hops = 0; r.hist = []; say(r.spec.tensOnly ? 'hopTens' : 'hop', { a: r.spec.a, b: r.spec.b }); this.ui(r); },
     ui(r) {
       const go = (d) => () => {
         if (r.done || r.busy) return;
         const np = r.pos + d; A.sfx(d === 10 ? 'hop10' : 'hop');
-        if (np > r.spec.b) { r.busy = true; this.move(r, Math.min(np, 41)); miss(np); say('hopOver'); later(() => { r.busy = false; this.move(r, r.pos); }, 650); return; }
+        if (np > r.spec.b) { r.busy = true; this.move(r, Math.min(np, (r.spec.max || 40) + 1)); miss(np); say('hopOver'); later(() => { r.busy = false; this.move(r, r.pos); }, 650); return; }
         r.hist.push(d); r.pos = np; r.hops++; this.move(r, r.pos); this.note(r);
         if (r.pos === r.spec.b) { later(() => win(), 450); return; }
         if (r.spec.fuel && r.hops >= r.spec.fuel) { r.busy = true; miss(r.pos); say('hopOut'); later(() => { r.busy = false; r.pos = r.spec.a; r.hops = 0; r.hist = []; this.move(r, r.pos); this.note(r); }, 900); }
@@ -192,19 +195,20 @@ const K = {
       actionButtons(list); this.note(r);
     },
     note(r) { const n = el.acts.querySelector('.note'); if (n) n.textContent = r.spec.fuel ? t('hopFuel', { k: r.spec.fuel - r.hops }) : ''; },
-    move(r, pos) { const g = $('#hoptrain'); if (!g) return; g.style.transform = `translate(${this.X(pos)}px, 0px)`; $('#hopnum').textContent = Math.min(pos, 40); },
-    line(a, b, mood) {
-      const X = this.X; let s = rail(640) + ground(664);
-      for (let n = 0; n <= 40; n++) {
+    move(r, pos) { const g = $('#hoptrain'); if (!g) return; g.style.transform = `translate(${this.X(pos, r.spec.max)}px, 0px)`; $('#hopnum').textContent = Math.min(pos, r.spec.max || 40); },
+    line(a, b, mood, max = 40) {
+      const X = (n) => this.X(n, max), big = max > 40; let s = rail(640) + ground(664);
+      for (let n = 0; n <= max; n++) {
         const ten = n % 10 === 0;
-        s += `<circle cx="${X(n)}" cy="646" r="${ten ? 17 : 9}" fill="#fff" stroke="${ten ? T.sign : T.rail}" stroke-width="${ten ? 7 : 4}"/>`;
-        s += `<text x="${X(n)}" y="${ten ? 790 : 706}" text-anchor="middle" font-family="${NUM}" font-size="${ten ? 58 : 21}" font-weight="800" fill="${ten ? T.ink : T.inkSoft}">${n}</text>`;
+        // 到 100 的线上站太密，小站只画点，不写号码
+        s += `<circle cx="${X(n)}" cy="646" r="${ten ? 17 : big ? (n % 5 ? 4.5 : 7) : 9}" fill="#fff" stroke="${ten ? T.sign : T.rail}" stroke-width="${ten ? 7 : big ? 3 : 4}"/>`;
+        if (ten || !big) s += `<text x="${X(n)}" y="${ten ? 790 : 706}" text-anchor="middle" font-family="${NUM}" font-size="${ten ? (big ? 50 : 58) : 21}" font-weight="800" fill="${ten ? T.ink : T.inkSoft}">${n}</text>`;
       }
       if (b != null) s += `<path d="M${X(b)} 630V356" stroke="${T.ink}" stroke-width="8" stroke-linecap="round"/>` + signBoard(X(b), 300, b, 0.62) + star(X(b), 196, 30);
       s += `<g id="hoptrain" style="transform:translate(${X(a)}px,0px);transition:transform .38s cubic-bezier(.3,1.4,.5,1)"><g transform="translate(0 ${640 - 772 * 0.2}) scale(0.2)">${engine(skin(), -246, mood)}</g><rect x="-52" y="398" width="104" height="76" rx="38" fill="${T.sign}" stroke="${T.sign}" stroke-width="6" opacity=".4" transform="translate(0 10)"/><rect x="-52" y="398" width="104" height="76" rx="38" fill="url(#gcard)" stroke="${T.sign}" stroke-width="6"/><text id="hopnum" x="0" y="454" text-anchor="middle" font-family="${NUM}" font-size="50" font-weight="800" fill="${T.sign}">${a}</text></g>`;
       return s;
     },
-    draw(r) { el.world.innerHTML = this.line(r.pos, r.spec.b, r.mood); },
+    draw(r) { el.world.innerHTML = this.line(r.pos, r.spec.b, r.mood, r.spec.max); },
   },
   compare: {
     start(r) { say(r.spec.ask === 'more' ? 'cmpMore' : 'cmpLess'); el.acts.innerHTML = ''; },
@@ -213,7 +217,7 @@ const K = {
       [x, y].forEach((n, k) => {
         const ry = k === 0 ? 470 : 800;
         const cover = `<rect x="-10" y="424" width="710" height="334" rx="80" fill="${T.sign}"/><text x="345" y="668" text-anchor="middle" font-family="${NUM}" font-size="230" font-weight="800" fill="#fff">${n}</text>`;
-        s += rail(ry) + `<g class="tap ${r.bad === k ? 'shake' : ''}" data-act="pick" data-k="${k}">` + (hidden && !r.reveal ? placeTrain(0, { cars: 1, railY: ry, maxScale: 0.4, x: 90, extra: cover, mood: r.mood }) : placeTrain(n, { railY: ry, maxScale: 0.4, maxW: 1360, fitCars: 4, x: 90, labels: r.reveal, mood: r.mood })) + hit(0, ry - 250, 1600, 290) + `</g>`;
+        s += rail(ry) + `<g class="tap ${r.bad === k ? 'shake' : ''}" data-act="pick" data-k="${k}">` + (hidden && !r.reveal ? placeTrain(0, { cars: 1, railY: ry, maxScale: 0.4, x: 90, extra: cover, mood: r.mood }) : placeTrain(n, { railY: ry, maxScale: 0.4, maxW: 1360, fitCars: Math.max(x, y) > 40 ? 10 : 4, x: 90, labels: r.reveal, plain: true, mood: r.mood })) + hit(0, ry - 250, 1600, 290) + `</g>`;
       });
       el.world.innerHTML = s;
     },
@@ -451,6 +455,60 @@ const K = {
     },
     act(r, a, k) { if (r.done || a !== 'plank' || r.out.includes(k)) return; const v = r.spec.opts[k]; if (v === r.spec.ans) return win(); r.out.push(k); r.bad = k; oops(r, v); draw(); },
   },
+  /* 照牌子加减：车上本来有 a 位，牌子上写着再上（或者下）几位。自己十位十位、一位一位地安排，再说现在有多少 */
+  adj: {
+    start(r) { r.total = r.spec.a; r.hist = []; r.phase = 'move'; say(r.spec.op === '+' ? 'adjAdd' : 'adjSub', { a: r.spec.a }); this.ui(r); },
+    ui(r) {
+      if (r.phase !== 'move') return;
+      const sg = r.spec.op === '+' ? 1 : -1, sym = sg > 0 ? '+' : '−';
+      const go = (d) => () => {
+        if (r.done) return; const nt = r.total + sg * d;
+        if (nt > 100 || nt < 0) { say(sg > 0 ? 'buildFull100' : 'adjEmpty'); return; }
+        r.hist.push(d); r.total = nt; r.popFrom = sg > 0 ? (d === 1 ? nt - 1 : nt - 10) : 999; A.sfx(d === 10 ? 'ten' : sg > 0 ? 'board' : 'bell'); draw();
+      };
+      actionButtons([
+        { big: sym + '10', label: t(sg > 0 ? 'on10' : 'off10'), fn: go(10) }, { big: sym + '1', label: t(sg > 0 ? 'on1' : 'off1'), fn: go(1) },
+        { label: t('undo'), cls: 'soft', fn: () => { if (r.done || !r.hist.length) return; r.total -= sg * r.hist.pop(); r.popFrom = 999; A.sfx('tap'); draw(); } },
+        { label: t('depart'), cls: 'go', fn: () => {
+          if (r.done) return;
+          if (r.total === r.spec.ans) { A.sfx('right'); r.phase = 'ask'; r.t0 = performance.now(); say(sg > 0 ? 'boardAsk' : 'alightAsk'); choiceButtons(r.spec.opts, answer); draw(); return; }
+          miss(r.total); if (r.tries >= 2) r.reveal = true;
+          // 错到第三次，替孩子安排好，直接问现在有多少位，免得卡在这里
+          if (r.tries >= 3) { r.total = r.spec.ans; r.popFrom = 999; r.phase = 'ask'; r.t0 = performance.now(); say([['adjHelp'], [sg > 0 ? 'boardAsk' : 'alightAsk']]); choiceButtons(r.spec.opts, answer); draw(); return; }
+          say('adjNo', { m: r.total }); draw();
+        } },
+      ]);
+    },
+    draw(r) {
+      const { a, b, op } = r.spec, sym = op === '+' ? '+' : '−', moved = Math.abs(r.total - a);
+      const card = `<g transform="translate(${r.phase === 'move' ? 590 : 800} 716)"><rect x="-250" y="-82" width="500" height="140" rx="60" fill="${T.frame}" stroke="${T.frame}" stroke-width="8" opacity=".4" transform="translate(0 10)"/><rect x="-250" y="-82" width="500" height="140" rx="60" fill="url(#gcard)" stroke="${T.frame}" stroke-width="8"/><text x="0" y="24" text-anchor="middle" font-family="${NUM}" font-size="112" font-weight="800" fill="${T.sign}">${a} ${sym} ${b}</text></g>`;
+      // 已经上（下）了几位：最难一档不显示，要自己看着车厢记
+      const chip = r.phase === 'move' && (!r.spec.blind || r.reveal) ? `<g transform="translate(1050 716)"><rect x="-150" y="-70" width="300" height="118" rx="52" fill="#E8C76A" opacity=".5" transform="translate(0 9)"/><rect x="-150" y="-70" width="300" height="118" rx="52" fill="#FFE9A8" stroke="${moved === b ? '#3CCB7F' : '#E8C76A'}" stroke-width="${moved === b ? 12 : 8}"/><text x="0" y="22" text-anchor="middle" font-family="${NUM}" font-size="92" font-weight="800" fill="#232A7A">${sym} ${moved}</text></g>` : '';
+      el.world.innerHTML = station(520) + placeTrain(r.total, { railY: 520, compact: true, fitCars: Math.min(10, Math.ceil(Math.max(a, r.spec.ans) / 10) + 1), cars: Math.max(1, Math.ceil(r.total / 10)), labels: true, mood: r.mood, popFrom: r.popFrom }) + card + chip;
+    },
+  },
+  /* 座位表：一百以内的号码十个一行排着，有一格不见了。往右多 1，往下多 10 */
+  chart: {
+    start(r) { r.out = []; say([['chartTell'], ['chartAsk']]); el.acts.innerHTML = ''; },
+    draw(r) {
+      const { r0, row, col, hide, ans, opts } = r.spec, W = 118, H = 86, X0 = 800 - 5 * W, Y0 = 212; let s = ground(690);
+      s += `<rect x="${X0 - 26}" y="${Y0 - 14}" width="${10 * W + 52}" height="${5 * H + 44}" rx="46" fill="${T.frame}" opacity=".35" transform="translate(0 12)"/><rect x="${X0 - 26}" y="${Y0 - 22}" width="${10 * W + 52}" height="${5 * H + 44}" rx="46" fill="${T.sign}"/>`;
+      for (let i = 0; i < 50; i++) {
+        const rr = Math.floor(i / 10), cc = i % 10, n = r0 * 10 + i + 1, x = X0 + cc * W + 6, y = Y0 + rr * H + 6, me = rr === row && cc === col, near = r.reveal && rr === row && Math.abs(cc - col) === 1 || r.reveal && cc === col && Math.abs(rr - row) === 1;
+        if (me && !r.done) s += `<rect x="${x}" y="${y}" width="${W - 12}" height="${H - 12}" rx="22" fill="#FFE9A8" stroke="#FF6BB5" stroke-width="8" stroke-dasharray="20 12"/><text x="${x + W / 2 - 6}" y="${y + 57}" text-anchor="middle" font-family="${NUM}" font-size="54" font-weight="800" fill="#FF6BB5">?</text>`;
+        else if (me) s += `<g class="pop"><rect x="${x}" y="${y}" width="${W - 12}" height="${H - 12}" rx="22" fill="#FFE9A8" stroke="#E8C76A" stroke-width="6"/><text x="${x + W / 2 - 6}" y="${y + 57}" text-anchor="middle" font-family="${NUM}" font-size="54" font-weight="800" fill="#232A7A">${n}</text></g>`;
+        else if (hide.includes(i) && !near) s += `<rect x="${x}" y="${y}" width="${W - 12}" height="${H - 12}" rx="22" fill="#fff" opacity=".22"/>`;
+        else s += `<rect x="${x}" y="${y}" width="${W - 12}" height="${H - 12}" rx="22" fill="url(#gcard)"/><text x="${x + W / 2 - 6}" y="${y + 57}" text-anchor="middle" font-family="${NUM}" font-size="${n > 99 ? 46 : 54}" font-weight="800" fill="#232A7A">${n}</text>`;
+      }
+      if (!r.done) opts.forEach((v, k) => {
+        if (r.out.includes(k)) return;
+        const x = 400 + k * 400, hintOn = r.reveal && v === ans;
+        s += `<g class="tap ${r.bad === k ? 'shake' : ''}" data-act="plank" data-k="${k}"><g class="bob" style="animation-delay:${k * 0.2}s"><rect x="${x - 130}" y="760" width="260" height="140" rx="34" fill="#E8C76A" opacity=".5" transform="translate(0 10)"/><rect x="${x - 130}" y="760" width="260" height="140" rx="34" fill="#FFE9A8" stroke="${hintOn ? '#FF6BB5' : '#E8C76A'}" stroke-width="${hintOn ? 16 : 8}"/><text x="${x}" y="866" text-anchor="middle" font-family="${NUM}" font-size="96" font-weight="800" fill="#232A7A">${v}</text></g>${hit(x - 170, 736, 340, 190)}</g>`;
+      });
+      el.world.innerHTML = s;
+    },
+    act(r, a, k) { if (r.done || a !== 'plank' || r.out.includes(k)) return; const v = r.spec.opts[k]; if (v === r.spec.ans) return win(); r.out.push(k); r.bad = k; oops(r, v); draw(); },
+  },
   /* 排大小：几个数，从小到大（或从大到小）一个一个点，点对的排到上面去 */
   order: {
     start(r) { r.got = []; say([[r.spec.desc ? 'orderDown' : 'orderUp']]); el.acts.innerHTML = ''; },
@@ -631,7 +689,7 @@ function startRide(nextI, force) {
   rideCtl.kind = kind;
 }
 function starRide(nextI, lvl) {
-  const sp = lvl > 2 ? 820 : lvl > 1 ? 700 : 560;
+  const sp = lvl > 3 ? 880 : lvl > 2 ? 820 : lvl > 1 ? 700 : 560;
   tok++; const my = tok; el.world.classList.remove('depart', 'arrive'); show('ride'); setBg(false); P = null; refreshTop(); el.dots.innerHTML = ''; el.steam.style.visibility = 'hidden';
   say('ride');
   ride = { y: 0, up: false, t: 0, last: performance.now(), got: 0, stars: [], spawn: 0.5 };
@@ -671,14 +729,15 @@ window.addEventListener('keyup', (e) => { if (e.code === 'Space') rideUp(false);
 /* ───────── 车站首页、车库、家长页 ───────── */
 function goHome() {
   tok++; P = null; stopRide(); A.hush(); el.world.classList.remove('depart', 'arrive'); show('home'); setBg(false); el.fx.innerHTML = ''; el.steam.style.visibility = '';
-  el.world.innerHTML = station(600) + `<g class="hover">${placeTrain(7, { maxScale: 0.62, x: 330, mood: 'smile' })}</g>` + [0, 1, 2].map((k) => `<g class="bob" style="animation-delay:${k * 0.25}s">${blob(90 + k * 96, 596, 40, 7 + k, { feet: true })}</g>`).join('');
+  // 站牌有三排，站台往上挪一点
+  el.world.innerHTML = station(520) + `<g class="hover">${placeTrain(7, { maxScale: 0.62, x: 330, railY: 520, mood: 'smile' })}</g>` + [0, 1, 2].map((k) => `<g class="bob" style="animation-delay:${k * 0.25}s">${blob(90 + k * 96, 516, 40, 7 + k, { feet: true })}</g>`).join('');
   const open = S.unlockAll ? STATIONS.length : S.open;
   const cur = Math.min(open, STATIONS.length) - 1;
   const names = STR[S.lang].names;
   const btn = (i) => { const rec = S.st[i], lock = i >= open; return `<button class="stn ${lock ? 'lock' : ''} ${STATIONS[i].big ? 'big' : ''} ${i === cur ? 'cur' : ''}" data-i="${i}" title="${names[i]}"><b>${i + 1}</b><span>${[0, 1, 2].map((k) => `<i class="${rec && rec.best > k ? 'on' : ''}">★</i>`).join('')}</span></button>`; };
   el.home.innerHTML = `<h1>${t('title')}</h1>
     <button id="h-go" class="act go huge"><span>${t('goTo', { name: names[cur] })}</span></button>
-    <div class="map">${[[1, 2], [3, 4]].map((row) => `<div class="maprow">${row.map((u) => `<div class="unit"><em>${t('unit' + u)}</em><div>${STATIONS.map((st, i) => (st.unit === u ? btn(i) : '')).join('')}</div></div>`).join('')}</div>`).join('')}</div>
+    <div class="map">${[[1, 2], [3, 4], [5, 6]].map((row) => `<div class="maprow">${row.map((u) => `<div class="unit"><em>${t('unit' + u)}</em><div>${STATIONS.map((st, i) => (st.unit === u ? btn(i) : '')).join('')}</div></div>`).join('')}</div>`).join('')}</div>
     <div class="homebtns"><button id="h-garage" class="act soft"><span>${t('garage')}</span></button><button id="h-parents" class="act soft small"><span>${t('parents')}</span></button></div>`;
   $('#h-go').onclick = () => startStation(cur);
   el.home.querySelectorAll('.stn').forEach((b) => b.onclick = () => { const i = +b.dataset.i; if (i >= open) { toast(t('locked')); return; } $('#h-go').querySelector('span').textContent = t('goTo', { name: names[i] }); $('#h-go').onclick = () => startStation(i); el.home.querySelectorAll('.stn').forEach((x) => x.classList.toggle('cur', x === b)); A.initAudio(); A.sfx('tap'); });
