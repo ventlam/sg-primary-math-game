@@ -1,17 +1,12 @@
 // 站间小游戏的本地检查：每种、每个难度各自动玩一遍，用真的鼠标或触摸事件，截图，报错。
 // 用法：node ridetest.mjs [desk|phone] [skin 点几下] [只测哪一种]　环境变量 SIZE=2560x1190 换窗口大小
 import http from 'node:http';
-import fs from 'node:fs';
 import path from 'node:path';
 import chromium from '@sparticuz/chromium';
 import { chromium as pw } from 'playwright-core';
+import { handler } from '../serve.mjs';
 const here = path.dirname(new URL(import.meta.url).pathname), root = path.join(here, '..', 'site');
-const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
-const server = http.createServer((req, res) => {
-  const f = path.join(root, req.url === '/' ? 'index.html' : req.url.split('?')[0]);
-  if (!f.startsWith(root) || !fs.existsSync(f)) { res.writeHead(404); res.end(); return; }
-  res.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' }); res.end(fs.readFileSync(f));
-}).listen(0);
+const server = http.createServer(handler(root)).listen(0);
 const port = server.address().port;
 const browser = await pw.launch({ args: chromium.args, executablePath: await chromium.executablePath(), headless: true });
 const dev = process.argv[2] || 'desk', skinClicks = +(process.argv[3] || 0), only = process.argv[4];

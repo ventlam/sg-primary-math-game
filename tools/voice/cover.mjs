@@ -8,10 +8,11 @@ export async function cover(LANG, scale = 1) {
 const have = new Set();
 for (const f of fs.readdirSync(VD)) if (f.startsWith(LANG + '-')) for (const k of Object.keys((await import(pathToFileURL(path.join(VD, f)).href)).default)) have.add(k);
 const split = (s) => (s.match(/[^。！？.!?]+[。！？.!?]+/g) || [s]).map((x) => x.trim());
-const miss = new Map(); let n = 0;
-const chk = (key, vars) => { const v = STR[LANG][key]; for (let rep = 0; rep < (Array.isArray(v) ? 12 : 1); rep++) { const s = tr(LANG, key, vars); for (const q of split(s)) { n++; if (!have.has(q)) miss.set(q, key); } } };
+const miss = new Map(), used = STATIONS.map(() => new Set()); let n = 0, now = null;   // used：每一站会念到的句子
+const chk = (key, vars) => { const v = STR[LANG][key]; for (let rep = 0; rep < (Array.isArray(v) ? 12 : 1); rep++) { const s = tr(LANG, key, vars); for (const q of split(s)) { n++; now.add(q); if (!have.has(q)) miss.set(q, key); } } };
 const kinds = {}; setCur(LANG);   // 钱跟着语言走
 STATIONS.forEach((st, si) => {
+  now = used[si];
   for (let rep = 0; rep < (si > 12 ? 4000 : 600) * scale; rep++) for (const lvl of [1, 2, 3]) for (const scaf of [true, false]) {
     const ri = rep % st.rounds;
     for (const sp of [st.gen(lvl, ri, scaf), st.quick ? st.quick(lvl) : null]) {
@@ -42,7 +43,7 @@ STATIONS.forEach((st, si) => {
     }
   }
 });
-return { checked: n, kinds, clips: have.size, missing: [...miss.keys()] };
+return { checked: n, kinds, clips: have.size, missing: [...miss.keys()], used };
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const LANG = process.argv[2] || 'zh', r = await cover(LANG);

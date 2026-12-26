@@ -3,6 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { cover } from '../tools/voice/cover.mjs';
+import { positions } from '../tools/voice/index.mjs';
+import { FILES } from '../site/js/voice.js';
 import { STR, tr } from '../site/js/i18n.js';
 import { ORDER, KEY } from '../site/js/rides.js';
 import { STATIONS, fmt } from '../site/js/levels.js';
@@ -44,6 +46,20 @@ for (const lang of ['zh', 'en']) {
     for (let v = 1; v <= 100; v++) for (const u of lang === 'zh' ? ['yuan'] : ['usd', 'cent']) need(dot(fmt(v, u)));   // 选项上的钱
     if (lang === 'zh') for (let v = 1; v <= 10; v++) need(dot(fmt(v, 'jiao')));
     assert.deepEqual(miss, []);
+  });
+
+  test(`${lang}：录音的目录和录音对得上`, async () => {
+    const again = '录音加了、换了以后，要重新生成目录：node tools/voice/index.mjs', names = fs.readdirSync(new URL('../site/voice/', import.meta.url)).filter((f) => f.startsWith(lang + '-'));
+    assert.deepEqual(names.sort(), FILES.map((f) => `${lang}-${f}.js`).sort(), 'site/js/voice.js 里的 FILES 要和 site/voice/ 里的文件一样');
+    const { files, need } = JSON.parse(fs.readFileSync(new URL(`../site/voice/index-${lang}.json`, import.meta.url))), now = positions(lang);
+    for (const f of FILES) assert.ok(files[f] && files[f].ver === now[f].ver && JSON.stringify(files[f].at) === JSON.stringify(now[f].at), `${lang}-${f}.js 和目录对不上。${again}`);
+    assert.equal(need.length, STATIONS.length, again); for (const l of need) assert.ok(l.length > 0 && l.every(([f, a, z]) => files[f] && a >= 0 && a <= z && z < Object.keys(files[f].at).length), again);
+    // 照目录从文件里切一段出来，正好是那一句
+    for (const f of FILES) {
+      const buf = fs.readFileSync(new URL(`../site/voice/${lang}-${f}.js`, import.meta.url)), all = (await import(new URL(`../site/voice/${lang}-${f}.js`, import.meta.url))).default;
+      assert.equal(Object.keys(files[f].at).length, Object.keys(all).length, again);
+      for (const [text, [from, len]] of Object.entries(files[f].at)) assert.equal(JSON.parse(`{${buf.subarray(from, from + len)}}`)[text], all[text], `${text}　${again}`);
+    }
   });
 
   test(`${lang}：录音都是 mp3，没有空的`, async () => {

@@ -3,6 +3,7 @@
 # 先装：pip install sherpa-onnx numpy pypinyin，还要 ffmpeg。模型从 github.com/k2-fsa/sherpa-onnx 的 releases 下载，解压到同一个目录：
 #   tts-models/matcha-icefall-zh-en、vocoder-models/vocos-16khz-univ.onnx、tts-models/kokoro-int8-multi-lang-v1_0、asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17
 # 用法：python3 tools/voice/sherpa.py <模型目录> <zh|en> <句子清单.json> <写到哪个文件.js>
+# 写完以后重新生成录音的目录：node tools/voice/index.mjs
 import base64, glob, json, os, re, subprocess, sys, tempfile, wave
 import numpy as np, sherpa_onnx as so
 from pypinyin import lazy_pinyin

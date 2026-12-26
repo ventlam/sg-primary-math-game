@@ -28,15 +28,8 @@ const petWants = () => { const p = myPet(); return !p || (p.st < TOP && S.stars 
 const el = { stage: $('#stage'), scene: $('#scene'), bg: $('#bg'), night: $('#night'), world: $('#world'), fx: $('#fx'), hud: $('#hud'), dots: $('#dots'), ptext: $('#ptext'), prompt: $('#prompt'), acts: $('#acts'), toast: $('#toast'), steam: $('#steam'), stars: $('#starcount'), home: $('#home'), result: $('#result'), panel: $('#panel'), garage: $('#garage') };
 function applySkin() { S.skin = setSkin(S.skin); el.stage.dataset.skin = S.skin; $('#defs').innerHTML = defs() + petDefs(); }
 applySkin();
-// 整句语音按语言装：先装常用的，再装带数字和算式的；换语言时再装另一种
-const voiceLoaded = {};
-function loadVoice(lang) {
-  if (voiceLoaded[lang]) return; voiceLoaded[lang] = true;
-  const files = ['base', 'pet', 'ride', 'lv', 'c14', 'more', 'num', 'add', 'sub', 'c16', 'c18', 'tip', 'tip2']; A.expectClips(files.length);
-  (async () => { for (const f of files) { try { A.addClips((await import(`../voice/${lang}-${f}.js`)).default); } catch (e) { A.addClips(null); /* 装不上就用设备自带的朗读 */ } } })();
-}
-loadVoice(S.lang);
-
+// 读题的声音开着，就先取录音的目录；在哪一站里，就在后台把这一站和下一站要用的录音装好
+function wantVoice() { if (S.voice) P ? A.fill(S.lang, P.i) : A.ready(S.lang); }
 let P = null, tok = 0, screen = 'home', lastSay = null, lastText = '', bgCalm = null;
 const later = (fn, ms) => { const k = tok; setTimeout(() => { if (k === tok) fn(); }, ms); };
 function setBg(calm) { if (bgCalm !== calm) { el.bg.innerHTML = backdrop(calm); bgCalm = calm; } }
@@ -131,7 +124,7 @@ function win() {
     else if (!first) { P.miss++; P.streak = 0; if (P.miss >= 2) { P.lvl = Math.max(1, P.lvl - 1); P.miss = 0; P.scaf = true; } }
     else P.streak = 0;
   }
-  save(); A.sfx('right'); r.mood = 'happy'; draw(); const praise = t('right'); toast(praise); if (S.voice) setTimeout(() => A.speak(praise, S.lang), 350); refreshTop();
+  save(); ahead(); A.sfx('right'); r.mood = 'happy'; draw(); const praise = t('right'); toast(praise); if (S.voice) setTimeout(() => A.speak(praise, S.lang), 350); refreshTop();
   el.acts.querySelectorAll('button').forEach((b) => { b.disabled = true; if (+b.dataset.v === r.spec.ans) b.classList.add('yes'); });
   if (P.combo >= 5) later(() => toast(t('expressTip')), 900);
   later(() => { el.world.classList.add('depart'); }, 700);
@@ -198,6 +191,7 @@ function crowd(n, y, from = 0) {
 }
 const K = {
   count: {
+    intro: (sp) => [['countLoad']],
     start(r) { const n = r.spec.n; r.pods = Array(Math.floor(n / 10)).fill(false); r.ones = Array(n % 10).fill(false); r.aboard = 0; r.phase = 'load'; el.acts.innerHTML = '';
       // 十位一组的最容易没人点：会一直摇。头几次小手直接点在上面，还念一句；后来只在等了一会儿没点、或者只剩它们的时候再提醒
       r.hand = r.pods.length > 0 && S.podTaps < 3; say(r.hand ? [['countLoad'], ['tenTip']] : 'countLoad');
@@ -221,7 +215,8 @@ const K = {
     },
   },
   build: {
-    start(r) { r.total = 0; r.hist = []; say('build', { n: r.spec.n }); this.ui(r); },
+    intro: (sp) => [['build', { n: sp.n }]],
+    start(r) { r.total = 0; r.hist = []; say(this.intro(r.spec)); this.ui(r); },
     ui(r) {
       const add = (d) => () => { if (r.done) return; if (r.total + d > (r.spec.n > 40 ? 100 : 40)) { say(r.spec.n > 40 ? 'buildFull100' : 'buildFull'); return; } r.hist.push(d); r.total += d; r.popFrom = d === 1 ? r.total - 1 : 999; A.sfx(d === 10 ? 'ten' : 'board'); draw(); };
       zoneButtons([{ big: '+10', label: t('add10'), tip: 'ten', icon: I_TEN, cls: 'ten', fn: add(10) }, { big: '+1', label: t('add1'), tip: 'one', icon: I_ONE, cls: 'one', fn: add(1) }], [
@@ -266,7 +261,8 @@ const K = {
   },
   hop: {
     X: (n, max) => (max > 40 ? 100 + n * 14 : 100 + n * 35),
-    start(r) { r.pos = r.spec.a; r.hops = 0; r.hist = []; say(r.spec.tensOnly ? 'hopTens' : 'hop', { a: r.spec.a, b: r.spec.b }); this.ui(r); },
+    intro: (sp) => [[sp.tensOnly ? 'hopTens' : 'hop', { a: sp.a, b: sp.b }]],
+    start(r) { r.pos = r.spec.a; r.hops = 0; r.hist = []; say(this.intro(r.spec)); this.ui(r); },
     ui(r) {
       const go = (d) => () => {
         if (r.done || r.busy) return;
@@ -299,7 +295,8 @@ const K = {
     draw(r) { el.world.innerHTML = this.line(r.pos, r.spec.b, r.mood, r.spec.max); },
   },
   compare: {
-    start(r) { say(r.spec.ask === 'more' ? 'cmpMore' : 'cmpLess'); el.acts.innerHTML = ''; },
+    intro: (sp) => [[sp.ask === 'more' ? 'cmpMore' : 'cmpLess']],
+    start(r) { say(this.intro(r.spec)); el.acts.innerHTML = ''; },
     draw(r) {
       const { x, y, hidden } = r.spec; let s = '';
       [x, y].forEach((n, k) => {
@@ -317,14 +314,15 @@ const K = {
     },
   },
   board: {
+    intro: (sp) => [[sp.fillAsk ? 'fillAsk' : 'board', { a: sp.a, b: sp.b }]],
     start(r) {
       const { a, b, twins, fillAsk } = r.spec;
       r.aboard = a; r.items = []; let left = b;
       if (twins) { r.items.push({ n: 2, on: false }); left -= 2; }
       for (let k = 0; k < left; k++) r.items.push({ n: 1, on: false });
       r.cars = Math.ceil((a + b) / 10);
-      if (fillAsk) { r.phase = 'fill'; const k = 10 - (a % 10); say('fillAsk', { a }); choiceButtons(options(k, [a % 10, k + 1], 1, 9), (v, btn) => { if (v === k) { A.sfx('right'); r.phase = 'load'; r.t0 = performance.now(); el.acts.innerHTML = ''; say('fillGo', { k, b }); draw(); } else { btn.classList.add('no'); btn.disabled = true; miss(v); say('wrong1'); } }); }
-      else { r.phase = 'load'; say('board', { a, b }); if (twins) later(() => toast(t('twins')), 400); el.acts.innerHTML = ''; }
+      if (fillAsk) { r.phase = 'fill'; const k = 10 - (a % 10); say(this.intro(r.spec)); choiceButtons(options(k, [a % 10, k + 1], 1, 9), (v, btn) => { if (v === k) { A.sfx('right'); r.phase = 'load'; r.t0 = performance.now(); el.acts.innerHTML = ''; say('fillGo', { k, b }); draw(); } else { btn.classList.add('no'); btn.disabled = true; miss(v); say('wrong1'); } }); }
+      else { r.phase = 'load'; say(this.intro(r.spec)); if (twins) later(() => toast(t('twins')), 400); el.acts.innerHTML = ''; }
     },
     draw(r) {
       const items = r.items.map((it, k) => ({ w: it.n === 2 ? 180 : 126, act: 'on', k, gone: it.on, svg: (cx) => it.n === 2 ? blob(cx - 34, WAIT_Y, 44, 3, { feet: true }) + blob(cx + 34, WAIT_Y, 44, 3, { feet: true }) : blob(cx, WAIT_Y, 52, r.spec.a + k + (r.spec.twins ? 1 : 0), { feet: true }) }));
@@ -339,7 +337,8 @@ const K = {
     },
   },
   alight: {
-    start(r) { r.m = 0; r.phase = 'bell'; r.cars = Math.ceil(r.spec.a / 10); say('alight', { a: r.spec.a, b: r.spec.b }); this.ui(r); },
+    intro: (sp) => [['alight', { a: sp.a, b: sp.b }]],
+    start(r) { r.m = 0; r.phase = 'bell'; r.cars = Math.ceil(r.spec.a / 10); say(this.intro(r.spec)); this.ui(r); },
     ui(r) {
       if (r.phase !== 'bell') return;
       actionButtons([
@@ -355,7 +354,8 @@ const K = {
     },
   },
   fact: {
-    start(r) { const { a, b, op, tip } = r.spec; r.cars = Math.ceil(Math.max(a, r.spec.ans) / 10); r.shown = a; say(op === '+' ? 'factAdd' : 'factSub', { a, b }); if (tip) later(() => toast(t('factTip')), 500); choiceButtons(r.spec.opts, answer); },
+    intro: (sp) => [[sp.op === '+' ? 'factAdd' : 'factSub', { a: sp.a, b: sp.b }]],
+    start(r) { const { a, b, op, tip } = r.spec; r.cars = Math.ceil(Math.max(a, r.spec.ans) / 10); r.shown = a; say(this.intro(r.spec)); if (tip) later(() => toast(t('factTip')), 500); choiceButtons(r.spec.opts, answer); },
     draw(r) {
       const { a, b, op } = r.spec, n = r.done ? r.spec.ans : a;
       const card = `<g transform="translate(800 742)"><rect x="-330" y="-82" width="660" height="140" rx="60" fill="${T.frame}" stroke="${T.frame}" stroke-width="8" opacity=".4" transform="translate(0 10)"/><rect x="-330" y="-82" width="660" height="140" rx="60" fill="url(#gcard)" stroke="${T.frame}" stroke-width="8"/><text x="0" y="24" text-anchor="middle" font-family="${NUM}" font-size="112" font-weight="800" fill="${T.sign}">${a} ${op === '+' ? '+' : '−'} ${b} = ${r.done ? r.spec.ans : '?'}</text></g>`;
@@ -363,7 +363,8 @@ const K = {
     },
   },
   three: {
-    start(r) { r.on = []; r.aboard = 0; r.phase = 'pair'; r.cars = Math.ceil(r.spec.ans / 10); say('three'); el.acts.innerHTML = ''; },
+    intro: (sp) => [['three']],
+    start(r) { r.on = []; r.aboard = 0; r.phase = 'pair'; r.cars = Math.ceil(r.spec.ans / 10); say(this.intro(r.spec)); el.acts.innerHTML = ''; },
     draw(r) {
       let s = '';
       r.spec.g.forEach((n, k) => { if (!r.on.includes(k)) s += `<g class="tap" data-act="grp" data-k="${k}"><g class="bob" style="animation-delay:${k * 0.2}s">${group(400 + k * 400, 800, n, k * 10 + 3, true)}</g>${hit(260 + k * 400, 680, 280, 250)}</g>`; });
@@ -381,7 +382,8 @@ const K = {
   },
   /* 选隧道：算式在上面，三条隧道各挂一个数，把车开进答案那条 */
   tunnel: {
-    start(r) { r.out = []; say([r.spec.sayk, ['tunnelGo']]); el.acts.innerHTML = ''; },
+    intro: (sp) => [sp.sayk, ['tunnelGo']],
+    start(r) { r.out = []; say(this.intro(r.spec)); el.acts.innerHTML = ''; },
     draw(r) {
       let s = ground(600) + (r.spec.pic ? picSvg(r.spec, 800, 372) : numCard(r.spec.card + ' = ' + (r.done ? r.spec.ans : '?'), 400)), front = '';
       r.spec.opts.forEach((v, k) => {
@@ -397,7 +399,8 @@ const K = {
   },
   /* 点星星：几颗带数的星在天上晃，点答案那一颗 */
   fish: {
-    start(r) { r.out = []; say((r.spec.card || r.spec.pic) && !r.spec.face ? [r.spec.sayk, ['fishGo']] : [r.spec.sayk]); el.acts.innerHTML = ''; },
+    intro: (sp) => ((sp.card || sp.pic) && !sp.face ? [sp.sayk, ['fishGo']] : [sp.sayk]),
+    start(r) { r.out = []; say(this.intro(r.spec)); el.acts.innerHTML = ''; },
     draw(r) {
       const o = r.spec.opts, n = o.length; let s = '';
       o.forEach((v, k) => {
@@ -415,7 +418,8 @@ const K = {
   },
   /* 几组一样多：一节一节点着数，再说一共多少 */
   eq: {
-    start(r) { const sp = r.spec; r.on = []; r.phase = sp.direct ? 'ask' : 'count'; say(sp.direct ? [['eqTell', sp], ['eqAsk']] : [['eqTell', sp], ['eqTap']]); if (sp.direct) choiceButtons(sp.opts, pickAns); else el.acts.innerHTML = ''; },
+    intro: (sp) => [['eqTell', sp], [sp.direct ? 'eqAsk' : 'eqTap']],
+    start(r) { const sp = r.spec; r.on = []; r.phase = sp.direct ? 'ask' : 'count'; say(this.intro(r.spec)); if (sp.direct) choiceButtons(sp.opts, pickAns); else el.acts.innerHTML = ''; },
     draw(r) {
       const { g, k, ans } = r.spec, w = boxW(k) + 34, x0 = 800 - (g - 1) * w / 2, all = r.done || r.reveal, shown = all ? g : r.on.length;
       let s = base();
@@ -435,7 +439,8 @@ const K = {
   },
   /* 平分：乘客一位一位上车，每节车要一样多 */
   share: {
-    start(r) { const sp = r.spec; r.cars = Array(sp.g).fill(0); r.left = sp.n; r.phase = sp.direct ? 'ask' : 'deal'; r.hist = []; say(sp.direct ? [['shareTell', sp], ['shareAsk']] : [['shareTell', sp], ['shareTap']]); if (sp.direct) choiceButtons(sp.opts, pickAns); else this.ui(r); },
+    intro: (sp) => [['shareTell', sp], [sp.direct ? 'shareAsk' : 'shareTap']],
+    start(r) { const sp = r.spec; r.cars = Array(sp.g).fill(0); r.left = sp.n; r.phase = sp.direct ? 'ask' : 'deal'; r.hist = []; say(this.intro(r.spec)); if (sp.direct) choiceButtons(sp.opts, pickAns); else this.ui(r); },
     ui(r) {
       if (r.phase !== 'deal') return;
       const back = (all) => () => { if (r.phase !== 'deal') return; do { const h = r.hist.pop(); if (!h) break; r.cars[h.i] -= h.d; r.left += h.d; } while (all); r.uneven = false; A.sfx('tap'); draw(); };
@@ -462,7 +467,8 @@ const K = {
   },
   /* 分组：每节小车坐一样多的人，叫车来把乘客接走，再数用了几节 */
   grp: {
-    start(r) { const sp = r.spec; r.cars = 0; r.phase = sp.direct ? 'ask' : 'call'; say(sp.direct ? [['grpTell', sp], ['grpAsk']] : [['grpTell', sp], ['grpTap']]); if (sp.direct) choiceButtons(sp.opts, pickAns); else K.grp.ui(r); },
+    intro: (sp) => [['grpTell', sp], [sp.direct ? 'grpAsk' : 'grpTap']],
+    start(r) { const sp = r.spec; r.cars = 0; r.phase = sp.direct ? 'ask' : 'call'; say(this.intro(r.spec)); if (sp.direct) choiceButtons(sp.opts, pickAns); else K.grp.ui(r); },
     ui(r) { el.acts.innerHTML = `<button class="act go" id="b-call" data-tip="call"><span>${t('grpCall')}</span></button>`; $('#b-call').onclick = () => K.grp.call(r); },
     call(r) { if (r.phase !== 'call' || r.done) return; r.cars++; A.sfx('board'); if (r.cars === r.spec.ans) { r.phase = 'ask'; r.t0 = performance.now(); say('grpAsk'); choiceButtons(r.spec.opts, pickAns); } draw(); },
     draw(r) {
@@ -475,7 +481,8 @@ const K = {
   },
   /* 挑图形：哪一个切得一样大，哪一个涂了一半 */
   figs: {
-    start(r) { r.out = []; say(r.spec.ask); el.acts.innerHTML = ''; },
+    intro: (sp) => [[sp.ask]],
+    start(r) { r.out = []; say(this.intro(r.spec)); el.acts.innerHTML = ''; },
     draw(r) {
       const it = r.spec.items, n = it.length, w = 1440 / n; let s = ground(680);
       it.forEach((f, i) => {
@@ -491,7 +498,8 @@ const K = {
   },
   /* 自己涂：点一块涂一块，涂够了按好了 */
   paint: {
-    start(r) { r.on = []; const sp = r.spec; say(sp.tell ? [[sp.tell], [sp.ask]] : sp.ask); K.paint.ui(r); },
+    intro: (sp) => (sp.tell ? [[sp.tell], [sp.ask]] : [[sp.ask]]),
+    start(r) { r.on = []; const sp = r.spec; say(this.intro(r.spec)); K.paint.ui(r); },
     ui(r) { el.acts.innerHTML = `<button class="act go" id="b-ok" data-tip="ok"><span>${t('okBtn')}</span></button>`; $('#b-ok').onclick = () => K.paint.check(r); },
     check(r) { if (r.done) return; A.initAudio(); if (r.on.length === r.spec.need) return win(); miss(); if (r.tries >= 2) { r.reveal = true; r.on = []; } say(r.spec.no); draw(); },
     draw(r) {
@@ -504,7 +512,8 @@ const K = {
   },
   /* 拼一整个：几块散开的拼起来 */
   join: {
-    start(r) { say(r.spec.ask); choiceButtons(r.spec.opts, pickAns); },
+    intro: (sp) => [[sp.ask]],
+    start(r) { say(this.intro(r.spec)); choiceButtons(r.spec.opts, pickAns); },
     draw(r) {
       const sp = r.spec, ps = parts(sp.shape, sp.cut), off = apart(sp.cut), gap = r.done ? 0 : 22;
       let s = ground(700) + `<g transform="translate(520 440) scale(1.45)">` + ps.map((d, i) => `<path d="${d}" transform="translate(${off[i][0] * gap} ${off[i][1] * gap})" fill="${BLOB[(i * 2 + 1) % 5]}" stroke="${T.frame}" stroke-width="6" stroke-linejoin="round"/>`).join('') + `</g>`;
@@ -514,7 +523,8 @@ const K = {
   },
   /* 自己按答案：最难的一档不给选项，用数字键把答案按出来 */
   pad: {
-    start(r) { r.val = ''; say([r.spec.sayk, ['padGo']]); el.acts.innerHTML = ''; },
+    intro: (sp) => [sp.sayk, ['padGo']],
+    start(r) { r.val = ''; say(this.intro(r.spec)); el.acts.innerHTML = ''; },
     draw(r) {
       const shown = r.done ? r.spec.ans : r.val || '?';
       let s = ground(470) + (r.spec.pic ? `<g transform="translate(590 334) scale(${r.spec.pic.t === 'purse' ? Math.min(1, 1040 / (150 + 190 * r.spec.pic.items.length)).toFixed(3) : 0.86})">${picSvg(r.spec, 0, 0)}</g>` + `<g transform="translate(1362 334)"><rect x="-150" y="-82" width="300" height="140" rx="60" fill="${T.frame}" opacity=".4" transform="translate(0 10)"/><rect x="-150" y="-82" width="300" height="140" rx="60" fill="url(#gcard)" stroke="${T.frame}" stroke-width="8"/><text y="22" text-anchor="middle" font-family="${NUM}" font-size="${labSize(lab(r, shown), 104, 250)}" font-weight="800" fill="#232A7A">${shown === '?' ? '?' : lab(r, shown)}</text></g>` : numCard(r.spec.card + ' = ' + shown, 334));
@@ -534,7 +544,8 @@ const K = {
   },
   /* 修铁轨：一串数缺了一块，从三块木板里挑对的补上 */
   fix: {
-    start(r) { r.out = []; say([['fixTell'], ['fixAsk']]); el.acts.innerHTML = ''; },
+    intro: (sp) => [['fixTell'], ['fixAsk']],
+    start(r) { r.out = []; say(this.intro(r.spec)); el.acts.innerHTML = ''; },
     draw(r) {
       const q = r.spec.seq, n = q.length, w = 1240 / n; let s = ground(690) + rail(452);
       s += `<g class="trainwrap"><g transform="translate(16 ${452 - 772 * 0.26}) scale(0.26)">${engine(skin(), 0, r.mood)}</g></g>`;
@@ -554,7 +565,8 @@ const K = {
   },
   /* 拨钟：牌子上写着开车的时间，一小时、半小时、五分钟地往前拨，拨对了再发车 */
   clock: {
-    start(r) { r.now = r.spec.start; r.hist = []; r.phase = 'move'; say('clkSet'); this.ui(r); },
+    intro: (sp) => [['clkSet']],
+    start(r) { r.now = r.spec.start; r.hist = []; r.phase = 'move'; say(this.intro(r.spec)); this.ui(r); },
     ui(r) {
       if (r.phase !== 'move') return;
       const go = (d) => () => { if (r.done) return; r.hist.push(r.now); r.now = ((r.now + d - 60) % 720) + 60; A.sfx(d === 60 ? 'ten' : 'board'); draw(); };
@@ -585,7 +597,8 @@ const K = {
   },
   /* 付钱：看价钱，点钱包里的钱放到台子上，放得不多也不少再按付钱 */
   pay: {
-    start(r) { r.put = []; r.phase = 'move'; say('paySet'); this.ui(r); },
+    intro: (sp) => [['paySet']],
+    start(r) { r.put = []; r.phase = 'move'; say(this.intro(r.spec)); this.ui(r); },
     ui(r) {
       if (r.phase !== 'move') return;
       actionButtons([
@@ -621,7 +634,8 @@ const K = {
   },
   /* 照牌子加减：车上本来有 a 位，牌子上写着再上（或者下）几位。自己十位十位、一位一位地安排，再说现在有多少 */
   adj: {
-    start(r) { r.total = r.spec.a; r.hist = []; r.phase = 'move'; say(r.spec.op === '+' ? 'adjAdd' : 'adjSub', { a: r.spec.a }); this.ui(r); },
+    intro: (sp) => [[sp.op === '+' ? 'adjAdd' : 'adjSub', { a: sp.a }]],
+    start(r) { r.total = r.spec.a; r.hist = []; r.phase = 'move'; say(this.intro(r.spec)); this.ui(r); },
     ui(r) {
       if (r.phase !== 'move') return;
       const sg = r.spec.op === '+' ? 1 : -1, sym = sg > 0 ? '+' : '−';
@@ -655,7 +669,8 @@ const K = {
   },
   /* 座位表：一百以内的号码十个一行排着，有一格不见了。往右多 1，往下多 10 */
   chart: {
-    start(r) { r.out = []; say([['chartTell'], ['chartAsk']]); el.acts.innerHTML = ''; },
+    intro: (sp) => [['chartTell'], ['chartAsk']],
+    start(r) { r.out = []; say(this.intro(r.spec)); el.acts.innerHTML = ''; },
     draw(r) {
       const { r0, row, col, hide, ans, opts } = r.spec, W = 118, H = 86, X0 = 800 - 5 * W, Y0 = 212; let s = ground(690);
       s += `<rect x="${X0 - 26}" y="${Y0 - 14}" width="${10 * W + 52}" height="${5 * H + 44}" rx="46" fill="${T.frame}" opacity=".35" transform="translate(0 12)"/><rect x="${X0 - 26}" y="${Y0 - 22}" width="${10 * W + 52}" height="${5 * H + 44}" rx="46" fill="${T.sign}"/>`;
@@ -677,7 +692,8 @@ const K = {
   },
   /* 排大小：几个数，从小到大（或从大到小）一个一个点，点对的排到上面去 */
   order: {
-    start(r) { r.got = []; say([[r.spec.desc ? 'orderDown' : 'orderUp']]); el.acts.innerHTML = ''; },
+    intro: (sp) => [[sp.desc ? 'orderDown' : 'orderUp']],
+    start(r) { r.got = []; say(this.intro(r.spec)); el.acts.innerHTML = ''; },
     draw(r) {
       const nums = r.spec.nums, n = nums.length, w = 320, x0 = 800 - (n * w) / 2; let s = ground(640) + rail(500);
       const [ra, rb] = r.spec.desc ? [30, 12] : [12, 30];
@@ -703,7 +719,8 @@ const K = {
   },
   /* 检票：车要开到 n 号站，票上算出来是 n 的乘客才上车，把他们都点上去 */
   ticket: {
-    start(r) { r.on = []; r.out = []; r.need = r.spec.tix.filter((x) => x.ok).length; say([['toN', { n: r.spec.n }], ['ticketAsk']]); el.acts.innerHTML = ''; },
+    intro: (sp) => [['toN', { n: sp.n }], ['ticketAsk']],
+    start(r) { r.on = []; r.out = []; r.need = r.spec.tix.filter((x) => x.ok).length; say(this.intro(r.spec)); el.acts.innerHTML = ''; },
     draw(r) {
       const tix = r.spec.tix, n = tix.length, w = 1500 / n;
       let s = base() + placeTrain(r.on.length, { fitCars: 1, cars: 1, mood: r.mood, popFrom: r.on.length - 1, x: 150 }) + signBoard(1360, 400, r.spec.n, 1.05);
@@ -722,7 +739,8 @@ const K = {
   },
   /* 凑十：点两个能凑成十的数，凑成一对就多一节坐满的车厢 */
   pair: {
-    start(r) { r.sel = null; r.gone = []; r.made = 0; say([['pairTell'], ['pairAsk']]); el.acts.innerHTML = ''; },
+    intro: (sp) => [['pairTell'], ['pairAsk']],
+    start(r) { r.sel = null; r.gone = []; r.made = 0; say(this.intro(r.spec)); el.acts.innerHTML = ''; },
     draw(r) {
       const nums = r.spec.nums, n = nums.length, cols = n / 2, w = 1400 / cols;
       let s = rail(372) + ground(410) + placeTrain(r.made * 10, { railY: 372, maxScale: 0.3, fitCars: cols, cars: Math.max(1, r.made), mood: r.mood, popFrom: (r.made - 1) * 10 });
@@ -743,7 +761,8 @@ const K = {
     },
   },
   ask: {
-    start(r) { const [k, v] = r.spec.prompt; say(k, v); choiceButtons(r.spec.opts, answer); },
+    intro: (sp) => [sp.prompt],
+    start(r) { say(this.intro(r.spec)); choiceButtons(r.spec.opts, answer); },
     draw(r) {
       const sc = r.spec.scene; let s = '';
       if (sc.type === 'train') s = base() + placeTrain(sc.n, { labels: r.reveal, mood: r.mood });
@@ -774,17 +793,33 @@ function startStation(i) {
   const warm = i >= 2 && !st.big;
   P = { i, st, ri: 0, n: st.rounds + (warm ? 1 : 0), warm, lvl: rec.lvl || 1, streak: 0, miss: 0, first: 0, combo: 0, scaf: false, marks: [], s0: S.stars };
   tok++; show('play'); setBg(true); nextRound();
+  wantVoice();
+}
+// 这一站的第 ri 题。上一题没做完就先出好了，好提前取录音；难度、语言后来变了，就重出
+function specAt(ri) {
+  const key = [ri, P.lvl, P.scaf, S.lang].join();
+  if (!P.next || P.next.key !== key) P.next = { key, spec: P.st.gen(P.lvl, ri - (P.warm ? 1 : 0), P.scaf) };
+  return P.next.spec;
+}
+// 孩子还在做这一题，先把接下来会念的话取来：这一题里还要问的、答完以后说的、下一题开头说的
+const THEN = { count: ['countAsk'], board: ['boardAsk'], alight: ['alightAsk'], three: ['threeNo', 'threeLast', 'threeAsk'], eq: ['eqAsk'], share: ['shareAsk'], grp: ['grpAsk'], adj: ['boardAsk', 'alightAsk'] };
+function ahead() {
+  if (!S.voice) return;
+  const sp = P.r.spec, last = P.ri + 1 >= P.n, next = last ? null : specAt(P.ri + 1);
+  A.soon(S.lang, [...(THEN[sp.kind] || []).map((k) => t(k)), ...STR[S.lang].right, ...(sp.ans == null ? [] : [sp.unit ? t('isV', { v: lab(P.r, sp.ans) }) : t('isN', { n: sp.ans })]), t('think'), t('wrong1'),
+    ...(last ? ['resTitle', 'resGreen', 'resAgain'].map((k) => t(k)) : K[next.kind].intro(next).map(([k, v]) => t(k, v)))]);
 }
 function nextRound() {
   tok++; el.world.classList.remove('depart'); setCur(S.lang);
   if (P.ri >= P.n) return finishStation();
   let spec;
   if (P.warm && P.ri === 0) { const j = weakest(P.i); spec = STATIONS[j].quick((S.st[j] && S.st[j].lvl) || 1); spec.warm = true; }
-  else spec = P.st.gen(P.lvl, P.ri - (P.warm ? 1 : 0), P.scaf);
+  else spec = specAt(P.ri);
+  P.next = null;
   P.r = { spec, tries: 0, t0: performance.now(), mood: 'smile' };
   el.dots.innerHTML = Array(P.n).fill(0).map((_, k) => `<i class="${k < P.ri ? 'done' : k === P.ri ? 'now' : ''}"></i>`).join('');
   el.acts.innerHTML = ''; refreshTop();
-  K[spec.kind].start(P.r); draw();
+  K[spec.kind].start(P.r); draw(); ahead();
   if (spec.warm) toast(t('review'));
   el.world.classList.remove('arrive'); void el.world.getBoundingClientRect(); el.world.classList.add('arrive'); later(() => el.world.classList.remove('arrive'), 600);
 }
@@ -1021,7 +1056,7 @@ function openPanel() {
     <table><tr><th>${t('pSt')}</th><th>${t('pPlays')}</th><th>${t('pFirst')}</th><th>${t('pLvl')}</th></tr>${rows}</table>
     <h3>${t('pMist')}</h3><ul>${mist}</ul></div><div class="row"><button class="act soft" id="p-close" data-tip="close"><span>${t('pClose')}</span></button></div></div>`;
   el.panel.hidden = false;
-  $('#p-say').onclick = () => { S.voice = !S.voice; if (!S.voice) A.hush(); save(); openPanel(); };
+  $('#p-say').onclick = () => { S.voice = !S.voice; if (!S.voice) A.hush(); save(); wantVoice(); openPanel(); };
   $('#p-music').onclick = () => { S.music = !S.music; A.initAudio(); A.setMusic(S.music); save(); refreshTop(); openPanel(); };
   $('#p-unlock').onclick = () => { S.unlockAll = !S.unlockAll; save(); openPanel(); };
   $('#p-reset').onclick = () => { const keep = { lang: S.lang, music: S.music, voice: S.voice }; S = Object.assign(fresh(), keep); save(); openPanel(); toast(t('pResetOk')); };
@@ -1066,13 +1101,13 @@ el.stage.addEventListener('pointermove', (e) => {
   if (e.pointerType === 'touch' || e.target === tipNode) return;
   tipNode = e.target; const text = e.buttons ? null : tipOf(e.target); if (text === tipOver) return;
   tipOver = text; clearTimeout(tipT); if (!text) return;
-  const node = e.target, speak = () => {
+  const node = e.target, lang = S.lang, speak = () => {
     if (tipOver !== text || !S.voice || !node.isConnected) return;
     if (A.talking()) { tipT = setTimeout(speak, 250); return; }
     if (text === tipLast[0] && !/^\d/.test(text) && performance.now() - tipLast[1] < 6000) return;
     tipLast = [text, performance.now()]; A.speak(text, S.lang);
   };
-  tipT = setTimeout(speak, 350);
+  tipT = setTimeout(() => { if (S.voice) A.soon(lang, [text]); tipT = setTimeout(speak, 230); }, 120);   // 停住了就先去取录音，到点再念
 });
 el.stage.addEventListener('pointerleave', () => { tipOver = tipNode = null; clearTimeout(tipT); });
 el.stage.addEventListener('pointerdown', () => clearTimeout(tipT), true);
@@ -1107,7 +1142,7 @@ $('#b-home').onclick = goHome;
 $('#b-say').onclick = () => { A.initAudio(); if (lastSay) A.speak(lastText, S.lang); };
 $('#b-express').onclick = express;
 $('#b-lang').onclick = () => {
-  S.lang = S.lang === 'zh' ? 'en' : 'zh'; save(); loadVoice(S.lang); document.documentElement.lang = S.lang === 'zh' ? 'zh-CN' : 'en';
+  S.lang = S.lang === 'zh' ? 'en' : 'zh'; save(); wantVoice(); document.documentElement.lang = S.lang === 'zh' ? 'zh-CN' : 'en';
   if (screen === 'home') goHome();
   else if (screen === 'play' && P && P.r && (P.r.spec.set || (P.r.spec.pic && P.r.spec.pic.set)) && !P.r.done) nextRound();
   else if (screen === 'play' && P && P.r) { if (lastSay) say(lastSay[0], lastSay[1], true); const k = K[P.r.spec.kind]; if (k.ui && !P.r.done && P.r.phase !== 'ask') k.ui(P.r); refreshTop(); }
@@ -1124,5 +1159,5 @@ $('#b-skin').onclick = () => {
 };
 $('#b-music').onclick = () => { S.music = !S.music; save(); A.initAudio(); A.setMusic(S.music); refreshTop(); };
 document.documentElement.lang = S.lang === 'zh' ? 'zh-CN' : 'en';
-goHome();
+goHome(); wantVoice();
 window.__game = { nextRound, startStation, state: () => ({ P, S, screen }), express, startRide, ride: () => rideCtl && { kind: rideCtl.kind, d: rideCtl.debug() }, voiceMissing: A.missing, clipCount: A.clipCount, lastText: () => lastText, tipOf, talking: A.talking };

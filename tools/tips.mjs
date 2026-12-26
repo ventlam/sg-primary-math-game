@@ -3,10 +3,9 @@
 // 用法：node tools/tips.mjs zh | en
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
 import chromium from '@sparticuz/chromium'; import { chromium as pw } from 'playwright-core';
-import { STATIONS } from '../site/js/levels.js';
+import { STATIONS } from '../site/js/levels.js'; import { handler } from '../serve.mjs';
 const here = path.dirname(new URL(import.meta.url).pathname), root = path.join(here, '..', 'site'), lang = process.argv[2] || 'zh';
-const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
-const server = http.createServer((req, res) => { const f = path.join(root, req.url === '/' ? 'index.html' : req.url.split('?')[0]); if (!f.startsWith(root) || !fs.existsSync(f)) { res.writeHead(404); res.end(); return; } res.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' }); res.end(fs.readFileSync(f)); }).listen(0);
+const server = http.createServer(handler(root)).listen(0);
 const have = new Set(); for (const f of fs.readdirSync(path.join(root, 'voice'))) if (f.startsWith(lang + '-')) for (const k of Object.keys((await import(path.join(root, 'voice', f))).default)) have.add(k);
 const split = (s) => (s.match(/[^。！？.!?]+[。！？.!?]+/g) || [s]).map((x) => x.trim());
 const browser = await pw.launch({ args: chromium.args, executablePath: await chromium.executablePath(), headless: true });
@@ -48,10 +47,9 @@ const res = [], check = (name, ok, more = '') => res.push(`${ok ? '对' : '不�
 const starts = () => page.evaluate(() => window.__starts), at = async (sel) => { const b = await (await page.$(sel)).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
 const hover = async (sel) => { const [x, y] = await at(sel); await page.mouse.move(x - 3, y - 3); await page.mouse.move(x, y); };
 const quiet = async () => { for (let k = 0; k < 80 && await page.evaluate(() => window.__game.talking()); k++) await page.waitForTimeout(150); };
-await open({ stars: 30 }); await page.mouse.click(640, 780); await page.waitForFunction((n) => window.__game.clipCount() >= n, have.size, { timeout: 20000 }).catch(() => {});
-check('录音全部装上', await page.evaluate(() => window.__game.clipCount()) >= have.size);
+await open({ stars: 30 }); await page.mouse.click(640, 780); 
 await page.evaluate(() => document.querySelector('.stn').click()); await quiet();
-for (const sel of ['#h-garage', '#h-parents', '#b-lang', '.stn[data-i="4"]', '#starcount']) { const a = await starts(); await hover(sel); for (let k = 0; k < 10 && await starts() === a; k++) await page.waitForTimeout(200);   /* 停 0.35 秒才念，第一段录音还要解码：最多等两秒 */ check('停在 ' + sel, await starts() > a); await quiet(); }
+for (const sel of ['#h-garage', '#h-parents', '#b-lang', '.stn[data-i="4"]', '#starcount']) { const a = await starts(); await hover(sel); for (let k = 0; k < 10 && await starts() === a; k++) await page.waitForTimeout(200);   /* 停 0.35 秒才念，第一段录音还要去取、再解码：最多等两秒 */ check('停在 ' + sel, await starts() > a); await quiet(); }
 { const a = await starts(); await hover('#h-parents'); await page.waitForTimeout(120); await page.mouse.move(640, 790); await page.waitForTimeout(700); check('一晃而过不念', await starts() === a); }
 { await page.evaluate(() => { window.__game.startStation(1); const { P } = window.__game.state(); P.warm = false; P.ri = 0; window.__game.nextRound(); }); await page.waitForTimeout(400); const a = await starts(); await hover('.act.ten'); await page.waitForTimeout(900);
   const mid = await starts(); check('题目还在念就先等着', mid - a <= 1 && await page.evaluate(() => window.__game.talking()), ` 多了 ${mid - a} 段`); await quiet(); await page.waitForTimeout(700); check('题目念完接着念提示', await starts() > mid); await quiet();
