@@ -12,6 +12,8 @@
     "play": "node tools/play.mjs full zh 0 20 && node tools/play.mjs full en 0 20",
     "rides": "node tools/ridetest.mjs desk && node tools/ridetest.mjs phone 3",
     "taps": "node tools/taps.mjs 2560x1190 && node tools/taps.mjs 1024x768 touch && node tools/taps.mjs 844x390 touch && node tools/taps.mjs 390x844 touch",
+    "tips": "node tools/tips.mjs zh && node tools/tips.mjs en",
+    "buddy": "node tools/buddy.mjs && node tools/buddy.mjs touch",
     "sizes": "node tools/sizes.mjs 2560x1190 && node tools/sizes.mjs 1024x768 touch && node tools/sizes.mjs 390x844 touch"
   },
   "devDependencies": {

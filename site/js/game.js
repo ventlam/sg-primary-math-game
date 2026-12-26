@@ -3,25 +3,35 @@ import { STR, tr } from './i18n.js';
 import * as A from './audio.js';
 import { STATIONS, R, options } from './levels.js';
 import * as RD from './rides.js';
+import { PETS, WEAR, TOP, petOf, grown, petDefs, petArt, eggArt, wearIcon, roomArt } from './pets.js';
 import { CUTS, parts, apart, outline, cutLines, fig } from './shapes.js';
 
 /* ───────── 存档 ───────── */
 const KEY = 'number-train-v1';
-const DEF = { lang: 'zh', skin: 'space', music: true, voice: true, stars: 0, train: 'mint', owned: ['mint'], open: 1, unlockAll: false, st: {}, mist: [] };
-function load() { try { return Object.assign({}, DEF, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { return JSON.parse(JSON.stringify(DEF)); } }
+const DEF = { lang: 'zh', skin: 'space', music: true, voice: true, stars: 0, train: 'mint', owned: ['mint'], open: 1, unlockAll: false, st: {}, mist: [], pet: '', pets: {}, items: [], wear: [], podTaps: 0 };
+const fresh = () => JSON.parse(JSON.stringify(DEF));   // 每次都给一份新的，不然玩的时候会把 DEF 里的空进度写脏
+function load() { try { return Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { return fresh(); } }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* 存不了就只在这一次里记着 */ } }
 let S = load();
 const t = (k, v) => tr(S.lang, k, v);
 const $ = (s) => document.querySelector(s);
-const skin = () => TRAINS.find((x) => x.id === S.train) || TRAINS[0];
+// 正在养的小伙伴：{ id, st 第几级, at 这一级喂了几次, need 一共要几次, cost 一次几颗星 }。孵出来以后由它来开车
+const myPet = () => (S.pet ? { id: S.pet, ...grown(S.pets[S.pet]) } : null);
+const withDriver = (tr) => { const p = myPet(); return p && p.st ? { ...tr, driver: petArt(p.id, p.st, { head: true, wear: S.wear }) } : tr; };
+const skin = () => withDriver(TRAINS.find((x) => x.id === S.train) || TRAINS[0]);
+const petPic = (o) => { const p = myPet(); return p ? petArt(p.id, p.st, { at: p.at, wear: S.wear, ...o }) : eggArt(); };
+const boxOf = (p) => (p && p.st ? '-170 -205 340 330' : '-118 -128 236 256');   // 蛋小一些，画框也收小一些
+const petSvg = (o) => `<svg class="pet" viewBox="${boxOf(myPet())}">${petPic(o)}</svg>`;
+// 现在能不能为它做点什么：还没有小伙伴，可以去挑蛋；有了，星星够喂一次
+const petWants = () => { const p = myPet(); return !p || (p.st < TOP && S.stars >= p.cost); };
 const el = { stage: $('#stage'), scene: $('#scene'), bg: $('#bg'), night: $('#night'), world: $('#world'), fx: $('#fx'), hud: $('#hud'), dots: $('#dots'), ptext: $('#ptext'), prompt: $('#prompt'), acts: $('#acts'), toast: $('#toast'), steam: $('#steam'), stars: $('#starcount'), home: $('#home'), result: $('#result'), panel: $('#panel'), garage: $('#garage') };
-function applySkin() { S.skin = setSkin(S.skin); el.stage.dataset.skin = S.skin; $('#defs').innerHTML = defs(); }
+function applySkin() { S.skin = setSkin(S.skin); el.stage.dataset.skin = S.skin; $('#defs').innerHTML = defs() + petDefs(); }
 applySkin();
 // 整句语音按语言装：先装常用的，再装带数字和算式的；换语言时再装另一种
 const voiceLoaded = {};
 function loadVoice(lang) {
   if (voiceLoaded[lang]) return; voiceLoaded[lang] = true;
-  const files = ['base', 'ride', 'lv', 'c14', 'more', 'num', 'add', 'sub']; A.expectClips(files.length);
+  const files = ['base', 'pet', 'ride', 'lv', 'c14', 'more', 'num', 'add', 'sub', 'tip']; A.expectClips(files.length);
   (async () => { for (const f of files) { try { A.addClips((await import(`../voice/${lang}-${f}.js`)).default); } catch (e) { A.addClips(null); /* 装不上就用设备自带的朗读 */ } } })();
 }
 loadVoice(S.lang);
@@ -36,7 +46,7 @@ function show(name) {
   if (name !== 'play') { el.acts.innerHTML = ''; }
 }
 function say(key, vars, quiet) {
-  lastSay = [key, vars];
+  lastSay = [key, vars]; clearTimeout(tipT);
   const text = Array.isArray(key) ? key.map(([k, v]) => t(k, v)).join(S.lang === 'zh' ? '' : ' ') : t(key, vars); lastText = text;
   if (S.lang === 'zh') el.ptext.innerHTML = A.sentences(text).map((x) => `<span>${x}</span>`).join(''); else el.ptext.textContent = text;
   el.prompt.classList.remove('pulse'); void el.prompt.offsetWidth; el.prompt.classList.add('pulse');
@@ -55,20 +65,38 @@ function refreshTop() {
 
 /* ───────── 画列车 ───────── */
 function placeTrain(n, o = {}) {
-  const tn = train(skin(), n, o);
-  const fitW = (o.fitCars ? o.fitCars * 720 + 500 : tn.width);
-  const s = Math.min(o.maxScale || 0.78, (o.maxW || 1500) / fitW);
-  const railY = o.railY || 600;
-  const tx = o.x != null ? o.x : (1600 - fitW * s) / 2;
-  return `<g class="trainwrap ${o.cls || ''}"><g transform="translate(${tx} ${railY - 772 * s}) scale(${s})">${tn.svg}${o.extra || ''}</g></g>`;
+  const tn = train(skin(), n, o), { s, x, y } = trainAt(n, o);
+  return `<g class="trainwrap ${o.cls || ''}"><g transform="translate(${x} ${y}) scale(${s})">${tn.svg}${o.extra || ''}</g></g>`;
 }
+// 列车画在哪：左上角、放大几倍、多宽
+function trainAt(n, o = {}) {
+  const cars = Math.max(1, o.cars || Math.ceil(n / 10)), fitW = (o.fitCars || cars) * 720 + 500;
+  const s = Math.min(o.maxScale || 0.78, (o.maxW || 1500) / fitW);
+  return { s, x: o.x != null ? o.x : (1600 - fitW * s) / 2, y: (o.railY || 600) - 772 * s, w: (cars * 720 + 500) * s };
+}
+const seatXY = (i) => ({ x: Math.floor(i / 10) * 720 + 35 + (i % 5) * 128, y: 462 + (i % 10 < 5 ? 0 : 124) });   // 第 i 位乘客的座位，用列车里的坐标
+// 一只小手，点在 (x, y) 上，告诉孩子点这里
+const HAND = `<path d="M26 34V12a6 6 0 0 1 12 0v16l12 3a8 8 0 0 1 6 9l-2 12a10 10 0 0 1-10 8H32a10 10 0 0 1-8-4L12 42a5.5 5.5 0 0 1 8-7.5z" fill="#fff" stroke="#232A7A" stroke-width="4" stroke-linejoin="round"/>`;
+const handAt = (x, y, z = 1.6) => `<g transform="translate(${x - 32 * z} ${y - 6 * z}) scale(${z})" pointer-events="none"><g class="tapme">${HAND}</g></g>`;
 const hit = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="30" fill="#fff" fill-opacity="0"/>`;
 function choiceButtons(opts, onPick) {
   el.acts.innerHTML = opts.map((v) => `<button class="choice" data-v="${v}">${v}</button>`).join('');
   el.acts.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => onPick(+b.dataset.v, b)));
 }
+const ICO = (d) => `<svg class="ico" viewBox="0 0 24 24"><path d="${d}" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const I_UNDO = ICO('M9 4.5 4 9.5l5 5M4.5 9.5H14a5 5 0 0 1 0 10h-4'), I_REDO = ICO('M19.5 12.5a7.5 7.5 0 1 1-2.3-5.9M19.8 2.8v4.6h-4.6'), I_GO = ICO('M4 12h15M13 5.5 19.5 12 13 18.5'), I_HOME = ICO('M3 11.5 12 4l9 7.5M6 10v9.5h12V10');
+const I_TEN = `<svg class="pic" viewBox="-124 -72 248 158">${pod(0, 0, 0)}</svg>`, I_ONE = `<svg class="pic" viewBox="-66 -84 132 146">${blob(0, 0, 50, 1, { feet: true })}</svg>`;
+// 分成两块的按钮：左边往上加，右边退回、重来、出发。left 是给左下角的站牌让出来的地方；没有站牌的画面，按钮上面还有东西，做矮一点
+function zoneButtons(add, tools, left) {
+  const list = [...add, ...tools], btn = (b, k) => `<button class="act ${b.cls || ''}" data-k="${k}" data-tip="${b.tip}" ${b.tool ? 'data-tool disabled' : ''} aria-label="${b.label}">${b.icon || ''}${b.big ? `<b>${b.big}</b>` : ''}${b.big && b.icon ? '' : `<span>${b.label}</span>`}</button>`;
+  el.acts.innerHTML = (left ? '<i class="room"></i>' : '') + (add.length ? `<div class="zone add ${left ? '' : 'slim'}">${add.map((b, k) => btn(b, k)).join('')}</div>` : '') + `<div class="zone ${left ? '' : 'slim'}">${tools.map((b, k) => btn(b, add.length + k)).join('')}</div>`;
+  el.acts.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { A.initAudio(); list[+b.dataset.k].fn(b); }));
+}
+// 退回一次、全部重来：一步都没走的时候按钮是灰的
+const undoTools = (undo, redo) => [{ label: t('undo'), tip: 'undo', icon: I_UNDO, cls: 'soft', tool: true, fn: undo }, { label: t('redo'), tip: 'redo', icon: I_REDO, cls: 'soft', tool: true, fn: redo }];
+const syncTools = (r) => el.acts.querySelectorAll('[data-tool]').forEach((b) => { b.disabled = r.done || !r.hist.length; });
 function actionButtons(list) {
-  el.acts.innerHTML = list.map((b, k) => `<button class="act ${b.cls || ''}" data-k="${k}">${b.big ? `<b>${b.big}</b>` : ''}<span>${b.label}</span></button>`).join('') + (list.note ? `<div class="note">${list.note}</div>` : '');
+  el.acts.innerHTML = list.map((b, k) => `<button class="act ${b.cls || ''}" data-k="${k}" data-tip="${b.tip}">${b.big ? `<b>${b.big}</b>` : ''}<span>${b.label}</span></button>`).join('') + (list.note ? `<div class="note">${list.note}</div>` : '');
   el.acts.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { A.initAudio(); list[+b.dataset.k].fn(b); }));
 }
 
@@ -89,7 +117,7 @@ function answer(v, btn) {
   draw();
 }
 function win() {
-  const r = P.r; if (r.done) return; r.done = true;
+  const r = P.r; if (r.done) return; r.done = true; P.marks.push(r.tries === 0);
   const first = r.tries === 0, dt = performance.now() - r.t0, rec = S.st[P.i];
   rec.total++;
   if (first) { rec.first++; P.first++; P.combo = Math.min(5, P.combo + 1); S.stars++; } else P.combo = Math.max(0, P.combo - 1);
@@ -108,10 +136,15 @@ function win() {
 
 /* ───────── 各种玩法 ───────── */
 const WAIT_Y = 750;
-function waitingRow(items) { // items: {w, svg(x), act, k, gone}
-  const W = items.reduce((a, it) => a + it.w, 0); let x = (1600 - W) / 2, s = '';
-  for (const it of items) { const cx = x + it.w / 2; if (!it.gone) s += `<g class="tap" data-act="${it.act}" data-k="${it.k}"><g class="bob" style="animation-delay:${(it.k % 5) * 0.13}s">${it.svg(cx)}</g>${hit(x, WAIT_Y - 110, it.w, 220)}</g>`; x += it.w; }
-  return s;
+function waitingRow(items, hand) { // items: {w, svg(x), act, k, gone, nudge 摇一摇}；hand 为真时，小手点在第一个会摇的上面
+  const W = items.reduce((a, it) => a + it.w, 0); let x = (1600 - W) / 2, s = '', tip = '';
+  for (const it of items) {
+    const cx = x + it.w / 2;
+    if (!it.gone) s += `<g class="tap" data-act="${it.act}" data-k="${it.k}"><g class="${it.nudge ? 'nudge' : 'bob'}" style="animation-delay:${(it.k % 5) * (it.nudge ? 0.22 : 0.13)}s">${it.nudge ? `<rect class="glow" x="${cx - 120}" y="${WAIT_Y - 70}" width="240" height="152" rx="48" fill="none" stroke="#FFC233" stroke-width="12"/>` : ''}${it.svg(cx)}</g>${hit(x, WAIT_Y - 110, it.w, 220)}</g>`;
+    if (!it.gone && it.nudge && hand && !tip) tip = handAt(cx + 30, WAIT_Y + 34, 2);
+    x += it.w;
+  }
+  return s + tip;
 }
 const base = () => station(600);
 const numCard = (text, y) => `<g transform="translate(800 ${y}) scale(${Math.min(1, 1420 / (text.length * 62 + 180)).toFixed(3)})"><rect x="${-(text.length * 31 + 90)}" y="-82" width="${text.length * 62 + 180}" height="140" rx="60" fill="${T.frame}" stroke="${T.frame}" stroke-width="8" opacity=".4" transform="translate(0 10)"/><rect x="${-(text.length * 31 + 90)}" y="-82" width="${text.length * 62 + 180}" height="140" rx="60" fill="url(#gcard)" stroke="${T.frame}" stroke-width="8"/><text x="0" y="24" text-anchor="middle" font-family="${NUM}" font-size="104" font-weight="800" fill="#232A7A">${text}</text></g>`;
@@ -145,19 +178,25 @@ function crowd(n, y, from = 0) {
 }
 const K = {
   count: {
-    start(r) { const n = r.spec.n; r.pods = Array(Math.floor(n / 10)).fill(false); r.ones = Array(n % 10).fill(false); r.aboard = 0; r.phase = 'load'; say('countLoad'); el.acts.innerHTML = ''; },
+    start(r) { const n = r.spec.n; r.pods = Array(Math.floor(n / 10)).fill(false); r.ones = Array(n % 10).fill(false); r.aboard = 0; r.phase = 'load'; el.acts.innerHTML = '';
+      // 十位一组的最容易没人点：会一直摇。头几次小手直接点在上面，还念一句；后来只在等了一会儿没点、或者只剩它们的时候再提醒
+      r.hand = r.pods.length > 0 && S.podTaps < 3; say(r.hand ? [['countLoad'], ['tenTip']] : 'countLoad');
+      if (r.pods.length) later(() => { if (P && P.r === r) this.remind(r); }, r.hand ? 12000 : 7000);
+    },
+    remind(r) { if (r.phase !== 'load' || r.pods.some(Boolean)) return; r.hand = true; say('tenTip'); draw(); },
     draw(r) {
       const tens = r.pods.length, ones = r.ones.length;
       const wOne = Math.max(90, Math.min(132, (1510 - tens * 244) / Math.max(1, ones))), rOne = Math.min(52, wOne * 0.44);
-      const items = [...r.pods.map((g, k) => ({ w: 244, act: 'pod', k, gone: g, svg: (cx) => pod(cx, WAIT_Y, k * 10, r.spec.badge) })), ...r.ones.map((g, k) => ({ w: wOne, act: 'one', k, gone: g, svg: (cx) => blob(cx, WAIT_Y, rOne, tens * 10 + k, { feet: true }) }))];
-      el.world.innerHTML = base() + placeTrain(r.aboard, { fitCars: Math.ceil(r.spec.n / 10), labels: r.spec.labels || r.reveal, mood: r.mood, popFrom: r.popFrom }) + (r.phase === 'load' ? waitingRow(items) : '');
+      const items = [...r.pods.map((g, k) => ({ w: 244, act: 'pod', k, gone: g, nudge: true, svg: (cx) => pod(cx, WAIT_Y, k * 10, r.spec.badge) })), ...r.ones.map((g, k) => ({ w: wOne, act: 'one', k, gone: g, svg: (cx) => blob(cx, WAIT_Y, rOne, tens * 10 + k, { feet: true }) }))];
+      el.world.innerHTML = base() + placeTrain(r.aboard, { fitCars: Math.ceil(r.spec.n / 10), labels: r.spec.labels || r.reveal, mood: r.mood, popFrom: r.popFrom }) + (r.phase === 'load' ? waitingRow(items, r.hand) : '');
     },
     act(r, a, k) {
       if (r.phase !== 'load') return;
-      if (a === 'pod' && !r.pods[k]) { r.pods[k] = true; r.aboard += 10; r.popFrom = 999; A.sfx('ten'); }
+      if (a === 'pod' && !r.pods[k]) { r.pods[k] = true; r.hand = false; S.podTaps++; r.aboard += 10; r.popFrom = 999; A.sfx('ten'); }
       else if (a === 'one' && !r.ones[k]) { r.ones[k] = true; r.aboard += 1; r.popFrom = r.aboard - 1; A.sfx('board'); }
       else return;
       if (r.aboard === r.spec.n) { r.phase = 'ask'; r.t0 = performance.now(); say('countAsk'); choiceButtons(r.spec.opts, answer); }
+      else if (a === 'one' && r.ones.every(Boolean) && !r.pods.some(Boolean)) return this.remind(r);
       draw();
     },
   },
@@ -165,13 +204,41 @@ const K = {
     start(r) { r.total = 0; r.hist = []; say('build', { n: r.spec.n }); this.ui(r); },
     ui(r) {
       const add = (d) => () => { if (r.done) return; if (r.total + d > 40) { say('buildFull'); return; } r.hist.push(d); r.total += d; r.popFrom = d === 1 ? r.total - 1 : 999; A.sfx(d === 10 ? 'ten' : 'board'); draw(); };
-      actionButtons([
-        { big: '+10', label: t('add10'), fn: add(10) }, { big: '+1', label: t('add1'), fn: add(1) },
-        { label: t('undo'), cls: 'soft', fn: () => { if (r.done || !r.hist.length) return; r.total -= r.hist.pop(); r.popFrom = 999; A.sfx('tap'); draw(); } },
-        { label: t('depart'), cls: 'go', fn: () => { if (r.done) return; if (r.total === r.spec.n) return win(); miss(r.total); if (r.tries >= 2) r.reveal = true; say(r.total === 0 ? 'buildNone' : r.total < r.spec.n ? 'buildLess' : 'buildMore', { m: r.total }); draw(); } },
-      ]);
+      zoneButtons([{ big: '+10', label: t('add10'), tip: 'ten', icon: I_TEN, cls: 'ten', fn: add(10) }, { big: '+1', label: t('add1'), tip: 'one', icon: I_ONE, cls: 'one', fn: add(1) }], [
+        ...undoTools(() => { if (r.done || !r.hist.length) return; r.total -= r.hist.pop(); r.popFrom = 999; A.sfx('tap'); draw(); }, () => { if (r.done) return; r.total = 0; r.hist = []; r.hand = false; A.sfx('tap'); draw(); }),
+        { label: t('depart'), tip: 'depart', icon: I_GO, cls: 'go', fn: () => {
+          if (r.done) return; if (r.total === r.spec.n) return win();
+          miss(r.total); if (r.tries >= 2) r.reveal = true; const more = r.total > r.spec.n; r.hand = more;   // 多了：教他把人请下来
+          say(more ? [['buildMore', { m: r.total }], ['buildOff']] : r.total === 0 ? 'buildNone' : 'buildLess', { m: r.total }); draw();
+        } },
+      ], true);
+      syncTools(r);
     },
-    draw(r) { el.world.innerHTML = base() + placeTrain(r.total, { fitCars: Math.max(1, Math.ceil(r.spec.n / 10), Math.ceil(r.total / 10)), labels: r.reveal, mood: r.mood, popFrom: r.popFrom }) + signBoard(150, 800, r.spec.n, 0.95); },
+    opt: (r) => ({ fitCars: Math.max(1, Math.ceil(r.spec.n / 10), Math.ceil(r.total / 10)), labels: r.reveal, mood: r.mood, popFrom: r.popFrom }),
+    // 车上的每一位都能点下来、拖下来；坐满的车厢上有个“−10”，一次下来十位
+    draw(r) {
+      let x = '';
+      if (!r.done) {
+        for (let i = 0; i < r.total; i++) { const q = seatXY(i); x += `<rect class="tap" data-act="off" data-k="${i}" x="${q.x - 8}" y="${q.y - 8}" width="124" height="124" rx="40" fill="${T.dim}" fill-opacity="0"/>`; }
+        const full = Math.floor(r.total / 10); if (full) x += `<g class="tap" data-act="off10" data-k="${full - 1}" transform="translate(${full * 720 - 140} 398)"><rect x="-86" y="-50" width="172" height="96" rx="48" fill="#fff" stroke="${T.frame}" stroke-width="8"/><text x="0" y="22" text-anchor="middle" font-family="${NUM}" font-size="66" font-weight="800" fill="${T.sign}">−10</text>${hit(-110, -80, 220, 150)}</g>`;
+        if (r.hand && r.total) { const q = seatXY(r.total - 1), z = 1.7 / trainAt(r.total, this.opt(r)).s; x += handAt(q.x + 70, q.y + 66, z); }
+      }
+      el.world.innerHTML = base() + placeTrain(r.total, { ...this.opt(r), extra: x }) + signBoard(150, 800, r.spec.n, 0.95); syncTools(r);
+    },
+    // 请 n 位下来，从画面里的 at 那个位置走下站台
+    off(r, n, at, i) {
+      if (r.done || r.total < n) return;
+      r.hist.push(-n); r.total -= n; r.popFrom = 999; r.hand = false; A.sfx('hop'); draw();
+      const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('transform', `translate(${at.x} ${at.y})`); g.setAttribute('pointer-events', 'none');
+      g.innerHTML = `<g class="walkoff">${n === 10 ? pod(0, 0, i) : blob(0, 0, 44, i, { feet: true })}</g>`; el.fx.appendChild(g); setTimeout(() => g.remove(), 800);
+    },
+    act(r, a, k) {
+      const at = trainAt(r.total, this.opt(r)), q = seatXY(k);
+      if (a === 'off') this.off(r, 1, { x: at.x + (q.x + 54) * at.s, y: at.y + (q.y + 54) * at.s }, k);
+      else if (a === 'off10') this.off(r, 10, { x: at.x + (k * 720 + 345) * at.s, y: at.y + 590 * at.s }, k * 10);
+    },
+    // 拖到列车外面松手才算下车，拖回车里不算
+    drop(r, p, i) { const at = trainAt(r.total, this.opt(r)); if (p.y > 612 || p.y < at.y + 420 * at.s || p.x < at.x || p.x > at.x + at.w) this.off(r, 1, p, i); },
   },
   hop: {
     X: (n) => 100 + n * 35,
@@ -185,13 +252,13 @@ const K = {
         if (r.pos === r.spec.b) { later(() => win(), 450); return; }
         if (r.spec.fuel && r.hops >= r.spec.fuel) { r.busy = true; miss(r.pos); say('hopOut'); later(() => { r.busy = false; r.pos = r.spec.a; r.hops = 0; r.hist = []; this.move(r, r.pos); this.note(r); }, 900); }
       };
-      const list = [{ big: '+10', label: t('hop10'), fn: go(10) }];
-      if (!r.spec.tensOnly) list.push({ big: '+1', label: t('hop1'), fn: go(1) });
-      list.push({ label: t('undo'), cls: 'soft', fn: () => { if (r.done || r.busy || !r.hist.length) return; r.pos -= r.hist.pop(); r.hops--; A.sfx('tap'); this.move(r, r.pos); this.note(r); } });
-      list.note = ' ';
-      actionButtons(list); this.note(r);
+      const arc = (w, d) => `<svg class="pic" viewBox="0 0 110 60"><path d="M${55 - w} 48Q55 ${48 - w * 1.5} ${55 + w} 48" fill="none" stroke="#2FB8D3" stroke-width="8" stroke-linecap="round" stroke-dasharray="${d}"/><circle cx="${55 - w}" cy="50" r="8" fill="#232A7A"/><circle cx="${55 + w}" cy="50" r="8" fill="#FFC233" stroke="#232A7A" stroke-width="3"/></svg>`;
+      const list = [{ big: '+10', label: t('hop10'), tip: 'hop10', icon: arc(44, '1 0'), cls: 'one', fn: go(10) }];
+      if (!r.spec.tensOnly) list.push({ big: '+1', label: t('hop1'), tip: 'hop1', icon: arc(17, '1 0'), cls: 'one', fn: go(1) });
+      zoneButtons(list, undoTools(() => { if (r.done || r.busy || !r.hist.length) return; r.pos -= r.hist.pop(); r.hops--; A.sfx('tap'); this.move(r, r.pos); this.note(r); }, () => { if (r.done || r.busy) return; r.pos = r.spec.a; r.hops = 0; r.hist = []; A.sfx('tap'); this.move(r, r.pos); this.note(r); }));
+      el.acts.insertAdjacentHTML('beforeend', '<div class="note side"></div>'); this.note(r);
     },
-    note(r) { const n = el.acts.querySelector('.note'); if (n) n.textContent = r.spec.fuel ? t('hopFuel', { k: r.spec.fuel - r.hops }) : ''; },
+    note(r) { syncTools(r); const n = el.acts.querySelector('.note'); if (n) n.textContent = r.spec.fuel ? t('hopFuel', { k: r.spec.fuel - r.hops }) : ''; },
     move(r, pos) { const g = $('#hoptrain'); if (!g) return; g.style.transform = `translate(${this.X(pos)}px, 0px)`; $('#hopnum').textContent = Math.min(pos, 40); },
     line(a, b, mood) {
       const X = this.X; let s = rail(640) + ground(664);
@@ -251,9 +318,9 @@ const K = {
     ui(r) {
       if (r.phase !== 'bell') return;
       actionButtons([
-        { label: t('bell'), cls: 'bell', fn: () => { if (r.m >= Math.min(9, r.spec.a)) return; r.m++; A.sfx('bell'); draw(); } },
-        { label: t('callBack'), cls: 'soft', fn: () => { if (r.m <= 0) return; r.m--; A.sfx('tap'); draw(); } },
-        { label: t('close'), cls: 'go', fn: () => { if (r.m === r.spec.b) { r.phase = 'ask'; r.t0 = performance.now(); say('alightAsk'); choiceButtons(r.spec.opts, answer); draw(); } else { miss(); say(r.m === 0 ? 'alightNone' : 'alightWrong', { b: r.spec.b, m: r.m }); } } },
+        { label: t('bell'), tip: 'bell', cls: 'bell', fn: () => { if (r.m >= Math.min(9, r.spec.a)) return; r.m++; A.sfx('bell'); draw(); } },
+        { label: t('callBack'), tip: 'callBack', cls: 'soft', fn: () => { if (r.m <= 0) return; r.m--; A.sfx('tap'); draw(); } },
+        { label: t('close'), tip: 'doors', cls: 'go', fn: () => { if (r.m === r.spec.b) { r.phase = 'ask'; r.t0 = performance.now(); say('alightAsk'); choiceButtons(r.spec.opts, answer); draw(); } else { miss(); say(r.m === 0 ? 'alightNone' : 'alightWrong', { b: r.spec.b, m: r.m }); } } },
       ]);
     },
     draw(r) {
@@ -340,18 +407,23 @@ const K = {
   },
   /* 平分：乘客一位一位上车，每节车要一样多 */
   share: {
-    start(r) { const sp = r.spec; r.cars = Array(sp.g).fill(0); r.left = sp.n; r.phase = sp.direct ? 'ask' : 'deal'; say(sp.direct ? [['shareTell', sp], ['shareAsk']] : [['shareTell', sp], ['shareTap']]); if (sp.direct) choiceButtons(sp.opts, pickAns); else el.acts.innerHTML = ''; },
+    start(r) { const sp = r.spec; r.cars = Array(sp.g).fill(0); r.left = sp.n; r.phase = sp.direct ? 'ask' : 'deal'; r.hist = []; say(sp.direct ? [['shareTell', sp], ['shareAsk']] : [['shareTell', sp], ['shareTap']]); if (sp.direct) choiceButtons(sp.opts, pickAns); else this.ui(r); },
+    ui(r) {
+      if (r.phase !== 'deal') return;
+      const back = (all) => () => { if (r.phase !== 'deal') return; do { const h = r.hist.pop(); if (!h) break; r.cars[h.i] -= h.d; r.left += h.d; } while (all); r.uneven = false; A.sfx('tap'); draw(); };
+      zoneButtons([], undoTools(back(false), back(true))); syncTools(r);
+    },
     draw(r) {
       const { g, n, ans } = r.spec, w = 300, x0 = 800 - (g - 1) * w / 2, show = r.done || (r.spec.direct && r.reveal), low = Math.min(...r.cars);
       let s = high();
       for (let i = 0; i < g; i++) { const c = show ? ans : r.cars[i]; s += `<g class="tap ${r.uneven && c > low ? 'shake' : ''}" data-act="car" data-k="${i}">${box(x0 + i * w, 10, c, i * 10, { rail: 470, bad: r.uneven && c > low, hi: show && !r.done, num: show ? c : null })}${hit(x0 + i * w - 146, 300, 292, 190)}</g>`; }
       if (!show) s += crowd(n, 590, n - r.left);
-      el.world.innerHTML = s;
+      el.world.innerHTML = s; if (r.phase === 'deal') syncTools(r);
     },
     act(r, a, i) {
       if (a !== 'car' || r.phase !== 'deal') return;
-      if (r.left > 0) { if (r.cars[i] >= 10) return; r.cars[i]++; r.left--; A.sfx('board'); }
-      else { if (!r.cars[i]) return; r.cars[i]--; r.left++; A.sfx('tap'); }
+      if (r.left > 0) { if (r.cars[i] >= 10) return; r.cars[i]++; r.left--; r.hist.push({ i, d: 1 }); A.sfx('board'); }
+      else { if (!r.cars[i]) return; r.cars[i]--; r.left++; r.hist.push({ i, d: -1 }); A.sfx('tap'); }
       r.uneven = false;
       if (r.left === 0) {
         if (r.cars.every((c) => c === r.cars[0])) { r.phase = 'ask'; r.t0 = performance.now(); A.sfx('ten'); say('shareAsk'); choiceButtons(r.spec.opts, pickAns); }
@@ -363,7 +435,7 @@ const K = {
   /* 分组：每节小车坐一样多的人，叫车来把乘客接走，再数用了几节 */
   grp: {
     start(r) { const sp = r.spec; r.cars = 0; r.phase = sp.direct ? 'ask' : 'call'; say(sp.direct ? [['grpTell', sp], ['grpAsk']] : [['grpTell', sp], ['grpTap']]); if (sp.direct) choiceButtons(sp.opts, pickAns); else K.grp.ui(r); },
-    ui(r) { el.acts.innerHTML = `<button class="act go" id="b-call"><span>${t('grpCall')}</span></button>`; $('#b-call').onclick = () => K.grp.call(r); },
+    ui(r) { el.acts.innerHTML = `<button class="act go" id="b-call" data-tip="call"><span>${t('grpCall')}</span></button>`; $('#b-call').onclick = () => K.grp.call(r); },
     call(r) { if (r.phase !== 'call' || r.done) return; r.cars++; A.sfx('board'); if (r.cars === r.spec.ans) { r.phase = 'ask'; r.t0 = performance.now(); say('grpAsk'); choiceButtons(r.spec.opts, pickAns); } draw(); },
     draw(r) {
       const { n, k, ans } = r.spec, cars = r.done || (r.spec.direct && r.reveal) ? ans : r.cars, w = boxW(k) + 30, x0 = 800 - (Math.max(cars, 1) - 1) * w / 2;
@@ -392,7 +464,7 @@ const K = {
   /* 自己涂：点一块涂一块，涂够了按好了 */
   paint: {
     start(r) { r.on = []; const sp = r.spec; say(sp.tell ? [[sp.tell], [sp.ask]] : sp.ask); K.paint.ui(r); },
-    ui(r) { el.acts.innerHTML = `<button class="act go" id="b-ok"><span>${t('okBtn')}</span></button>`; $('#b-ok').onclick = () => K.paint.check(r); },
+    ui(r) { el.acts.innerHTML = `<button class="act go" id="b-ok" data-tip="ok"><span>${t('okBtn')}</span></button>`; $('#b-ok').onclick = () => K.paint.check(r); },
     check(r) { if (r.done) return; A.initAudio(); if (r.on.length === r.spec.need) return win(); miss(); if (r.tries >= 2) { r.reveal = true; r.on = []; } say(r.spec.no); draw(); },
     draw(r) {
       const sp = r.spec, ps = parts(sp.shape, sp.cut);
@@ -548,7 +620,7 @@ function startStation(i) {
   const st = STATIONS[i]; const rec = S.st[i] || (S.st[i] = { plays: 0, first: 0, total: 0, lvl: prev, best: 0 });
   rec.plays++; save();
   const warm = i >= 2 && !st.big;
-  P = { i, st, ri: 0, n: st.rounds + (warm ? 1 : 0), warm, lvl: rec.lvl || 1, streak: 0, miss: 0, first: 0, combo: 0, scaf: false };
+  P = { i, st, ri: 0, n: st.rounds + (warm ? 1 : 0), warm, lvl: rec.lvl || 1, streak: 0, miss: 0, first: 0, combo: 0, scaf: false, marks: [], s0: S.stars };
   tok++; show('play'); setBg(true); nextRound();
 }
 function nextRound() {
@@ -570,17 +642,31 @@ function finishStation() {
   const q = P.n, stars = P.first >= q - 1 ? 3 : P.first >= Math.ceil(q / 2) ? 2 : 1, green = P.first >= Math.ceil(q * 2 / 3);
   rec.best = Math.max(rec.best || 0, stars);
   S.open = Math.max(S.open, Math.min(STATIONS.length, P.i + 2)); save();
-  A.sfx('win'); A.hush();
   const last = P.i === STATIONS.length - 1;
-  let s = `<div class="card"><h2>${t('resTitle')}</h2><div class="bigstars">${[0, 1, 2].map((k) => `<svg viewBox="0 0 100 100">${star(50, 52, 44, k < stars ? '#FFC233' : '#DADFF5')}</svg>`).join('')}</div>`;
-  s += `<p>${t('resStars', { a: P.first, b: q })}</p><p class="msg">${last && green ? t('done') : green ? t('resGreen') : t('resAgain')}</p><div class="row">`;
-  if (!last) s += `<button class="act ${green ? 'go' : 'soft'}" id="r-next"><span>${t('next')}</span></button>`;
-  s += `<button class="act ${green ? 'soft' : 'go'}" id="r-again"><span>${t('again')}</span></button><button class="act soft" id="r-home"><span>${t('back')}</span></button></div></div>`;
-  el.result.innerHTML = s; show('result');
-  const i = P.i;
+  res = { i: P.i, n: q, first: P.first, stars, green, last, gain: S.stars - P.s0, marks: P.marks.slice() };
+  A.sfx('win'); A.hush(); drawResult(); show('result');
+  later(() => { if (S.voice && el.garage.hidden) resSay(); }, 1100);
+}
+// 到站页：六岁的孩子还认不得几个字，所以星星、小乘客、信号灯都是图，按钮带图标，下一步该点哪个有小手指着，还念出来。
+let res = null;   // 刚开完的那一站。从这里去看小伙伴，回来还要照着重画
+const resText = () => t(res.last && res.green ? 'done' : res.green ? 'resGreen' : 'resAgain');
+const resSay = () => A.speak(t('resTitle') + (S.lang === 'zh' ? '' : ' ') + resText(), S.lang);
+function drawResult() {
+  const { i, n, first, stars, green, last, gain, marks } = res, best = last && green ? 'home' : green ? 'next' : 'again';   // 黄色的大按钮，和念的话对得上
+  const btn = (k, icon, label) => `<button class="act ${k === best ? 'go call' : 'soft'}" id="r-${k}" data-tip="${{ next: 'next', again: 'replay', home: 'home' }[k]}">${icon}<span>${label}</span>${k === best ? `<svg class="hand" viewBox="0 0 70 70"><g class="tapme">${HAND}</g></svg>` : ''}</button>`;
+  const goPic = `<svg class="ico long" viewBox="0 0 62 24"><path d="M3 12h20M16 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/><rect x="32" y="1.5" width="28" height="21" rx="7" fill="#232A7A"/><text x="46" y="17.5" text-anchor="middle" font-family="${NUM}" font-size="16" font-weight="800" fill="#fff">${i + 2}</text></svg>`;
+  const lamp = (y, c, on) => `${on ? `<circle class="tw" cx="32" cy="${y}" r="27" fill="${c}" fill-opacity=".35"/>` : ''}<circle cx="32" cy="${y}" r="16" fill="${on ? c : '#59609E'}"/>${on ? `<circle cx="26" cy="${y - 6}" r="4.5" fill="#fff" opacity=".8"/>` : ''}`;
+  el.result.innerHTML = `<div class="card res"><div class="top">
+      <button class="rpet" id="r-pet" data-tip="house" aria-label="${t('garage')}">${petSvg({ mood: 'happy' })}${petWants() ? `<i class="want">${S.pet ? '★' : '?'}</i>` : ''}<b class="gain" data-tip="won">★ +${gain}</b></button>
+      <div class="rmain"><h2>${t('resTitle')}</h2>
+        <div class="bigstars" data-tip="got${stars}">${[0, 1, 2].map((k) => `<svg class="${k < stars ? 'pop' : ''}" style="animation-delay:${0.15 + k * 0.2}s" viewBox="0 0 100 100">${star(50, 52, 44, k < stars ? '#FFC233' : '#DADFF5')}</svg>`).join('')}</div>
+        <div class="marks">${marks.map((ok, k) => `<svg class="${ok ? '' : 'off'}" data-tip="${ok ? 'mark' : 'markOff'}" viewBox="-54 -62 108 124">${blob(0, 0, 44, k, { feet: true })}</svg>`).join('')}</div>
+        <p class="small dim">${t('resStars', { a: first, b: n })}</p></div></div>
+    <div class="rmsg"><svg class="light" data-tip="${green ? 'green' : 'yellow'}" viewBox="0 0 64 104"><rect x="8" y="4" width="48" height="96" rx="24" fill="#232A7A"/>${lamp(30, '#FFC233', !green)}${lamp(74, '#3BE08F', green)}</svg><p>${resText()}</p><button class="ic" id="r-say" data-tip="say" aria-label="${t('pSay')}">${$('#b-say').innerHTML}</button></div>
+    <div class="row">${last ? '' : btn('next', goPic, t('next'))}${btn('again', I_REDO, t('again'))}${btn('home', I_HOME, t('back'))}</div></div>`;
   if (!last) $('#r-next').onclick = () => startRide(i + 1);
-  $('#r-again').onclick = () => startStation(i);
-  $('#r-home').onclick = goHome;
+  $('#r-again').onclick = () => startStation(i); $('#r-home').onclick = goHome; $('#r-pet').onclick = openHouse;
+  $('#r-say').onclick = () => { A.initAudio(); resSay(); };
 }
 
 /* ───────── 特快：天暗成星空，列车发光冲过去 ───────── */
@@ -668,53 +754,194 @@ window.addEventListener('pointercancel', () => rideUp(false));
 window.addEventListener('keydown', (e) => { if (e.code === 'Space' && screen === 'ride') { rideUp(true); e.preventDefault(); } });
 window.addEventListener('keyup', (e) => { if (e.code === 'Space') rideUp(false); });
 
-/* ───────── 车站首页、车库、家长页 ───────── */
+/* ───────── 车站首页、小伙伴的家、家长页 ───────── */
 function goHome() {
   tok++; P = null; stopRide(); A.hush(); el.world.classList.remove('depart', 'arrive'); show('home'); setBg(false); el.fx.innerHTML = ''; el.steam.style.visibility = '';
-  el.world.innerHTML = station(600) + `<g class="hover">${placeTrain(7, { maxScale: 0.62, x: 330, mood: 'smile' })}</g>` + [0, 1, 2].map((k) => `<g class="bob" style="animation-delay:${k * 0.25}s">${blob(90 + k * 96, 596, 40, 7 + k, { feet: true })}</g>`).join('');
+  el.world.innerHTML = station(600) + `<g class="hover">${placeTrain(7, { maxScale: 0.62, x: 330, mood: 'smile' })}</g>` + `<g class="tap" data-act="buddy"><g transform="translate(176 552) scale(.84)"><g class="breathe">${petPic()}</g></g>` +
+    (petWants() ? `<g transform="translate(276 400)"><g class="bob"><path d="M0 -40C30 -40 48 -22 48 2S30 42 0 42C-8 42 -16 41 -22 38L-46 50L-40 24C-46 17 -48 9 -48 2C-48 -22 -30 -40 0 -40z" fill="#fff" stroke="#A9B2EA" stroke-width="5" stroke-linejoin="round"/>${S.pet ? star(0, 2, 24) : `<text x="0" y="20" text-anchor="middle" font-family="${NUM}" font-size="54" font-weight="800" fill="#FF6BB5">?</text>`}</g></g>` : '') + `${hit(56, 370, 270, 290)}</g>`;
   const open = S.unlockAll ? STATIONS.length : S.open;
   const cur = Math.min(open, STATIONS.length) - 1;
   const names = STR[S.lang].names;
-  const btn = (i) => { const rec = S.st[i], lock = i >= open; return `<button class="stn ${lock ? 'lock' : ''} ${STATIONS[i].big ? 'big' : ''} ${i === cur ? 'cur' : ''}" data-i="${i}" title="${names[i]}"><b>${i + 1}</b><span>${[0, 1, 2].map((k) => `<i class="${rec && rec.best > k ? 'on' : ''}">★</i>`).join('')}</span></button>`; };
+  const btn = (i) => { const rec = S.st[i], lock = i >= open; return `<button class="stn ${lock ? 'lock' : ''} ${STATIONS[i].big ? 'big' : ''} ${i === cur ? 'cur' : ''}" data-i="${i}"><b>${i + 1}</b><span>${[0, 1, 2].map((k) => `<i class="${rec && rec.best > k ? 'on' : ''}">★</i>`).join('')}</span></button>`; };
   el.home.innerHTML = `<h1>${t('title')}</h1>
-    <button id="h-go" class="act go huge"><span>${t('goTo', { name: names[cur] })}</span></button>
+    <button id="h-go" class="act go huge" data-i="${cur}"><span>${t('goTo', { name: names[cur] })}</span></button>
     <div class="map">${[[1, 2], [3, 4]].map((row) => `<div class="maprow">${row.map((u) => `<div class="unit"><em>${t('unit' + u)}</em><div>${STATIONS.map((st, i) => (st.unit === u ? btn(i) : '')).join('')}</div></div>`).join('')}</div>`).join('')}</div>
-    <div class="homebtns"><button id="h-garage" class="act soft"><span>${t('garage')}</span></button><button id="h-parents" class="act soft small"><span>${t('parents')}</span></button></div>`;
+    <div class="homebtns"><button id="h-garage" class="act soft withpet" data-tip="house">${petSvg()}<span>${t('garage')}</span></button><button id="h-parents" class="act soft small" data-tip="parents"><span>${t('parents')}</span></button></div>`;
   $('#h-go').onclick = () => startStation(cur);
-  el.home.querySelectorAll('.stn').forEach((b) => b.onclick = () => { const i = +b.dataset.i; if (i >= open) { toast(t('locked')); return; } $('#h-go').querySelector('span').textContent = t('goTo', { name: names[i] }); $('#h-go').onclick = () => startStation(i); el.home.querySelectorAll('.stn').forEach((x) => x.classList.toggle('cur', x === b)); A.initAudio(); A.sfx('tap'); });
-  $('#h-garage').onclick = openGarage; $('#h-parents').onclick = openPanel;
+  el.home.querySelectorAll('.stn').forEach((b) => b.onclick = () => { const i = +b.dataset.i; if (i >= open) { toast(t('locked')); return; } $('#h-go').querySelector('span').textContent = t('goTo', { name: names[i] }); $('#h-go').dataset.i = i; $('#h-go').onclick = () => startStation(i); el.home.querySelectorAll('.stn').forEach((x) => x.classList.toggle('cur', x === b)); A.initAudio(); A.sfx('tap'); });
+  $('#h-garage').onclick = openHouse; $('#h-parents').onclick = openPanel;
   refreshTop();
 }
-function openGarage() {
-  const cards = TRAINS.map((x) => { const own = S.owned.includes(x.id), use = S.train === x.id; return `<div class="gcard ${use ? 'use' : ''}"><svg viewBox="830 290 540 500">${engine(x, 850, 'happy')}</svg><button class="act ${use ? 'soft' : 'go'}" data-id="${x.id}" ${use ? 'disabled' : ''}><span>${use ? t('garageUsing') : own ? t('garageUse') : t('garageBuy', { n: x.cost })}</span></button></div>`; }).join('');
-  el.garage.innerHTML = `<div class="card wide"><h2>${t('garageTitle')}</h2><p>★ ${S.stars}</p><div class="grow">${cards}</div><div class="row"><button class="act soft" id="g-close"><span>${t('pClose')}</span></button></div></div>`;
-  el.garage.hidden = false;
-  el.garage.querySelectorAll('.gcard button').forEach((b) => b.onclick = () => { const x = TRAINS.find((q) => q.id === b.dataset.id); if (!S.owned.includes(x.id)) { if (S.stars < x.cost) { toast(t('garageNeed')); return; } S.stars -= x.cost; S.owned.push(x.id); } S.train = x.id; save(); A.initAudio(); A.sfx('ten'); openGarage(); goHome(); el.garage.hidden = false; });
-  $('#g-close').onclick = () => { el.garage.hidden = true; };
+// 小伙伴的家。左边是它的房间和喂星星的大按钮，右边挑伙伴、挑打扮、挑列车
+let house = null;   // { tab 右边开着哪一栏, busy 正在吃 }
+const eggOk = () => Object.values(S.pets).every((f) => grown(f).st >= 3);   // 现在的都养大了，才能再挑一颗蛋
+function openHouse() {
+  A.initAudio(); house = { tab: 'pet', busy: false };
+  el.garage.innerHTML = `<div class="card house"><button class="ic" id="g-close" data-tip="close" aria-label="${t('pClose')}">${ICO('M6 6l12 12M18 6L6 18')}</button>
+    <div class="hleft"><button class="tellbox" id="g-tell" data-tip="say"><span></span>${$('#b-say').innerHTML}</button>
+      <svg class="roompic" id="g-room" viewBox="0 0 640 440" preserveAspectRatio="xMidYMax slice">${roomArt()}<g transform="translate(320 285) scale(1.12)"><g class="breathe"><g id="g-pet"></g></g></g><g id="g-fx"></g></svg>
+      <div class="hfoot" id="g-foot"></div></div>
+    <div class="hright"><div class="hstars" data-tip="stars">★ <b></b></div><div class="tabs" id="g-tabs"></div><div class="items" id="g-items"></div></div></div>`;
+  el.garage.hidden = false; paintPet(); paintHouse();
+  $('#g-close').onclick = closeHouse; $('#g-tell').onclick = () => { if (house.say) A.speak(house.say, S.lang); };
+  $('#g-room').onclick = () => {
+    const p = myPet(); if (house.busy) return; if (!p) return tell('petPick');
+    A.sfx(p.st ? 'giggle' : 'tap'); joy(p.st ? 'happy' : '', p.st ? 'jump' : 'wob');
+  };
+  const p = myPet(), more = PETS.some((x) => !(x.id in S.pets));
+  tell(!p ? 'petPick' : p.st === TOP ? (more && eggOk() ? 'petPick' : 'petMax') : S.stars < p.cost ? 'petNeed' : p.st ? 'petFeed' : 'petEgg');
+}
+function closeHouse() { house = null; el.garage.hidden = true; el.garage.innerHTML = ''; A.hush(); if (screen === 'home') goHome(); else if (screen === 'result') drawResult(); }
+// 气泡里的话，同时念出来
+function tell(...keys) { house.say = keys.map((k) => t(k)).join(S.lang === 'zh' ? '' : ' '); $('#g-tell span').textContent = house.say; if (S.voice) A.speak(house.say, S.lang); }
+function paintPet(o) { $('#g-pet').innerHTML = petPic(o); }
+// 高兴一下：做个动作，过一会儿再变回来
+function joy(mood, cls, hearts = true) {
+  const h = house, g = $('#g-pet'); paintPet({ mood }); g.setAttribute('class', ''); void g.getBoundingClientRect(); g.setAttribute('class', cls);
+  if (hearts) $('#g-fx').innerHTML = [0, 1, 2, 3].map((k) => `<g transform="translate(${250 + k * 47} ${170 + (k % 2) * 30})"><g class="burst" style="animation-delay:${k * 0.1}s;--dx:${(k - 1.5) * 34}px;--dy:-110px"><path d="M0 20C-30 -4 -26 -26 -10 -26C-4 -26 0 -22 0 -16C0 -22 4 -26 10 -26C26 -26 30 -4 0 20z" fill="#FF6BA8" stroke="#fff" stroke-width="4"/></g></g>`).join('');
+  clearTimeout(h.back); h.back = setTimeout(() => { if (house === h) { paintPet(); g.setAttribute('class', ''); $('#g-fx').innerHTML = ''; } }, 1500);
+}
+function paintHouse() {
+  const p = myPet(), mini5 = (n, on) => Array.from({ length: n }, (_, k) => `<svg viewBox="0 0 100 100">${star(50, 52, 44, k < on ? '#FFC233' : '#DADFF5')}</svg>`).join('');
+  el.garage.querySelector('.house').classList.toggle('nopet', !p);
+  el.garage.querySelector('.hstars b').textContent = S.stars; refreshTop();
+  $('#g-foot').innerHTML = !p ? '' : p.st === TOP ? `<div class="slots top">${mini5(5, 5)}<b>${t('petTop')}</b></div>` :
+    `<div class="slots" data-tip="slots">${mini5(p.need, p.at)}</div><button class="act go feed ${S.stars < p.cost ? 'poor' : 'call'}" id="g-feed" data-tip="feed"><b>★ ${p.cost}</b><span>${t('feed')}</span></button>`;
+  if ($('#g-feed')) $('#g-feed').onclick = feed;
+  const loco = (x) => `<svg viewBox="830 290 540 500">${engine(withDriver(x), 850, 'happy')}</svg>`;
+  $('#g-tabs').innerHTML = [['pet', petSvg(), 'tabPet'], ['wear', wearIcon('party'), 'tabWear'], ['train', loco(TRAINS.find((x) => x.id === S.train) || TRAINS[0]), 'tabTrain']].map(([k, pic, l]) => `<button class="tab ${house.tab === k ? 'on' : ''}" data-t="${k}" data-tip="${l}">${pic}<span>${t(l)}</span></button>`).join('');
+  $('#g-tabs').querySelectorAll('button').forEach((b) => b.onclick = () => { house.tab = b.dataset.t; A.sfx('tap'); paintHouse(); });
+  const card = (id, pic, own, use, cost, cls = '', name = '') => `<button class="item ${use ? 'use' : ''} ${cls}" data-id="${id}" aria-label="${name || id}">${pic}<em>${use ? '✓' : own ? '' : cost ? `<span class="${S.stars < cost ? 'no' : ''}">★ ${cost}</span>` : ''}${name}</em></button>`;
+  const box = $('#g-items'); box.dataset.t = house.tab;
+  if (house.tab === 'pet') box.innerHTML = PETS.map((x) => { const own = x.id in S.pets, g = grown(S.pets[x.id]), use = S.pet === x.id; return card(x.id, `<svg viewBox="${boxOf(g)}">${own ? petArt(x.id, g.st, { at: g.at, wear: use ? S.wear : [] }) : eggArt(x.id)}</svg>`, own, use, 0, own ? '' : eggOk() ? 'fresh' : 'shut', ' ' + STR[S.lang].petNames[x.id]); }).join('');
+  else if (house.tab === 'wear') box.innerHTML = WEAR.map((x) => card(x.id, wearIcon(x.id), S.items.includes(x.id), S.wear.includes(x.id), x.cost)).join('');
+  else box.innerHTML = TRAINS.map((x) => card(x.id, loco(x), S.owned.includes(x.id), S.train === x.id, x.cost)).join('');
+  box.querySelectorAll('button').forEach((b) => b.onclick = () => { if (!house.busy) choose(house.tab, b.dataset.id, b); });
+}
+const nope = (b, key) => { A.sfx('wrong'); if (b) { b.classList.remove('nope'); void b.offsetWidth; b.classList.add('nope'); } tell(key); };
+function choose(tab, id, b) {
+  const p = myPet();
+  const pay = (list, cost) => { if (list.includes(id)) return true; if (S.stars < cost) { nope(b, 'petNeed'); return false; } S.stars -= cost; list.push(id); return true; };
+  if (tab === 'pet') {
+    if (!(id in S.pets)) { if (!eggOk()) return nope(b, 'petWait'); S.pets[id] = 0; }
+    if (S.pet !== id) { S.pet = id; A.sfx('ten'); const q = myPet(); joy(q.st ? 'happy' : '', q.st ? 'jump' : 'wob'); if (q.st < TOP) tell(S.stars < q.cost ? 'petNeed' : q.st ? 'petFeed' : 'petEgg'); }
+  } else if (tab === 'wear') {
+    if (!p || !p.st) return nope(b, p ? 'petEgg' : 'petPick');   // 蛋还不能打扮
+    const x = WEAR.find((q) => q.id === id); if (!pay(S.items, x.cost)) return;
+    S.wear = S.wear.includes(id) ? S.wear.filter((q) => q !== id) : [...S.wear.filter((q) => WEAR.find((y) => y.id === q).slot !== x.slot), id];
+    A.sfx('ten'); joy('happy', 'jump');
+  } else { if (!pay(S.owned, TRAINS.find((x) => x.id === id).cost)) return; S.train = id; A.sfx('ten'); }
+  save(); paintHouse();
+}
+// 喂一次：星星飞过去，吃掉；喂够了就孵出来或者长大一级
+function feed() {
+  const p = myPet(), h = house; if (!p || h.busy || p.st === TOP) return;
+  if (S.stars < p.cost) return nope($('#g-feed'), 'petNeed');
+  S.stars -= p.cost; S.pets[p.id]++; save(); h.busy = true; clearTimeout(h.back); $('#g-pet').setAttribute('class', '');
+  const q = myPet(), up = q.st > p.st, wait = (fn, ms) => setTimeout(() => { if (house === h) fn(); }, ms);
+  A.sfx('tap'); $('#g-pet').innerHTML = petArt(p.id, p.st, { at: p.at, wear: S.wear, mood: 'eat' });
+  $('#g-fx').innerHTML = `<g transform="translate(320 300)"><g class="fly">${star(0, 0, 34)}</g></g>`;
+  wait(() => { A.sfx('eat'); $('#g-fx').innerHTML = ''; if (!up) { h.busy = false; paintHouse(); joy(q.st ? 'happy' : '', q.st ? 'jump' : 'wob'); } }, 480);
+  if (!up) return;
+  wait(() => { $('#g-pet').setAttribute('class', 'wob'); }, 500);
+  wait(() => {
+    A.sfx('grow'); joy('happy', 'born', false); paintHouse();
+    $('#g-fx').innerHTML = `<circle class="flash" cx="320" cy="270" r="230" fill="#FFF6C2"/>` + Array.from({ length: 12 }, (_, k) => `<g transform="translate(320 260)"><g class="burst" style="animation-delay:${(k % 4) * 0.06}s;--dx:${Math.round(Math.cos(k * 0.524) * 230)}px;--dy:${Math.round(Math.sin(k * 0.524) * 170)}px">${star(0, 0, k % 2 ? 16 : 24)}</g></g>`).join('');
+  }, 1150);
+  const more = q.st === TOP && eggOk() && PETS.some((x) => !(x.id in S.pets));
+  wait(() => { h.busy = false; tell(...(p.st === 0 ? ['petHatch', 'petFeed'] : q.st === TOP ? ['petMax', ...(more ? ['petPick'] : [])] : ['petGrow'])); }, 1900);
 }
 function openPanel() {
   const names = STR[S.lang].names;
   const rows = STATIONS.map((st, i) => { const r = S.st[i]; return `<tr><td>${i + 1}　${names[i]}</td>` + (r && r.total ? `<td>${t('times', { n: r.plays })}</td><td>${r.first} / ${r.total}</td><td>${STR[S.lang].lvl[r.lvl || 1]}</td>` : `<td colspan="3" class="dim">${t('pNone')}</td>`) + `</tr>`; }).join('');
   const mist = S.mist.length ? S.mist.slice(0, 12).map((m) => `<li>${names[m.s]}：${m.q}　→　${m.a}</li>`).join('') : `<li class="dim">${t('pMistNone')}</li>`;
-  const tog = (id, label, on) => `<button class="tog" id="${id}">${label}：<b>${on ? t('on') : t('off')}</b></button>`;
+  const tog = (id, tip, label, on) => `<button class="tog" id="${id}" data-tip="${tip}">${label}：<b>${on ? t('on') : t('off')}</b></button>`;
   el.panel.innerHTML = `<div class="card wide scroll"><div class="body"><h2>${t('pTitle')}</h2><p class="small">${t('pIntro')}</p>
-    <div class="togs">${tog('p-say', t('pSay'), S.voice)}${tog('p-music', t('pMusic'), S.music)}${tog('p-unlock', t('pUnlock'), S.unlockAll)}<button class="tog" id="p-reset">${t('pReset')}</button></div>
+    <div class="togs">${tog('p-say', 'pSay', t('pSay'), S.voice)}${tog('p-music', 'music', t('pMusic'), S.music)}${tog('p-unlock', 'pUnlock', t('pUnlock'), S.unlockAll)}<button class="tog" id="p-reset" data-tip="pReset">${t('pReset')}</button></div>
     <table><tr><th>${t('pSt')}</th><th>${t('pPlays')}</th><th>${t('pFirst')}</th><th>${t('pLvl')}</th></tr>${rows}</table>
-    <h3>${t('pMist')}</h3><ul>${mist}</ul></div><div class="row"><button class="act soft" id="p-close"><span>${t('pClose')}</span></button></div></div>`;
+    <h3>${t('pMist')}</h3><ul>${mist}</ul></div><div class="row"><button class="act soft" id="p-close" data-tip="close"><span>${t('pClose')}</span></button></div></div>`;
   el.panel.hidden = false;
   $('#p-say').onclick = () => { S.voice = !S.voice; if (!S.voice) A.hush(); save(); openPanel(); };
   $('#p-music').onclick = () => { S.music = !S.music; A.initAudio(); A.setMusic(S.music); save(); refreshTop(); openPanel(); };
   $('#p-unlock').onclick = () => { S.unlockAll = !S.unlockAll; save(); openPanel(); };
-  $('#p-reset').onclick = () => { const keep = { lang: S.lang, music: S.music, voice: S.voice }; S = Object.assign(JSON.parse(JSON.stringify(DEF)), keep); save(); openPanel(); toast(t('pResetOk')); };
+  $('#p-reset').onclick = () => { const keep = { lang: S.lang, music: S.music, voice: S.voice }; S = Object.assign(fresh(), keep); save(); openPanel(); toast(t('pResetOk')); };
   $('#p-close').onclick = () => { el.panel.hidden = true; if (screen === 'home') goHome(); };
 }
 
+/* ───────── 鼠标停在一样东西上，念它是什么 ───────── */
+// 按钮上写着 data-tip（要念哪一句，见 i18n.js 的 tips），站牌上写着 data-num（要念的数）。画面里能点的东西按 data-act 查这张表
+const TIP = (k, vars) => { let s = STR[S.lang].tips[k]; for (const v in vars || {}) s = s.split('{' + v + '}').join(vars[v]); return s; };
+const dot = (x) => x + (S.lang === 'zh' ? '。' : '.'), joinTips = (list) => list.join(S.lang === 'zh' ? '' : ' ');
+const ofSpec = (f) => (r, k) => dot(r.spec[f][k]);
+const ACT_TIP = {
+  pod: () => TIP('pod'), one: () => TIP('board'), on: (r, k) => (r.items[k].n === 2 ? t('twins') : TIP('board')), off: () => TIP('off'), off10: () => TIP('off10'), pick: () => TIP('pick'),
+  tun: ofSpec('opts'), fish: ofSpec('opts'), plank: ofSpec('opts'), ord: ofSpec('nums'), pair: ofSpec('nums'), grp: ofSpec('g'),
+  tick: (r, k) => joinTips(r.spec.tix[k].label.split(' ').map((x) => (x === '+' ? TIP('plus') : /^\d+$/.test(x) ? dot(x) : TIP('minus')))),
+  key: (r, k) => (k === -1 ? TIP('erase') : k === -2 ? TIP('enter') : dot(k)), box: () => TIP('box'), fig: () => TIP('fig'),
+  car: (r, k) => TIP(!r.left || r.cars[k] >= 10 ? 'carOff' : 'car'), part: (r, k) => TIP(r.on.includes(k) ? 'unpaint' : 'paint'),
+};
+function tipOf(node) {
+  const x = node.closest && node.closest('[data-tip],[data-num],[data-act],.choice,.stn,.item,#h-go,#g-room'); if (!x) return null;
+  const d = x.dataset, names = STR[S.lang].names;
+  if (d.tip) return d.tip === 'steam' && P && P.combo >= 5 ? TIP('express') : TIP(d.tip);
+  if (d.num) return dot(d.num);
+  if (d.act === 'buddy') return TIP('house');
+  if (d.act) return P && P.r && !P.r.done && ACT_TIP[d.act] ? ACT_TIP[d.act](P.r, +d.k) : null;
+  if (x.matches('.choice')) return dot(d.v);
+  if (x.id === 'h-go') return joinTips([TIP('go'), dot(names[+d.i])]);
+  if (x.matches('.stn')) return joinTips([TIP('stop', { n: +d.i + 1 }), x.matches('.lock') ? TIP('lock') : dot(names[+d.i])]);
+  if (x.id === 'g-room') { const p = myPet(); return p ? TIP(p.st ? 'pat' : 'egg') : t('petPick'); }
+  if (x.matches('.item')) {
+    const id = d.id; if (house.tab === 'pet') return joinTips([TIP('named', { n: STR[S.lang].petNames[id] }), ...(x.matches('.shut') ? [t('petWait')] : [])]);
+    const [all, own, use] = house.tab === 'wear' ? [WEAR, S.items, S.wear.includes(id)] : [TRAINS, S.owned, S.train === id];
+    return joinTips([TIP(id), ...(use ? [TIP('using')] : own.includes(id) ? [] : [TIP('cost', { n: all.find((q) => q.id === id).cost })])]);
+  }
+  return null;
+}
+// 停住 0.35 秒才念。题目还在念就等它念完；点下去就不念了。同一句话 6 秒里只念一次（数字除外），免得在一排乘客上来回走的时候一直重复。
+// 手指点屏幕没有“停在上面”这回事，所以只管鼠标和触控板
+let tipT = 0, tipOver = null, tipNode = null, tipLast = ['', -1e9];
+el.stage.addEventListener('pointermove', (e) => {
+  if (e.pointerType === 'touch' || e.target === tipNode) return;
+  tipNode = e.target; const text = e.buttons ? null : tipOf(e.target); if (text === tipOver) return;
+  tipOver = text; clearTimeout(tipT); if (!text) return;
+  const node = e.target, speak = () => {
+    if (tipOver !== text || !S.voice || !node.isConnected) return;
+    if (A.talking()) { tipT = setTimeout(speak, 250); return; }
+    if (text === tipLast[0] && !/^\d/.test(text) && performance.now() - tipLast[1] < 6000) return;
+    tipLast = [text, performance.now()]; A.speak(text, S.lang);
+  };
+  tipT = setTimeout(speak, 350);
+});
+el.stage.addEventListener('pointerleave', () => { tipOver = tipNode = null; clearTimeout(tipT); });
+el.stage.addEventListener('pointerdown', () => clearTimeout(tipT), true);
+
 /* ───────── 顶上的按钮 ───────── */
 el.scene.addEventListener('click', (e) => {
+  if (screen === 'home' && e.target.closest('[data-act="buddy"]')) return openHouse();
+  if (performance.now() - dragEnd < 80) return;   // 刚拖完，这一下不算点
   if (screen !== 'play' || !P || !P.r) return;
   const g = e.target.closest('[data-act]'); if (!g) return;
   A.initAudio(); const k = K[P.r.spec.kind]; if (k.act) k.act(P.r, g.dataset.act, +g.dataset.k);
 });
+// 安排乘客那一站：按住车上的乘客拖出来
+let drag = null, dragEnd = 0;
+el.scene.addEventListener('pointerdown', (e) => {
+  if (screen !== 'play' || !P || !P.r || P.r.done || !K[P.r.spec.kind].drop) return;
+  const g = e.target.closest('[data-act="off"]'); if (!g) return;
+  const p = pt(e); drag = { id: e.pointerId, x: p.x, y: p.y, k: +g.dataset.k, g, r: P.r, on: false };
+});
+window.addEventListener('pointermove', (e) => {
+  if (!drag || e.pointerId !== drag.id) return; const p = pt(e);
+  if (!drag.on) { if (Math.hypot(p.x - drag.x, p.y - drag.y) < 18) return; drag.on = true; drag.g.setAttribute('fill-opacity', '1'); }   // 座位先盖住，不重画：重画会丢掉手指正按着的东西
+  el.fx.innerHTML = `<g pointer-events="none">${blob(p.x, p.y, 50, drag.k, { feet: true })}</g>`;
+});
+const endDrag = (e, ok) => {
+  if (!drag || e.pointerId !== drag.id) return; const d = drag; drag = null; if (!d.on) return;
+  el.fx.innerHTML = ''; d.g.setAttribute('fill-opacity', '0'); dragEnd = performance.now();
+  if (ok && P && P.r === d.r) K[d.r.spec.kind].drop(d.r, pt(e), d.k);
+};
+window.addEventListener('pointerup', (e) => endDrag(e, true)); window.addEventListener('pointercancel', (e) => endDrag(e, false));
 $('#b-home').onclick = goHome;
 $('#b-say').onclick = () => { A.initAudio(); if (lastSay) A.speak(lastText, S.lang); };
 $('#b-express').onclick = express;
@@ -736,4 +963,4 @@ $('#b-skin').onclick = () => {
 $('#b-music').onclick = () => { S.music = !S.music; save(); A.initAudio(); A.setMusic(S.music); refreshTop(); };
 document.documentElement.lang = S.lang === 'zh' ? 'zh-CN' : 'en';
 goHome();
-window.__game = { nextRound, startStation, state: () => ({ P, S, screen }), express, startRide, ride: () => rideCtl && { kind: rideCtl.kind, d: rideCtl.debug() }, voiceMissing: A.missing, clipCount: A.clipCount, lastText: () => lastText };
+window.__game = { nextRound, startStation, state: () => ({ P, S, screen }), express, startRide, ride: () => rideCtl && { kind: rideCtl.kind, d: rideCtl.debug() }, voiceMissing: A.missing, clipCount: A.clipCount, lastText: () => lastText, tipOf, talking: A.talking };

@@ -1,0 +1,76 @@
+// 点错了能不能退、十位一组的会不会提醒、小伙伴能不能养，用真的鼠标或手指走一遍。
+// 用法：node tools/buddy.mjs [touch]　touch 是竖着拿的手机，画面转了四分之一圈
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
+import chromium from '@sparticuz/chromium'; import { chromium as pw } from 'playwright-core';
+const here = path.dirname(new URL(import.meta.url).pathname), root = path.join(here, '..', 'site'), touch = process.argv[2] === 'touch';
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
+const server = http.createServer((req, res) => { const f = path.join(root, req.url === '/' ? 'index.html' : req.url.split('?')[0]); if (!f.startsWith(root) || !fs.existsSync(f)) { res.writeHead(404); res.end(); return; } res.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' }); res.end(fs.readFileSync(f)); }).listen(0);
+const browser = await pw.launch({ args: chromium.args, executablePath: await chromium.executablePath(), headless: true });
+const ctx = await browser.newContext(touch ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 800 } }), page = await ctx.newPage();
+const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+const res = [], check = (name, ok, more = '') => res.push(`${ok ? '对' : '不对'} ${name}${ok ? '' : ' ' + more}`);
+const KEY = 'number-train-v1', open = async (save) => { await page.goto(`http://localhost:${server.address().port}/`); await page.evaluate(([k, s]) => (s ? localStorage.setItem(k, JSON.stringify(s)) : localStorage.removeItem(k)), [KEY, save]); await page.reload(); await page.waitForTimeout(500); };
+const at = (sel) => page.evaluate((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, sel);
+const tap = async (sel) => { const c = await at(sel); if (touch) await page.touchscreen.tap(c.x, c.y); else await page.mouse.click(c.x, c.y); await page.waitForTimeout(160); };
+// 从一个地方拖到另一个地方。手机上发真的触摸，不能用鼠标代替
+const cdp = touch ? await ctx.newCDPSession(page).catch(() => null) : null;
+const drag = async (a, b) => {
+  const pts = Array.from({ length: 9 }, (_, k) => ({ x: a.x + (b.x - a.x) * k / 8, y: a.y + (b.y - a.y) * k / 8 }));
+  if (touch) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [pts[0]] }); for (const p of pts.slice(1)) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [p] }); await page.waitForTimeout(16); } await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); }
+  else { await page.mouse.move(pts[0].x, pts[0].y); await page.mouse.down(); for (const p of pts.slice(1)) { await page.mouse.move(p.x, p.y); await page.waitForTimeout(16); } await page.mouse.up(); }
+  await page.waitForTimeout(250);
+};
+const S = () => page.evaluate(() => window.__game.state().S), r = (k) => page.evaluate((k) => window.__game.state().P.r[k], k), text = () => page.evaluate(() => window.__game.lastText());
+const go = (i, kind, lvl = 1) => page.evaluate(([i, kind, lvl]) => { for (let q = 0; q < 60; q++) { window.__game.startStation(i); const { P } = window.__game.state(); P.warm = false; P.n = P.st.rounds; P.lvl = lvl; P.ri = q % P.n; window.__game.nextRound(); const s = P.r.spec; if (s.kind === kind && !s.direct) return true; } return false; }, [i, kind, lvl]);
+const base = { lang: 'zh', music: false, voice: false };
+
+// 第一站：十位一组的会摇，有小手
+await open(base); await go(0, 'count', 2); await page.waitForTimeout(800);
+check('十位一组的会摇', await page.evaluate(() => { const g = document.querySelector('#world [data-act="pod"] .nudge'); return !!g && getComputedStyle(g).animationName === 'nudge'; }));
+check('小手点着它，话里也说了', await page.evaluate(() => !!document.querySelector('#world .tapme')) && /十位坐在一起/.test(await text()), await text());
+{ const before = await r('aboard'); await tap('#world [data-act="pod"] rect[fill-opacity]'); check('点一下上十位，小手收起来', await r('aboard') === before + 10 && await page.evaluate(() => !document.querySelector('#world .tapme'))); }
+await open({ ...base, podTaps: 9 }); await go(0, 'count', 2); await page.waitForTimeout(400); check('点过几次以后，一开始不再出小手', await page.evaluate(() => !document.querySelector('#world .tapme')));
+for (let k = 0; k < 9 && await page.evaluate(() => !!document.querySelector('#world [data-act="one"]')); k++) await tap('#world [data-act="one"] rect[fill-opacity]');
+check('只剩它们没点，小手再出来', await page.evaluate(() => !!document.querySelector('#world .tapme')) || (await r('phase')) === 'ask');
+
+// 第二站：点下来、拖下来、一次十位、退回、重来
+await go(1, 'build'); await page.waitForTimeout(800);
+const total = () => r('total'), dis = (k) => page.evaluate((k) => document.querySelectorAll('#acts [data-tool]')[k].disabled, k);
+check('一步没走，退回和重来是灰的', await dis(0) && await dis(1));
+await tap('.act.ten'); await tap('.act.ten'); await tap('.act.one'); await tap('.act.one'); await tap('.act.one'); check('按钮加人', await total() === 23, await total());
+await tap('#world [data-act="off"][data-k="22"]'); check('点一位，下来一位', await total() === 22, await total());
+{ const a = await at('#world [data-act="off"][data-k="21"]'), rail = await at('#acts .act.ten'); const b = touch ? { x: rail.x + 90, y: a.y } : { x: a.x, y: rail.y - 90 }; await drag(a, b); check('拖到站台上，下来一位', await total() === 21, await total());
+  const c = await at('#world [data-act="off"][data-k="20"]'), d = await at('#world [data-act="off"][data-k="3"]'); await drag(c, d); check('拖到车里别处松手，不下车', await total() === 21, await total()); check('拖完不留东西', await page.evaluate(() => document.querySelector('#fx').childElementCount) === 0); }
+await tap('#world [data-act="off10"]'); check('−10，下来十位', await total() === 11, await total());
+await tap('#acts [data-tool]'); check('退回一步，十位又回来', await total() === 21, await total());
+await tap('#acts [data-tool]:nth-of-type(2)'); check('重来，车空了，按钮又灰了', await total() === 0 && await dis(0), await total());
+{ const n = (await r('spec')).n; for (let k = 0; k <= Math.floor(n / 10); k++) await tap('.act.ten'); await tap('.act.go'); check('坐多了，教他把人请下来', /请他下来/.test(await text()) && await page.evaluate(() => !!document.querySelector('#world .tapme')), await text());
+  await tap('#acts [data-tool]:nth-of-type(2)'); for (let k = 0; k < Math.floor(n / 10); k++) await tap('.act.ten'); for (let k = 0; k < n % 10; k++) await tap('.act.one'); await tap('.act.go'); check('改对了能发车', await r('done')); }
+// 第三站、第十五站的退回
+await go(2, 'hop', 2); await page.waitForTimeout(500); { const a = await r('pos'); await tap('#acts .act.one'); await page.waitForTimeout(150); const b = await r('pos'); await tap('#acts [data-tool]'); check('大步小步能退回', b !== a && await r('pos') === a, `${a} ${b}`); }
+if (await go(14, 'share')) { await page.waitForTimeout(700); await tap('#world [data-act="car"][data-k="0"] rect[fill-opacity]'); await tap('#world [data-act="car"][data-k="1"] rect[fill-opacity]'); await tap('#acts [data-tool]'); const c = await r('cars'); check('分座位能退回', c[0] === 1 && c[1] === 0, JSON.stringify(c)); await tap('#acts [data-tool]:nth-of-type(2)'); check('分座位能重来', (await r('cars')).every((x) => !x)); }
+
+// 到站页，再到小伙伴的家
+await page.evaluate(() => { window.__game.startStation(0); const { P, S } = window.__game.state(); S.stars += 12; P.first = P.n; P.marks = Array(P.n).fill(true); P.ri = P.n; window.__game.nextRound(); }); await page.waitForTimeout(900);
+check('到站页：下一站是黄色的，有小手', await page.evaluate(() => { const b = document.querySelector('#r-next'); return b.classList.contains('go') && !!b.querySelector('.hand') && document.querySelectorAll('.marks svg').length === 6; }));
+await tap('#r-pet'); await page.waitForTimeout(300); const stars0 = (await S()).stars; await tap('.item[data-id="whale"]'); check('挑一颗蛋', (await S()).pet === 'whale');
+await tap('#g-feed'); await page.waitForTimeout(900); { const s = await S(); check('喂一次花 5 颗', s.stars === stars0 - 5 && s.pets.whale === 1, JSON.stringify([stars0, s.stars, s.pets])); }
+await tap('#g-feed'); await page.waitForTimeout(2300); check('喂两次就孵出来', (await S()).pets.whale === 2 && /孵出来了/.test(await page.evaluate(() => document.querySelector('#g-tell').textContent)));
+{ const s0 = await S(); await tap('#g-feed'); await page.waitForTimeout(400); const s1 = await S(); check('星星不够就不扣', s1.stars === s0.stars && /星星不够/.test(await page.evaluate(() => document.querySelector('#g-tell').textContent)), `${s0.stars} ${s1.stars}`); }
+await tap('.item[data-id="fox"]'); check('现在的没养大，不能再挑蛋', (await S()).pet === 'whale' && !('fox' in (await S()).pets));
+await tap('#g-close'); await page.waitForTimeout(200); check('关上以后回到到站页', await page.evaluate(() => document.querySelector('#garage').hidden && !document.querySelector('#result').hidden));
+await tap('#r-home'); await page.waitForTimeout(300); check('首页站着小伙伴，它也在开车', await page.evaluate(() => !!document.querySelector('#world [data-act="buddy"]') && document.querySelectorAll('#world [clip-path="url(#cdm)"] g').length > 0));
+await tap('#world [data-act="buddy"] rect[fill-opacity]'); check('点它也能进家', await page.evaluate(() => !document.querySelector('#garage').hidden));
+// 一直喂到最后，再挑第二颗；打扮同一个位置只能戴一样；换列车
+await open({ ...base, stars: 900, open: 5, pet: 'whale', pets: { whale: 2 } }); await tap('#h-garage'); for (let k = 0; k < 15; k++) { await page.evaluate(() => document.querySelector('#g-feed').click()); await page.waitForTimeout([3, 8, 14].includes(k) ? 2100 : 620); }
+{ const s = await S(); check('喂满 17 次长成，一共花 130 颗', s.pets.whale === 17 && s.stars === 900 - 130 && await page.evaluate(() => !document.querySelector('#g-feed')), JSON.stringify([s.pets, s.stars])); }
+await tap('.item[data-id="fox"]'); check('长成以后能再挑一颗', (await S()).pet === 'fox'); await tap('.item[data-id="whale"]');
+await tap('.tab[data-t="wear"]'); await tap('.item[data-id="cap"]'); await tap('.item[data-id="party"]'); await tap('.item[data-id="bow"]'); { const s = await S(); check('同一个位置只戴一样', JSON.stringify(s.wear) === '["party","bow"]' && s.items.length === 3 && s.stars === 770 - 70, JSON.stringify([s.wear, s.stars])); }
+await tap('.item[data-id="bow"]'); check('再点一下就摘下来，不再扣星星', (await S()).wear.length === 1 && (await S()).stars === 700);
+await tap('.tab[data-t="train"]'); await tap('.item[data-id="starry"]'); check('换列车', (await S()).train === 'starry' && (await S()).stars === 500); await tap('#g-close');
+// 旧存档（没有小伙伴这几项）照样能用；清空进度真的清空
+await open({ lang: 'zh', skin: 'city', music: false, voice: false, stars: 88, train: 'coral', owned: ['mint', 'coral'], open: 7, unlockAll: false, st: { 0: { plays: 2, first: 6, total: 6, lvl: 2, best: 3 } }, mist: [] });
+{ const s = await S(); check('旧存档接着用', s.stars === 88 && s.train === 'coral' && s.open === 7 && s.st[0].best === 3 && s.pet === '' && await page.evaluate(() => document.querySelectorAll('.stn:not(.lock)').length) === 7); }
+await open(null); await page.evaluate(() => window.__game.startStation(0)); await page.waitForTimeout(200); await page.evaluate(() => document.querySelector('#b-home').click()); await tap('#h-parents'); await page.evaluate(() => document.querySelector('#p-reset').click()); { const s = await S(); check('清空进度', !Object.keys(s.st).length && s.open === 1 && !s.pet, JSON.stringify(s.st)); }
+console.log(touch ? '手指' : '鼠标', '\n   ' + res.join('\n   ')); console.log('errors', errors);
+await browser.close(); server.close(); process.exit(errors.length || res.some((x) => x.startsWith('不对')) ? 1 : 0);
