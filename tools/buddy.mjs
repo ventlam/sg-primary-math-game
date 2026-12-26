@@ -70,7 +70,7 @@ await tap('.item[data-id="bow"]'); check('再点一下就摘下来，不再扣�
 await tap('.tab[data-t="train"]'); await tap('.item[data-id="starry"]'); check('换列车', (await S()).train === 'starry' && (await S()).stars === 500); await tap('#g-close');
 // 旧存档（没有小伙伴这几项）照样能用；清空进度真的清空
 await open({ lang: 'zh', skin: 'city', music: false, voice: false, stars: 88, train: 'coral', owned: ['mint', 'coral'], open: 7, unlockAll: false, st: { 0: { plays: 2, first: 6, total: 6, lvl: 2, best: 3 } }, mist: [] });
-{ const s = await S(); check('旧存档接着用', s.stars === 88 && s.train === 'coral' && s.open === 7 && s.st[0].best === 3 && s.pet === '' && await page.evaluate(() => document.querySelectorAll('.stn:not(.lock)').length) === 7); }
+{ const s = await S(); check('旧存档接着用', s.stars === 88 && s.train === 'coral' && s.open === 7 && s.st[0].best === 3 && s.pet === '' && await page.evaluate(() => document.querySelector('.stn.cur').dataset.i + ' ' + document.querySelectorAll('.stn:not(.lock)').length) === '6 2'); }   // 首页只放第 7 站在的那一段，这一段里开了两站
 await open(null); await page.evaluate(() => window.__game.startStation(0)); await page.waitForTimeout(200); await page.evaluate(() => document.querySelector('#b-home').click()); await tap('#h-parents'); await page.evaluate(() => document.querySelector('#p-reset').click()); { const s = await S(); check('清空进度', !Object.keys(s.st).length && s.open === 1 && !s.pet, JSON.stringify(s.st)); }
 console.log(touch ? '手指' : '鼠标', '\n   ' + res.join('\n   ')); console.log('errors', errors);
 await browser.close(); server.close(); process.exit(errors.length || res.some((x) => x.startsWith('不对')) ? 1 : 0);

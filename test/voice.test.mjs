@@ -41,6 +41,8 @@ for (const lang of ['zh', 'en']) {
     fill('stop', STATIONS.map((_, i) => i + 1)); fill('cost', [...WEAR, ...TRAINS].map((x) => x.cost).filter(Boolean)); fill('named', Object.values(STR[lang].petNames));
     for (const x of [...WEAR, ...TRAINS]) assert.ok(tips[x.id], `${x.id} 没有写停在上面念什么`);
     STR[lang].names.forEach((n) => need(dot(n)));
+    for (const u of new Set(STATIONS.map((st) => st.unit))) need(dot(STR[lang]['unit' + u]));   // 线路图上每一段的大站
+    STR[lang].books.forEach((b) => need(dot(b)));   // 线路图上的册名
     for (let n = 0; n < 110; n++) need(dot(n));   // 题目里的数，还有车票算式里的数；加法的错选项最大到 109
     for (let h = 1; h <= 12; h++) for (let m = 0; m < 60; m += 5) need(dot(fmt(h * 60 + m, 'time')));   // 选项上的时间
     for (let v = 1; v <= 100; v++) for (const u of lang === 'zh' ? ['yuan'] : ['usd', 'cent']) need(dot(fmt(v, u)));   // 选项上的钱

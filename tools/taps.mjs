@@ -81,5 +81,14 @@ for (const i of [1, 2, 6, 14, 15]) {
   const after = JSON.stringify(await state()) + await page.evaluate(() => document.querySelector('#world').innerHTML.length + document.querySelector('#acts').innerHTML);
   note('下面的按钮', after !== before && b.in, `站${i + 1} 按钮点了没变化 ${Math.round(b.x)},${Math.round(b.y)}${b.in ? '' : ' 在窗口外'}`);
 }
+// 首页和线路图：换一段、打开线路图、点一个大站回首页、点站牌、关上线路图
+{ await page.evaluate(() => document.querySelector('#b-home').click()); await page.waitForTimeout(500);
+  const at = (sel) => page.evaluate((sel) => { const e = document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, in: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }; }, sel);
+  const see = () => page.evaluate(() => ({ part: document.querySelector('.cnum').textContent, map: !document.querySelector('#hmap').hidden, go: document.querySelector('#h-go').dataset.i }));
+  const step = async (sel, want, name) => { const b = await at(sel); if (!b) { note('首页和线路图', false, name + ' 找不到'); return; } await tapAt(b.x, b.y); await page.waitForTimeout(300); const now = await see(); note('首页和线路图', b.in && want(now), `${name} 点了以后 ${JSON.stringify(now)}${b.in ? '' : ' 在窗口外'}`); };
+  const first = await see();
+  await step('.pg.prev', (n) => +n.part === +first.part - 1, '左箭头'); await step('.pg.next', (n) => n.part === first.part, '右箭头');
+  await step('#h-map', (n) => n.map, '线路图按钮'); await step('.mc[data-c="2"]', (n) => !n.map && n.part === '3', '线路图上的第三段');
+  await step('.tiles .stn', (n) => n.go !== first.go, '站牌'); await step('#h-map', (n) => n.map, '线路图按钮'); await step('#m-close', (n) => !n.map, '关上线路图'); }
 console.log(`${w}x${h}${touch ? ' 手指' : ' 鼠标'}`, JSON.stringify(Object.fromEntries(Object.entries(tally).map(([k, v]) => [k, `${v.ok}/${v.tried}` + (v.bad.length ? ' ' + v.bad.slice(0, 3).join('；') : '')]))), 'errors', errors);
 await browser.close(); server.close();

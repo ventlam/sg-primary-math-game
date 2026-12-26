@@ -17,7 +17,7 @@ const bad = [], kinds = {}; let n = 0;
 // 这个画面里能点的、能看的，一样一样问它会念什么
 const audit = async (where) => {
   const list = await page.evaluate(() => {
-    const over = ['garage', 'panel', 'result'].map((id) => document.getElementById(id)).find((e) => !e.hidden), rr = window.__game.state().P && window.__game.state().P.r, done = rr && rr.done, face = rr && rr.spec.face;   // 选项是钟面、硬币的题，上面的字不是答案，不比对
+    const over = ['garage', 'panel', 'result', 'hmap'].map((id) => document.getElementById(id)).find((e) => !e.hidden), rr = window.__game.state().P && window.__game.state().P.r, done = rr && rr.done, face = rr && rr.spec.face;   // 选项是钟面、硬币的题，上面的字不是答案，不比对
     return [...(over || document.getElementById('stage')).querySelectorAll('button, [data-act], [data-num], [data-tip], #g-room')].filter((e) => !e.closest('[hidden]') && !(done && e.dataset.act) && getComputedStyle(e).display !== 'none' && e.getClientRects().length).map((e) => ({ what: e.id || e.dataset.act || e.dataset.tip || e.className, tip: window.__game.tipOf(e), text: !face && (['tun', 'fish', 'plank', 'ord', 'pair', 'tick'].includes(e.dataset.act) || e.matches('.choice')) ? e.textContent.trim() : '' }));
   });
   for (const x of list) {
@@ -27,8 +27,10 @@ const audit = async (where) => {
     const a = (x.text.match(/\d+/g) || []).join(','), b = (x.tip.match(/\d+/g) || []).join(','); if (x.text && a !== b) bad.push(`${where} ${x.what} 写的是 ${x.text}，念的是 ${x.tip}`);
   }
 };
-await open({}); await audit('首页（新）'); await page.evaluate(() => document.querySelector('#h-garage').click()); await audit('家（没有伙伴）');
-await open({ voice: false, unlockAll: true, stars: 500, pet: 'fox', pets: { fox: 3, whale: 17 }, items: ['cap'], wear: ['cap'] }); await audit('首页（全开）');
+const eachPart = async (where) => { while (await page.evaluate(() => !document.querySelector('.pg.prev').disabled)) await page.evaluate(() => document.querySelector('.pg.prev').click()); for (;;) { await audit(where + ' 第' + await page.evaluate(() => document.querySelector('.cnum').textContent) + '段'); if (await page.evaluate(() => document.querySelector('.pg.next').disabled)) break; await page.evaluate(() => document.querySelector('.pg.next').click()); } };   // 首页一段一段翻着查
+const map = async (where) => { await page.evaluate(() => document.querySelector('#h-map').click()); await audit(where); await page.evaluate(() => document.querySelector('#m-close').click()); };
+await open({}); await eachPart('首页（新）'); await map('线路图（新）'); await page.evaluate(() => document.querySelector('#h-garage').click()); await audit('家（没有伙伴）');
+await open({ voice: false, unlockAll: true, stars: 500, pet: 'fox', pets: { fox: 3, whale: 17 }, items: ['cap'], wear: ['cap'] }); await eachPart('首页（全开）'); await map('线路图（全开）');
 await page.evaluate(() => document.querySelector('#h-garage').click()); for (const t of ['pet', 'wear', 'train']) { await page.evaluate((t) => document.querySelector(`.tab[data-t="${t}"]`).click(), t); await audit('家 ' + t); }
 await page.evaluate(() => { document.querySelector('#g-close').click(); document.querySelector('#h-parents').click(); }); await audit('家长页'); await page.evaluate(() => document.querySelector('#p-close').click());
 for (let i = +(process.env.FROM || 0); i < STATIONS.length; i++) for (let ri = 0; ri < 10; ri++) for (const lvl of [1, 2, 3]) {
@@ -49,7 +51,9 @@ const hover = async (sel) => { const [x, y] = await at(sel); await page.mouse.mo
 const quiet = async () => { for (let k = 0; k < 80 && await page.evaluate(() => window.__game.talking()); k++) await page.waitForTimeout(150); };
 await open({ stars: 30 }); await page.mouse.click(640, 780); 
 await page.evaluate(() => document.querySelector('.stn').click()); await quiet();
-for (const sel of ['#h-garage', '#h-parents', '#b-lang', '.stn[data-i="4"]', '#starcount']) { const a = await starts(); await hover(sel); for (let k = 0; k < 10 && await starts() === a; k++) await page.waitForTimeout(200);   /* 停 0.35 秒才念，第一段录音还要去取、再解码：最多等两秒 */ check('停在 ' + sel, await starts() > a); await quiet(); }
+const dwell = async (sel) => { const a = await starts(); await hover(sel); for (let k = 0; k < 10 && await starts() === a; k++) await page.waitForTimeout(200); check('停在 ' + sel, await starts() > a); await quiet(); };
+for (const sel of ['#h-garage', '#h-parents', '#b-lang', '.stn[data-i="4"]', '#starcount', '#h-map']) { const a = await starts(); await hover(sel); for (let k = 0; k < 10 && await starts() === a; k++) await page.waitForTimeout(200);   /* 停 0.35 秒才念，第一段录音还要去取、再解码：最多等两秒 */ check('停在 ' + sel, await starts() > a); await quiet(); }
+await page.evaluate(() => document.querySelector('#h-map').click()); await page.waitForTimeout(200); await dwell('.mc.cur'); await dwell('.mc.lock'); await page.evaluate(() => document.querySelector('#m-close').click());   // 线路图上的大站
 { const a = await starts(); await hover('#h-parents'); await page.waitForTimeout(120); await page.mouse.move(640, 790); await page.waitForTimeout(700); check('一晃而过不念', await starts() === a); }
 { await page.evaluate(() => { window.__game.startStation(1); const { P } = window.__game.state(); P.warm = false; P.ri = 0; window.__game.nextRound(); }); await page.waitForTimeout(400); const a = await starts(); await hover('.act.ten'); await page.waitForTimeout(900);
   const mid = await starts(); check('题目还在念就先等着', mid - a <= 1 && await page.evaluate(() => window.__game.talking()), ` 多了 ${mid - a} 段`); await quiet(); await page.waitForTimeout(700); check('题目念完接着念提示', await starts() > mid); await quiet();

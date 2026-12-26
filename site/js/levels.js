@@ -405,6 +405,11 @@ const mFish = (g) => (lvl) => fish(g(lvl));
 const mFp = (g) => (lvl) => fp(g(lvl), lvl);
 
 // 每站六题（大站十题），先动手做，再换两种小游戏玩同一个本领；相邻两站用的小游戏不一样
+// 一册书从第几段开始。现在只有一册（一年级下册），从第一段起。
+// 以后加一册：在这里加上它第一段的号码，再到 i18n.js 的 books 里写上这一册的名字（中文、英文各一个），首页和线路图不用改。
+// 给一册加一段更省事：下面的车站表里写上新的 unit，i18n.js 里加一句 unitN，这一段就排在线路图的最后
+export const BOOKS = [1];
+export const bookOf = (unit) => { let k = 0; BOOKS.forEach((first, i) => { if (unit >= first) k = i; }); return k; };
 export const STATIONS = [
   { unit: 1, rounds: 6, gen: seqOf([cnt, cnt, (l) => fix(l, false), (l) => fish(qFindUp(l)), cnt, (l) => fix(l, false)]), quick: (l) => fish(qFindUp(l)) },
   { unit: 1, rounds: 6, gen: seqOf([bld, (l) => ticket('tens', l), bld, (l) => fp(qTensQ(l), l), bld, (l) => ticket('tens', l)]), quick: (l) => fish(qTensQ(l)) },
