@@ -101,9 +101,12 @@ button:focus-visible { outline: calc(.4 * var(--cq)) solid #FF6BB5; outline-offs
 .row { display: flex; gap: calc(1.4 * var(--cq)); justify-content: center; margin-top: calc(1.8 * var(--cq)); }
 .card .act { height: calc(7.6 * var(--cq)); }
 .card.wide { max-width: calc(90 * var(--cq)); width: calc(90 * var(--cq)); }
-.card.scroll { max-height: calc(56 * var(--cq)); overflow: auto; text-align: left; -webkit-overflow-scrolling: touch; }
-/* 家长页很长：关上的按钮一直停在卡片底边，不用滚到最后才找得到 */
-.card.scroll .row { position: sticky; bottom: calc(-3 * var(--cq)); margin-bottom: calc(-3 * var(--cq)); padding: calc(2.4 * var(--cq)) 0 calc(2.2 * var(--cq)); background: linear-gradient(rgba(255,255,255,0), #fff 34%); }
+.card.scroll { max-height: calc(56 * var(--cq)); display: flex; flex-direction: column; text-align: left; }
+/* 家长页很长：只有中间这一块滚动，关上的按钮放在滚动区外面，一直看得到。
+   不用 position: sticky：竖着拿的 iPhone 和 iPad 上画面转了四分之一圈，Safari 在转过的画面里不认它，按钮会掉到屏幕外面 */
+.card.scroll .body { flex: 1 1 auto; min-height: 0; overflow: auto; -webkit-overflow-scrolling: touch; }
+.card.scroll .row { flex: none; position: relative; margin-top: calc(1 * var(--cq)); }
+.card.scroll .row::before { content: ''; position: absolute; left: 0; right: 0; bottom: calc(100% + 1 * var(--cq)); height: calc(2.4 * var(--cq)); background: linear-gradient(rgba(255,255,255,0), #fff); pointer-events: none; }
 .card table { width: 100%; border-collapse: collapse; font-size: calc(1.9 * var(--cq)); }
 .card td, .card th { padding: calc(.5 * var(--cq)) calc(.8 * var(--cq)); border-bottom: 1px solid #E3E6FA; text-align: left; }
 .dim { color: #9AA0C8; }

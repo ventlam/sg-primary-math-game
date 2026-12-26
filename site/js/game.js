@@ -697,10 +697,10 @@ function openPanel() {
   const rows = STATIONS.map((st, i) => { const r = S.st[i]; return `<tr><td>${i + 1}　${names[i]}</td>` + (r && r.total ? `<td>${t('times', { n: r.plays })}</td><td>${r.first} / ${r.total}</td><td>${STR[S.lang].lvl[r.lvl || 1]}</td>` : `<td colspan="3" class="dim">${t('pNone')}</td>`) + `</tr>`; }).join('');
   const mist = S.mist.length ? S.mist.slice(0, 12).map((m) => `<li>${names[m.s]}：${m.q}　→　${m.a}</li>`).join('') : `<li class="dim">${t('pMistNone')}</li>`;
   const tog = (id, label, on) => `<button class="tog" id="${id}">${label}：<b>${on ? t('on') : t('off')}</b></button>`;
-  el.panel.innerHTML = `<div class="card wide scroll"><h2>${t('pTitle')}</h2><p class="small">${t('pIntro')}</p>
+  el.panel.innerHTML = `<div class="card wide scroll"><div class="body"><h2>${t('pTitle')}</h2><p class="small">${t('pIntro')}</p>
     <div class="togs">${tog('p-say', t('pSay'), S.voice)}${tog('p-music', t('pMusic'), S.music)}${tog('p-unlock', t('pUnlock'), S.unlockAll)}<button class="tog" id="p-reset">${t('pReset')}</button></div>
     <table><tr><th>${t('pSt')}</th><th>${t('pPlays')}</th><th>${t('pFirst')}</th><th>${t('pLvl')}</th></tr>${rows}</table>
-    <h3>${t('pMist')}</h3><ul>${mist}</ul><div class="row"><button class="act soft" id="p-close"><span>${t('pClose')}</span></button></div></div>`;
+    <h3>${t('pMist')}</h3><ul>${mist}</ul></div><div class="row"><button class="act soft" id="p-close"><span>${t('pClose')}</span></button></div></div>`;
   el.panel.hidden = false;
   $('#p-say').onclick = () => { S.voice = !S.voice; if (!S.voice) A.hush(); save(); openPanel(); };
   $('#p-music').onclick = () => { S.music = !S.music; A.initAudio(); A.setMusic(S.music); save(); refreshTop(); openPanel(); };
