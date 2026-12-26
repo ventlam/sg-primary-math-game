@@ -1,4 +1,4 @@
-// 三十五站的出题规则。范围和顺序照 Dimensions Math 1B 第 12 到 17 章，题目自己出。
+// 四十四站的出题规则。范围和顺序照 Dimensions Math 1B 第 12 到 19 章，题目自己出。
 // lvl 是难度 1 到 3；scaf 为真时给数字提示。
 import { CUTS, LET, PARTS_ON } from './shapes.js';
 export const R = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
@@ -70,8 +70,8 @@ const qFindUp = (lvl) => (lvl === 1 ? qFind(1) : qNear(lvl));
 // 最难的一档不给选项，自己把答案按出来
 const pad = (q) => ({ kind: 'pad', ...q });
 const fp = (q, l) => (l >= 3 ? pad(q) : fish(q));
-const tunnel = (q) => ({ kind: 'tunnel', ...q, opts: optsN(q.ans, q.extra || [], 3, [], q.hi) });
-const fish = (q) => ({ kind: 'fish', ...q, opts: q.opts || optsN(q.ans, q.extra || [], 4, [], q.hi) });
+const tunnel = (q) => ({ kind: 'tunnel', ...q, opts: q.opts || optsN(q.ans, q.extra || [], 3, q.skip || [], q.hi) });
+const fish = (q) => ({ kind: 'fish', ...q, opts: q.opts || optsN(q.ans, q.extra || [], 4, q.skip || [], q.hi) });
 // 修铁轨：一串数里缺一个。tens 为真时十个十个地数
 const fix = (lvl, tens) => {
   let seq;
@@ -321,6 +321,89 @@ const ticketC = (mode) => (lvl) => {
   return { kind: 'ticket', n: 54, tix: shuffle([{ label: '20 + 34', ok: true }, { label: '30 + 24', ok: true }, { label: '20 + 35', ok: false }, { label: '40 + 24', ok: false }]), show: '→54' };
 };
 
+/* ───────── 第 18 章：认钟表。一个时间用“从 0 点起过了多少分钟”这一个数来记，3:30 就是 210 ───────── */
+// 选项、牌子上的写法：time 是几点几分，yuan 元，jiao 角（10 角写成 1 元），cent 美分，usd 美元
+export const fmt = (v, u) => (u === 'time' ? Math.floor(v / 60) + ':' + String(v % 60).padStart(2, '0') : u === 'yuan' ? v + ' 元' : u === 'jiao' ? (v === 10 ? '1 元' : v + ' 角') : u === 'cent' ? v + '¢' : u === 'usd' ? '$' + v : String(v));
+// 钱跟着语言走：中文用人民币，英文用美元
+let CUR = 'zh';
+export const setCur = (lang) => { CUR = lang === 'en' ? 'en' : 'zh'; };
+const t12 = (m) => ((m - 60 + 7200) % 720) + 60;   // 钟面上只有 1:00 到 12:55
+// type：hour 整点，half 半点，five 五分五分地看，mix 三种都有
+const tmOf = (type, lvl) => {
+  if (type === 'mix') type = pick(['hour', 'half', 'five', 'five']);
+  const h = R(1, 12);
+  if (type === 'hour') return [h * 60, type];
+  if (type === 'half') return [h * 60 + 30, type];
+  // 第一档长针在右半边，短针离整点近；后两档长针转到左半边，短针快到下一个数了
+  return [h * 60 + pick(lvl === 1 ? [5, 10, 15, 20, 25] : lvl === 2 ? [10, 20, 25, 35, 40, 45] : [35, 40, 45, 50, 55, 5]), type];
+};
+// 看钟容易看错成什么：把长针指的数当成几点，短针快到下一个数就读成下一个钟头，长针指 5 就读成 5 分
+const optsT = (m, type, lvl, n) => {
+  const h = Math.floor(m / 60), mm = m % 60, c = [];
+  if (type === 'hour') c.push(...shuffle([m + 60, m - 60]), 720, m + 120, m - 120);
+  else if (type === 'half') c.push(m + 60, ...shuffle([m - 30, m + 30]), m - 60, 6 * 60 + 30);
+  else {
+    const swapped = (mm / 5 || 12) * 60 + (h % 12) * 5;
+    c.push(...shuffle([m + 60, swapped]), h * 60 + (mm % 25 === 0 ? mm / 5 : mm), ...shuffle([m + 5, m - 5]), m - 60, m + 30);
+  }
+  const set = [m];
+  for (const x of c.map(t12)) if (set.length < n && !set.includes(x)) set.push(x);
+  for (let k = 1; set.length < n; k++) { const x = t12(m + k * (type === 'five' ? 10 : 120)); if (!set.includes(x)) set.push(x); }
+  return shuffle(set);
+};
+const clockQ = (type, lvl, n) => { const [m, ty] = tmOf(type, lvl); return { sayk: ['clkAsk'], pic: { t: 'clock', m }, unit: 'time', ans: m, opts: optsT(m, ty, lvl, n), show: fmt(m, 'time') }; };
+// 看钟选时间：开进隧道，或者点星星
+const clkTun = (type) => (lvl) => tunnel(clockQ(type, lvl, 3));
+const clkFish = (type) => (lvl) => fish(clockQ(type, lvl, lvl === 3 ? 4 : 3));
+// 牌子上写着时间，从几个钟里点出对的那一个
+const clkPick = (type) => (lvl) => { const [m, ty] = tmOf(type, lvl); return { kind: 'fish', face: 'clock', sayk: ['clkPick'], pic: { t: 'sign', m, words: lvl === 3 }, unit: 'time', ans: m, opts: optsT(m, ty, Math.max(2, lvl), 3), show: '→' + fmt(m, 'time') }; };
+// 自己拨钟：牌子上写着开车的时间，按“过一小时”“过半小时”“过 5 分钟”把钟拨到那个时间
+const clkSet = (type) => (lvl) => {
+  const [m, ty] = tmOf(type, lvl), h0 = Math.floor(m / 60) * 60;
+  const start = ty === 'hour' ? m - 60 * R(1, lvl === 1 ? 2 : 4) : lvl === 1 ? h0 : h0 - 60 * R(ty === 'half' ? 1 : 0, ty === 'half' ? 3 : 1);
+  return { kind: 'clock', type: ty, start: t12(start), words: lvl === 3, unit: 'time', ans: m, opts: optsT(m, ty, 2, 3), show: '→' + fmt(m, 'time') };
+};
+
+/* ───────── 第 19 章：认钱。四套钱：zc 角（1 角、5 角、1 元硬币），zy 元，ec 美分硬币，eb 美元纸币 ───────── */
+const UNIT = { zc: 'jiao', zy: 'yuan', ec: 'cent', eb: 'usd' };
+// 一笔钱用哪几种面值、是多少。cls：coin 认硬币，count 数钱，bill 纸币，shop 买东西
+const amount = (cls, lvl) => {
+  const zh = CUR === 'zh';
+  if (cls === 'coin') return zh ? { set: 'zc', den: [5, 1], v: [0, R(2, 4), R(6, 9), 10][lvl] } : { set: 'ec', den: [[], [5, 1], [10, 5, 1], [25, 10, 5, 1]][lvl], v: [0, R(6, 9), R(11, 24), R(26, 45)][lvl] };
+  if (cls === 'count') {
+    if (zh) return { set: 'zy', den: [[], [10, 1], [10, 5, 1], [20, 10, 5, 1]][lvl], v: lvl === 1 ? R(1, 3) * 10 + R(1, 4) : lvl === 2 ? R(1, 4) * 10 + R(5, 9) : R(51, 99) };
+    return { set: 'ec', den: [[], [10, 1], [10, 5, 1], [25, 10, 5, 1]][lvl], v: lvl === 1 ? R(1, 4) * 10 + R(1, 4) : lvl === 2 ? R(1, 5) * 10 + R(5, 9) : R(51, 99) };
+  }
+  // 纸币和买东西：先是整十，再带上 5，最后几十几
+  const v = lvl === 1 ? R(2, 9) * 10 : lvl === 2 ? R(1, 9) * 10 + 5 : R(21, 99);
+  return zh ? { set: 'zy', den: lvl === 1 ? [50, 20, 10] : [50, 20, 10, 5, 1], v } : { set: 'eb', den: lvl === 1 ? [20, 10] : [20, 10, 5, 1], v };
+};
+// 用最少的张数凑出 v
+export const breakup = (v, den) => { const out = []; for (const d of den) while (v >= d) { out.push(d); v -= d; } return out; };
+const amountOk = (cls, lvl) => { for (;;) { const a = amount(cls, lvl); if (breakup(a.v, a.den).length <= 9) return a; } };
+// 数一数有多少钱：摆出几个钱，问一共多少
+const moneyQ = (cls) => (lvl) => {
+  const a = amountOk(cls, lvl), items = breakup(a.v, a.den), big = a.den[0];
+  return { sayk: ['moneySum'], pic: { t: 'purse', set: a.set, items: lvl === 1 ? items : shuffle(items) }, unit: UNIT[a.set], ans: a.v, extra: [a.v + big, a.v - big, a.v + 5, a.v - 5], skip: [0], hi: cls === 'coin' && CUR === 'zh' ? 10 : 100, show: fmt(a.v, UNIT[a.set]) };
+};
+// 付钱：看价钱，从钱包里点钱放进去，放得正好再按付钱
+const pay = (cls) => (lvl) => {
+  const a = amountOk(cls, lvl), u = UNIT[a.set];
+  return { kind: 'pay', set: a.set, den: a.den, good: cls === 'shop' ? R(0, 5) : 6, unit: u, blind: lvl === 3, ans: a.v, opts: optsN(a.v, [a.v + a.den[0], a.v - a.den[0], a.v + 5], 3, [0], cls === 'coin' && CUR === 'zh' ? 10 : 100), show: '→ ' + fmt(a.v, u) };
+};
+// 认硬币：听名字点硬币；看硬币说它是多少钱
+const coinPick = () => { const set = CUR === 'zh' ? 'zc' : 'ec', den = set === 'zc' ? [1, 5, 10] : [1, 5, 10, 25], v = pick(den); return { kind: 'fish', face: 'money', set, sayk: ['coin_' + set + v], unit: UNIT[set], ans: v, opts: shuffle(den), show: '→ ' + fmt(v, UNIT[set]) }; };
+const coinVal = (kind) => () => { const set = CUR === 'zh' ? 'zc' : 'ec', den = set === 'zc' ? [1, 5, 10] : [1, 5, 10, 25], v = pick(den); return { kind, sayk: ['coinAsk'], pic: { t: 'purse', set, items: [v] }, unit: UNIT[set], ans: v, opts: shuffle([v, ...shuffle(den.filter((x) => x !== v)).slice(0, 2)]), show: fmt(v, UNIT[set]) + '?' }; };
+// 买东西：两样都买一共多少；哪个价钱最贵、最便宜；买了以后还剩多少
+const shopSet = () => (CUR === 'zh' ? 'zy' : 'eb');
+const two2 = () => { const g = shuffle([0, 1, 2, 3, 4, 5]); return [g[0], g[1]]; };
+const sum2 = (lvl) => { const set = shopSet(), { a, b } = [0, P.addOnes, P.addTens, P.addTwo][lvl](Math.min(lvl, 2)); return { sayk: ['shopSum'], pic: { t: 'tags', set, goods: two2(), prices: [a, b] }, unit: UNIT[set], ans: a + b, extra: [a + b + 10, a + b - 10], skip: [0], hi: 100, show: a + '+' + b }; };
+const cost = (lvl) => { const set = shopSet(), nums = nums100(lvl), most = Math.random() < 0.5; return { kind: 'fish', sayk: [most ? 'costMost' : 'costLeast'], card: null, unit: UNIT[set], ans: most ? Math.max(...nums) : Math.min(...nums), opts: nums, show: nums.join(',') }; };
+const change = (lvl) => { const set = shopSet(); let { a, b } = P.subFromTens(lvl); if (set === 'eb' && a > 60) a -= 40; /* 美元最大的一张是 20，带的钱多了画不下 */ return { sayk: ['changeAsk'], pic: { t: 'change', set, have: breakup(a, set === 'zy' ? [50, 20, 10] : [20, 10]), good: R(0, 5), price: b }, unit: UNIT[set], ans: a - b, extra: [a - b + 10, a - b - 10, a - 10 + (b % 10)], skip: [0], hi: 100, show: a + '−' + b }; };
+const mTun = (g) => (lvl) => tunnel(g(lvl));
+const mFish = (g) => (lvl) => fish(g(lvl));
+const mFp = (g) => (lvl) => fp(g(lvl), lvl);
+
 // 每站六题（大站十题），先动手做，再换两种小游戏玩同一个本领；相邻两站用的小游戏不一样
 export const STATIONS = [
   { unit: 1, rounds: 6, gen: seqOf([cnt, cnt, (l) => fix(l, false), (l) => fish(qFindUp(l)), cnt, (l) => fix(l, false)]), quick: (l) => fish(qFindUp(l)) },
@@ -362,4 +445,15 @@ export const STATIONS = [
   { unit: 6, rounds: 6, gen: seqOf([adj(P.subTens), adj(P.subTens), () => fix100(3, 'skip'), (l) => tunnel(calc(P.subTens)(l)), adj(P.subTens), (l) => fp(calc(P.subTens)(l), l)]), quick: (l) => tunnel(calc(P.subTens)(l)) },
   { unit: 6, rounds: 6, gen: seqOf([adj(P.subTwo), adj(P.subTwo), ticketC('mix'), (l) => fish(calc(P.subTwo)(l)), adj(P.subTwo), (l) => fp(calc(P.subTwo)(l), l)]), quick: (l) => fish(calc(P.subTwo)(l)) },
   { unit: 6, rounds: 10, big: true, gen: seqOf([(l) => tunnel(calc(P.addOnes)(l)), (l) => fp(calc(P.subOnes)(l), l), ticketC('mix'), (l) => fish(calc(P.addTens)(l)), (l) => tunnel(calc(P.subFromTens)(l)), adj(P.addTwo), (l) => fp(calc(P.addCross)(l), l), (l) => fish(calc(P.subCross)(l)), adj(P.subTwo), (l) => tunnel(calc(P.subTens)(l))]) },
+  // 第 18 章：认钟表
+  { unit: 7, rounds: 6, gen: seqOf([clkSet('hour'), clkPick('hour'), clkSet('hour'), clkTun('hour'), clkSet('hour'), clkFish('hour')]), quick: clkTun('hour') },
+  { unit: 7, rounds: 6, gen: seqOf([clkSet('half'), clkTun('half'), clkSet('half'), clkPick('half'), clkSet('half'), clkFish('half')]), quick: clkFish('half') },
+  { unit: 7, rounds: 6, gen: seqOf([clkSet('five'), clkFish('five'), clkSet('five'), clkPick('five'), clkTun('five'), clkSet('five')]), quick: clkTun('five') },
+  { unit: 7, rounds: 10, big: true, gen: seqOf([clkTun('hour'), clkSet('half'), clkPick('five'), clkFish('half'), clkSet('five'), clkTun('five'), clkPick('hour'), clkSet('mix'), clkFish('five'), clkPick('half')]) },
+  // 第 19 章：认钱。中文用人民币，英文用美元
+  { unit: 8, rounds: 6, gen: seqOf([coinPick, pay('coin'), coinVal('tunnel'), coinPick, pay('coin'), mFish(moneyQ('coin'))]), quick: coinVal('tunnel') },
+  { unit: 8, rounds: 6, gen: seqOf([pay('count'), mTun(moneyQ('count')), pay('count'), mFish(moneyQ('count')), pay('count'), mFp(moneyQ('count'))]), quick: mTun(moneyQ('count')) },
+  { unit: 8, rounds: 6, gen: seqOf([pay('bill'), mFish(moneyQ('bill')), pay('bill'), mTun(moneyQ('bill')), pay('bill'), mFp(moneyQ('bill'))]), quick: mFish(moneyQ('bill')) },
+  { unit: 8, rounds: 6, gen: seqOf([pay('shop'), mTun(sum2), pay('shop'), cost, mFp(sum2), mTun(change)]), quick: mTun(sum2) },
+  { unit: 8, rounds: 10, big: true, gen: seqOf([clkTun('five'), mFish(moneyQ('count')), clkSet('half'), mTun(sum2), pay('bill'), clkPick('five'), mFp(moneyQ('bill')), mTun(change), clkSet('five'), pay('shop')]) },
 ];

@@ -24,7 +24,7 @@ for (const lang of ['zh', 'en']) {
   test(`${lang}：站间小游戏和通用的话都有录音`, async () => {
     const have = await clips(lang), miss = [];
     const need = (key) => { const v = STR[lang][key]; for (const one of Array.isArray(v) ? v : [tr(lang, key)]) for (const q of split(one)) if (!have[q]) miss.push(`${key}: ${q}`); };
-    for (const kind of ORDER) { need(KEY[kind]); if (STR[lang][KEY[kind] + '2']) need(KEY[kind] + '2'); }
+    for (const kind of ORDER) { need(KEY[kind]); if (STR[lang][KEY[kind] + '2']) need(KEY[kind] + '2'); if (STR[lang][KEY[kind] + '3']) need(KEY[kind] + '3'); }
     for (const key of PLAIN) need(key);
     assert.deepEqual(miss, []);
   });

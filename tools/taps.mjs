@@ -17,7 +17,7 @@ const tapAt = async (x, y) => { if (touch) await page.touchscreen.tap(x, y); els
 const centre = (act, k) => page.evaluate(([act, k]) => { const g = document.querySelector(`#world [data-act="${act}"][data-k="${k}"]`); if (!g) return null; const r = g.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, in: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }; }, [act, k]);
 const state = () => page.evaluate(() => { const { P } = window.__game.state(); const r = P.r; return { kind: r.spec.kind, spec: r.spec, done: !!r.done, phase: r.phase, aboard: r.aboard, val: r.val }; });
 const tally = {}; const note = (kind, ok, why) => { const t = tally[kind] ||= { tried: 0, ok: 0, bad: [] }; t.tried++; if (ok) t.ok++; else t.bad.push(why); };
-for (let i = 0; i < 35; i++) {
+for (let i = +(process.env.FROM || 0); i < 44; i++) {   // FROM=35 只点后面新加的站
   for (const ri of [0, 1, 2, 3, 4]) {
     await page.evaluate(([i, ri]) => { window.__game.startStation(i); const { P } = window.__game.state(); if (ri) { P.ri = ri; window.__game.nextRound(); } }, [i, ri]);
     await page.waitForTimeout(750);
@@ -41,6 +41,23 @@ for (let i = 0; i < 35; i++) {
       for (let q = 0; q < sp.b % 10; q++) { const c = await btn(1); await tapAt(c.x, c.y); await page.waitForTimeout(90); }
       const c = await btn(3); await tapAt(c.x, c.y); await page.waitForTimeout(250);
       note('adj', (await state()).phase === 'ask', `站${i + 1} ${sp.show} 按完没到问答`);
+    } else if (st.kind === 'clock') {
+      // 拨钟：下面的按钮按坐标真的点，最后点发车
+      const n = await page.evaluate(() => document.querySelectorAll('#acts .act').length);
+      const btn = (k) => page.evaluate((k) => { const e = document.querySelectorAll('#acts .act')[k]; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, k);
+      let d = (sp.ans - sp.start + 720) % 720; const hh = Math.floor(d / 60); d %= 60;
+      for (let q = 0; q < hh; q++) { const c = await btn(0); await tapAt(c.x, c.y); await page.waitForTimeout(90); }
+      if (d >= 30 && sp.type !== 'hour') { const c = await btn(1); await tapAt(c.x, c.y); await page.waitForTimeout(90); d -= 30; }
+      for (let q = 0; q < d / 5; q++) { const c = await btn(2); await tapAt(c.x, c.y); await page.waitForTimeout(90); }
+      const c = await btn(n - 1); await tapAt(c.x, c.y); await page.waitForTimeout(250);
+      note('clock', (await state()).done, `站${i + 1} ${sp.show} 拨完没有发车`);
+    } else if (st.kind === 'pay') {
+      // 付钱：钱包里的钱按坐标真的点，再点付钱
+      let left = sp.ans, miss = false; const den = sp.den.slice().sort((x, y) => y - x);
+      for (const v of den) while (left >= v) { const c = await centre('coin', sp.den.indexOf(v)); if (!c || !c.in) miss = true; if (c) await tapAt(c.x, c.y); left -= v; await page.waitForTimeout(110); }
+      const c = await page.evaluate(() => { const e = document.querySelectorAll('#acts .act')[1]; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+      await tapAt(c.x, c.y); await page.waitForTimeout(250);
+      note('pay', (await state()).done && !miss, `站${i + 1} ${sp.show} 点完钱没有付成${miss ? '，有的钱在窗口外' : ''}`);
     } else if (st.kind === 'count' && st.phase === 'load') {
       const c = await page.evaluate(() => { const g = document.querySelector('#world [data-act]'); const r = g.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
       await tapAt(c.x, c.y); await page.waitForTimeout(200);
