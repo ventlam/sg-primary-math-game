@@ -39,7 +39,7 @@ const age = (l, dt) => { for (const p of l) p.t -= dt; return l.filter((p) => p.
 function moleArt(gold, dizzy, hat) {
   const c = gold ? '#FFC233' : '#B8876B', d = gold ? '#EE9A0A' : '#8F6248', b = gold ? '#FFF0BF' : '#F3D9C4';
   let s = `<circle cx="-56" cy="-66" r="22" fill="${d}"/><circle cx="56" cy="-66" r="22" fill="${d}"/><circle cx="-56" cy="-66" r="10" fill="#FF9DB5"/><circle cx="56" cy="-66" r="10" fill="#FF9DB5"/>`;
-  s += `<rect x="-74" y="-84" width="148" height="230" rx="72" fill="${c}"/><ellipse cx="0" cy="62" rx="44" ry="54" fill="${b}"/>`;
+  s += `<rect x="-74" y="-84" width="148" height="230" rx="72" fill="${d}"/><rect x="-74" y="-84" width="136" height="230" rx="68" fill="${c}"/><ellipse cx="-4" cy="62" rx="44" ry="54" fill="${b}"/><path d="M-50 -52a60 60 0 0 1 34 -22" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" opacity=".45"/>`;
   if (dizzy) s += `<path d="M-42 -34l26 20m0 -20l-26 20M16 -34l26 20m0 -20l-26 20" stroke="${INK}" stroke-width="8" stroke-linecap="round"/>`;
   else for (const x of [-28, 28]) s += `<circle cx="${x}" cy="-24" r="21" fill="#fff"/><circle cx="${x + 3}" cy="-21" r="12" fill="${INK}"/><circle cx="${x + 8}" cy="-27" r="4.5" fill="#fff"/>`;
   s += `<ellipse cx="0" cy="6" rx="17" ry="12" fill="#FF7A9A"/><rect x="-11" y="18" width="22" height="20" rx="5" fill="#fff" stroke="${d}" stroke-width="3"/><path d="M0 18v20" stroke="${d}" stroke-width="3"/>`;
@@ -51,7 +51,7 @@ function moleArt(gold, dizzy, hat) {
 export function whack(env) {
   const H = [], L = env.lvl;
   for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) H.push({ x: 400 + c * 400, y: 610 + r * 215, p: 0, up: false, t: 0, hit: false, gold: false });
-  const bg = () => ground(440) + H.map((h) => `<ellipse cx="${h.x}" cy="${h.y}" rx="140" ry="44" fill="${T.dark}"/><ellipse cx="${h.x}" cy="${h.y + 8}" rx="118" ry="30" fill="#000" opacity=".25"/>`).join('');
+  const bg = () => ground(440) + H.map((h) => `<ellipse cx="${h.x}" cy="${h.y + 6}" rx="166" ry="58" fill="${T.edge}" opacity=".55"/><ellipse cx="${h.x}" cy="${h.y}" rx="156" ry="52" fill="${T.plat1}" stroke="${T.edge}" stroke-width="5"/><ellipse cx="${h.x}" cy="${h.y}" rx="140" ry="44" fill="${T.dark}"/><ellipse cx="${h.x}" cy="${h.y + 8}" rx="118" ry="30" fill="#000" opacity=".25"/>`).join('');
   env.world.innerHTML = `<g id="ridebg">${bg()}</g>` + H.map((h, i) => `<clipPath id="mh${i}"><path d="M${h.x - 140} ${h.y - 330}H${h.x + 140}V${h.y}A140 44 0 0 1 ${h.x - 140} ${h.y}z"/></clipPath><g clip-path="url(#mh${i})"><g id="mo${i}"></g></g>`).join('') + timebar();
   const M = H.map((h, i) => env.world.querySelector('#mo' + i));
   let spawn = 0.7, pl = [];
@@ -92,7 +92,7 @@ const GEM = [
 export function match(env) {
   const K = env.lvl > 1 ? 5 : 4, C = 6, RW = 5, Z = 126, X0 = (1600 - C * Z) / 2, Y0 = 232;
   const bg = () => {
-    let s = `<rect x="${X0 - 20}" y="${Y0 - 20}" width="${C * Z + 40}" height="${RW * Z + 40}" rx="40" fill="${T.id === 'night' ? '#17174F' : '#fff'}" opacity="${T.id === 'night' ? 0.55 : 0.6}"/>`;
+    let s = `<rect x="${X0 - 20}" y="${Y0 - 6}" width="${C * Z + 40}" height="${RW * Z + 40}" rx="40" fill="${T.frame}" opacity=".3"/><rect x="${X0 - 20}" y="${Y0 - 20}" width="${C * Z + 40}" height="${RW * Z + 40}" rx="40" fill="${T.id === 'night' ? '#17174F' : '#fff'}" opacity="${T.id === 'night' ? 0.55 : 0.6}"/><rect x="${X0 - 20}" y="${Y0 - 20}" width="${C * Z + 40}" height="${RW * Z + 40}" rx="40" fill="none" stroke="${T.id === 'night' ? T.inkSoft : T.frame}" stroke-width="6" opacity=".55"/>`;
     for (let r = 0; r < RW; r++) for (let c = 0; c < C; c++) if ((r + c) % 2) s += `<rect x="${X0 + c * Z + 5}" y="${Y0 + r * Z + 5}" width="${Z - 10}" height="${Z - 10}" rx="26" fill="#fff" opacity="${T.id === 'night' ? 0.1 : 0.55}"/>`;
     return s;
   };
@@ -178,7 +178,7 @@ const LEAF = `<path d="M0 -60q4 -22 22 -30" fill="none" stroke="#7A5A3A" stroke-
 function fruitArt(f) {
   if (f.pal) return `<g transform="translate(${f.x.toFixed(1)} ${f.y.toFixed(1)})">${blob(0, 4, 44, f.c + 5)}<circle r="74" fill="#fff" opacity=".22"/><circle r="74" fill="none" stroke="#fff" stroke-width="6" opacity=".85"/><path d="M-52 -36a62 62 0 0 1 30 -28" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round"/></g>`;
   const c = f.gold ? '#FFC233' : BLOB[f.c], d = f.gold ? '#EE9A0A' : BLOB_D[f.c];
-  return `<g transform="translate(${f.x.toFixed(1)} ${f.y.toFixed(1)}) rotate(${f.rot.toFixed(0)})">${LEAF}<circle r="64" fill="${c}" stroke="${d}" stroke-width="6"/><ellipse cx="-24" cy="-26" rx="20" ry="11" fill="#fff" opacity=".6" transform="rotate(-30 -24 -26)"/>${f.gold ? star(0, 6, 30, '#fff') : ''}</g>`;
+  return `<g transform="translate(${f.x.toFixed(1)} ${f.y.toFixed(1)}) rotate(${f.rot.toFixed(0)})">${LEAF}<circle r="64" fill="${c}" stroke="${d}" stroke-width="6"/><path d="M46 -42A61 61 0 0 1 -36 50A72 72 0 0 0 46 -42z" fill="${d}" opacity=".45"/><ellipse cx="-24" cy="-26" rx="20" ry="11" fill="#fff" opacity=".6" transform="rotate(-30 -24 -26)"/>${f.gold ? star(0, 6, 30, '#fff') : ''}</g>`;
 }
 function halfArt(h) {
   if (h.pal) return `<g transform="translate(${h.x.toFixed(1)} ${h.y.toFixed(1)}) rotate(${h.rot.toFixed(0)})" opacity="${Math.min(1, h.t * 2.5).toFixed(2)}">${blob(0, 4, 44, h.c + 5)}</g>`;
@@ -224,7 +224,7 @@ export function slice(env) {
 export function sling(env) {
   const GY = 820, AX = 310, AY = 560, B = 100, CX = [1010, 1114, 1218, 1322], G = 1500, RB = 38, L = env.lvl;
   let cols = [], tops = new Set(), ball = null, pull = null, fly = [], pl = [], wait = 0.2, shots = 0, pending = false;
-  const bg = () => ground(GY) + `<path d="M${AX} ${GY}V${AY + 90}M${AX} ${AY + 96}L${AX - 44} ${AY + 6}M${AX} ${AY + 96}L${AX + 44} ${AY + 6}" fill="none" stroke="${T.frame}" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const bg = () => ground(GY) + `<path d="M${AX} ${GY}V${AY + 90}M${AX} ${AY + 96}L${AX - 44} ${AY + 6}M${AX} ${AY + 96}L${AX + 44} ${AY + 6}" fill="none" stroke="${T.frame}" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/><path d="M${AX - 6} ${GY - 10}V${AY + 100}" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".3"/><ellipse cx="${AX}" cy="${GY + 4}" rx="60" ry="10" fill="#1b2163" opacity=".14"/>`;
   env.world.innerHTML = `<g id="ridebg">${bg()}</g>` + timebar();
   const tower = () => {
     cols = CX.map(() => []); tops = new Set();
@@ -233,7 +233,7 @@ export function sling(env) {
   };
   tower();
   const ballArt = (x, y) => `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle r="${RB}" fill="#FF6BB5" stroke="#D94C95" stroke-width="6"/><circle cx="-12" cy="-6" r="10" fill="#fff"/><circle cx="14" cy="-6" r="10" fill="#fff"/><circle cx="-9" cy="-5" r="5.5" fill="${INK}"/><circle cx="17" cy="-5" r="5.5" fill="${INK}"/><path d="M-8 14q9 8 18 0" fill="none" stroke="${INK}" stroke-width="5" stroke-linecap="round"/><path d="M-26 -18a30 30 0 0 1 16 -14" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".7"/></g>`;
-  const blockArt = (x, y, c, rot = 0, o = 1, hp = 1) => `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${rot.toFixed(0)})" opacity="${o.toFixed(2)}"><rect x="${-B / 2 + 3}" y="${-B / 2 + 3}" width="${B - 6}" height="${B - 6}" rx="20" fill="${hp > 1 ? '#A9AEC9' : BLOB[c]}" stroke="${hp > 1 ? '#7C82A6' : BLOB_D[c]}" stroke-width="6"/>${hp > 1 ? `<circle cx="-22" cy="18" r="9" fill="#7C82A6" opacity=".6"/><circle cx="20" cy="-6" r="12" fill="#7C82A6" opacity=".6"/><circle cx="8" cy="26" r="6" fill="#7C82A6" opacity=".6"/>` : ''}<path d="M${-B / 2 + 22} ${-B / 2 + 24}h28" stroke="#fff" stroke-width="9" stroke-linecap="round" opacity=".6"/></g>`;
+  const blockArt = (x, y, c, rot = 0, o = 1, hp = 1) => `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${rot.toFixed(0)})" opacity="${o.toFixed(2)}"><rect x="${-B / 2 + 3}" y="${-B / 2 + 3}" width="${B - 6}" height="${B - 6}" rx="20" fill="${hp > 1 ? '#A9AEC9' : BLOB[c]}" stroke="${hp > 1 ? '#7C82A6' : BLOB_D[c]}" stroke-width="6"/>${hp > 1 ? `<circle cx="-22" cy="18" r="9" fill="#7C82A6" opacity=".6"/><circle cx="20" cy="-6" r="12" fill="#7C82A6" opacity=".6"/><circle cx="8" cy="26" r="6" fill="#7C82A6" opacity=".6"/>` : ''}<path d="M${-B / 2 + 6} ${B / 2 - 30}h${B - 12}v8a19 19 0 0 1 -19 19h${-(B - 50)}a19 19 0 0 1 -19 -19z" fill="#1b2163" opacity=".16"/><path d="M${-B / 2 + 22} ${-B / 2 + 24}h28" stroke="#fff" stroke-width="9" stroke-linecap="round" opacity=".6"/></g>`;
   const vel = () => { let dx = AX - pull.x, dy = AY - pull.y; const L = Math.hypot(dx, dy), m = Math.min(L, 240); if (L > 0) { dx = dx / L * m; dy = dy / L * m; } return { dx, dy, vx: dx * 7.4, vy: dy * 7.4, m }; };
   const stop1 = touch(env, {
     down(p) { if (!ball && wait <= 0) pull = p; },
@@ -329,7 +329,7 @@ export function guard(env) {
     gst.setAttribute('transform', bump > 0 ? `translate(${(Math.sin(t * 60) * 8).toFixed(1)} 0)` : '');
     let s = '';
     if (!placed) { const k = (t * 1.2) % 1; s += `<rect x="${X0 + CW + 12}" y="${LY[first] - 78}" width="${CW - 24}" height="156" rx="34" fill="#FFC233" opacity="${(0.25 + 0.4 * Math.abs(Math.sin(t * 4))).toFixed(2)}"/><circle cx="${cx(1)}" cy="${LY[first]}" r="${(30 + k * 40).toFixed(0)}" fill="none" stroke="#fff" stroke-width="8" opacity="${(1 - k).toFixed(2)}"/>`; }
-    for (const r of rocks) { const rad = r.big ? 68 : 52; s += `<g transform="translate(${r.x.toFixed(1)} ${LY[r.lane] + 78 - rad}) rotate(${r.rot.toFixed(0)})"><circle r="${rad}" fill="${r.fl > 0 ? '#fff' : '#9189BD'}" stroke="#6A6296" stroke-width="6"/><circle cx="${-rad * 0.35}" cy="${-rad * 0.3}" r="${rad * 0.22}" fill="#6A6296" opacity=".55"/><circle cx="${rad * 0.38}" cy="${rad * 0.1}" r="${rad * 0.16}" fill="#6A6296" opacity=".55"/><circle cx="${-rad * 0.1}" cy="${rad * 0.48}" r="${rad * 0.13}" fill="#6A6296" opacity=".55"/></g>`; }
+    for (const r of rocks) { const rad = r.big ? 68 : 52; s += `<ellipse cx="${r.x.toFixed(1)}" cy="${LY[r.lane] + 80}" rx="${rad * 0.9}" ry="9" fill="#1b2163" opacity=".16"/><g transform="translate(${r.x.toFixed(1)} ${LY[r.lane] + 78 - rad})"><g transform="rotate(${r.rot.toFixed(0)})"><circle r="${rad}" fill="${r.fl > 0 ? '#fff' : '#9189BD'}" stroke="#6A6296" stroke-width="6"/><circle cx="${-rad * 0.35}" cy="${-rad * 0.3}" r="${rad * 0.22}" fill="#6A6296" opacity=".55"/><circle cx="${rad * 0.38}" cy="${rad * 0.1}" r="${rad * 0.16}" fill="#6A6296" opacity=".55"/><circle cx="${-rad * 0.1}" cy="${rad * 0.48}" r="${rad * 0.13}" fill="#6A6296" opacity=".55"/></g><path d="M${rad * 0.7} ${-rad * 0.66}A${rad * 0.96} ${rad * 0.96} 0 0 1 ${-rad * 0.56} ${rad * 0.78}A${rad * 1.14} ${rad * 1.14} 0 0 0 ${rad * 0.7} ${-rad * 0.66}z" fill="#3B3566" opacity=".3"/><path d="M${-rad * 0.66} ${-rad * 0.42}A${rad * 0.8} ${rad * 0.8} 0 0 1 ${-rad * 0.3} ${-rad * 0.72}" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".55"/></g>`; }
     for (const q of shots) s += star(q.x, LY[q.lane], 22);
     for (const b of bits) s += `<circle cx="${b.x.toFixed(0)}" cy="${b.y.toFixed(0)}" r="13" fill="#9189BD" opacity="${Math.min(1, b.t * 3).toFixed(2)}"/>`;
     for (let k = 0; k < MAX; k++) s += k < tokens ? mini(70 + k * 62, 918, 22, k + 1) : `<rect x="${48 + k * 62}" y="897" width="44" height="42" rx="19" fill="#fff" opacity=".45"/>`;

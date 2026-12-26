@@ -1,0 +1,39 @@
+// README 里的截图：照现在的画面重新截一遍，存到 docs/（1280×800，家长页 1024×768）。
+// 用法：node tools/docshots.mjs　需要 Python 的 Pillow 来转成 jpg（没有的话留下 png）
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { execFileSync } from 'node:child_process';
+import chromium from '@sparticuz/chromium'; import { chromium as pw } from 'playwright-core';
+const here = path.dirname(new URL(import.meta.url).pathname), root = path.join(here, '..', 'site'), docs = path.join(here, '..', 'docs');
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
+const server = http.createServer((req, res) => { const f = path.join(root, req.url === '/' ? 'index.html' : req.url.split('?')[0]); if (!f.startsWith(root) || !fs.existsSync(f)) { res.writeHead(404); res.end(); return; } res.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' }); res.end(fs.readFileSync(f)); }).listen(0);
+const browser = await pw.launch({ args: chromium.args, executablePath: await chromium.executablePath(), headless: true });
+const open = async (w, h, save) => { const page = await (await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1 })).newPage(); await page.goto(`http://localhost:${server.address().port}/`); await page.waitForTimeout(600); await page.evaluate((save) => localStorage.setItem('number-train-v1', JSON.stringify(save)), save); await page.reload(); await page.waitForTimeout(700); return page; };
+const st = {}; [[0, 3, 6, 6, 3, 3], [1, 2, 5, 6, 2, 3], [2, 2, 4, 6, 2, 2], [3, 1, 6, 6, 3, 3], [4, 1, 8, 10, 2, 2], [5, 2, 5, 6, 2, 3], [6, 1, 4, 6, 2, 2]].forEach(([i, plays, first, total, lvl, best]) => { st[i] = { plays, first, total, lvl, best }; });
+const base = { music: false, voice: false, stars: 46, open: 8, st, mist: [{ s: 6, q: '27 − 4', a: '24', d: 1 }, { s: 5, q: '26 + 3', a: '28', d: 1 }, { s: 2, q: '8 → 28', a: '26', d: 1 }] };
+const page = await open(1280, 800, { ...base, unlockAll: true });
+const shot = async (p, name) => { await p.screenshot({ path: path.join(docs, name + '.png') }); };
+// 一直出题，直到出到想要的玩法
+const round = async (p, i, kind, lvl) => { for (let k = 0; k < 40; k++) { const got = await p.evaluate(([i, k, lvl]) => { window.__game.startStation(i); const { P } = window.__game.state(); if (lvl) P.lvl = lvl; P.ri = 1 + (k % 5); window.__game.nextRound(); return window.__game.state().P.r.spec.kind; }, [i, k, lvl]); if (got === kind) { await p.waitForTimeout(2100); return true; } } console.log('没出到', kind, '站', i + 1); return false; };
+const tap = (p, act, k) => p.evaluate(([act, k]) => { const g = document.querySelector(`#world [data-act="${act}"][data-k="${k}"]`); if (g) g.dispatchEvent(new MouseEvent('click', { bubbles: true })); }, [act, k]);
+await shot(page, 'home');
+if (await round(page, 14, 'share')) { for (const k of [0, 1, 2, 0, 1]) { await tap(page, 'car', k); await page.waitForTimeout(250); } await page.waitForTimeout(500); await shot(page, 'share'); }
+if (await round(page, 17, 'paint')) { await tap(page, 'part', 0); await page.waitForTimeout(500); await shot(page, 'paint'); }
+if (await round(page, 5, 'pad', 3)) await shot(page, 'pad');
+if (await round(page, 17, 'figs')) await shot(page, 'figs');
+for (const [kind, n, wait] of [['sling', 4, 3500], ['match', 2, 3000]]) { await page.evaluate(([n, kind]) => window.__game.startRide(n, kind), [n, kind]); await page.waitForTimeout(wait); await shot(page, kind); }
+// 守车道：请两位乘客上场，等小石头滚到跟前
+await page.evaluate(() => window.__game.startRide(5, 'guard')); await page.waitForTimeout(1500);
+const at = (x, y) => page.evaluate(([x, y]) => { const s = document.querySelector('#stage'), W = s.clientWidth, H = s.clientHeight, u = Math.min(W / 1600, H / 1000); return { x: (W - 1600 * u) / 2 + x * u, y: H - (1000 - y) * u }; }, [x, y]);
+for (const [x, y] of [[570, 330], [570, 540], [750, 750]]) { const c = await at(x, y); await page.mouse.click(c.x, c.y); await page.waitForTimeout(2600); }
+await page.waitForTimeout(5000); await shot(page, 'guard');
+// 星际夜空
+await page.evaluate(() => document.querySelector('#b-home').click()); await page.waitForTimeout(400);
+for (let k = 0; k < 3; k++) { await page.click('#b-skin'); await page.waitForTimeout(150); }
+await page.evaluate(() => { window.__game.startStation(0); const { P } = window.__game.state(); P.ri = 1; window.__game.nextRound(); }); await page.waitForTimeout(1900); await shot(page, 'night');
+// 家长页
+const p2 = await open(1024, 768, base); await p2.click('#h-parents'); await p2.waitForTimeout(400); await shot(p2, 'parents');
+await browser.close(); server.close();
+try { execFileSync('python3', ['-c', `
+from PIL import Image; import glob, os
+for f in glob.glob(r'${docs}/*.png'):
+    Image.open(f).convert('RGB').save(f[:-4] + '.jpg', quality=86, optimize=True); os.remove(f)
+`]); console.log('docs/ 里的截图换好了'); } catch (e) { console.log('没有 Pillow，留下了 png'); }

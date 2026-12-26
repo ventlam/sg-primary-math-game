@@ -31,6 +31,7 @@ export function defs() {
   <linearGradient id="gpl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE3BD"/><stop offset="1" stop-color="#FFA5C0"/></linearGradient>
   <linearGradient id="gplat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${T.plat1}"/><stop offset="1" stop-color="${T.plat2}"/></linearGradient>
   <clipPath id="cpl"><circle cx="0" cy="0" r="190"/></clipPath>
+  <linearGradient id="gcard" x1="0" y1="0" x2="0" y2="1"><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#E6EAFF"/></linearGradient>
   <radialGradient id="gn1"><stop offset="0" stop-color="${T.id === 'night' ? '#FF7AC8' : '#FFB6DC'}" stop-opacity="${T.id === 'night' ? 0.5 : 0.42}"/><stop offset="1" stop-color="#FFB6DC" stop-opacity="0"/></radialGradient><radialGradient id="gn2"><stop offset="0" stop-color="${T.id === 'night' ? '#5CE6FF' : '#8FF0FF'}" stop-opacity=".4"/><stop offset="1" stop-color="#8FF0FF" stop-opacity="0"/></radialGradient>
   <radialGradient id="gsun"><stop offset="0" stop-color="#FFF7CF" stop-opacity=".75"/><stop offset="1" stop-color="#FFF7CF" stop-opacity="0"/></radialGradient>`;
 }
@@ -60,8 +61,8 @@ export function blob(cx, cy, r, i, o = {}) {
 }
 // 小号乘客，画在十人小队和分组里
 export function mini(cx, cy, r, i) {
-  const c = BLOB[mix(i)];
-  return `<rect x="${cx - r}" y="${cy - r * 0.95}" width="${r * 2}" height="${r * 1.9}" rx="${r * 0.86}" fill="${c}"/><circle cx="${cx - r * 0.36}" cy="${cy - r * 0.1}" r="${r * 0.28}" fill="#fff"/><circle cx="${cx + r * 0.36}" cy="${cy - r * 0.1}" r="${r * 0.28}" fill="#fff"/><circle cx="${cx - r * 0.3}" cy="${cy - r * 0.06}" r="${r * 0.15}" fill="${INK}"/><circle cx="${cx + r * 0.42}" cy="${cy - r * 0.06}" r="${r * 0.15}" fill="${INK}"/>`;
+  const c = BLOB[mix(i)], d = BLOB_D[mix(i)];
+  return `<rect x="${cx - r}" y="${cy - r * 0.95}" width="${r * 2}" height="${r * 1.9}" rx="${r * 0.86}" fill="${d}"/><rect x="${cx - r}" y="${cy - r * 0.95}" width="${r * 2}" height="${r * 1.74}" rx="${r * 0.86}" fill="${c}"/><circle cx="${cx - r * 0.36}" cy="${cy - r * 0.1}" r="${r * 0.28}" fill="#fff"/><circle cx="${cx + r * 0.36}" cy="${cy - r * 0.1}" r="${r * 0.28}" fill="#fff"/><circle cx="${cx - r * 0.3}" cy="${cy - r * 0.06}" r="${r * 0.15}" fill="${INK}"/><circle cx="${cx + r * 0.42}" cy="${cy - r * 0.06}" r="${r * 0.15}" fill="${INK}"/>`;
 }
 
 // 一节车厢：十个座，上下各五个。filled 是坐了几位，从左上开始坐
@@ -133,7 +134,7 @@ export function sparkle(x, y, z, cls = 'tw') { return `<path class="${cls}" tran
 export function star(cx, cy, r, fill = '#FFC233') {
   let d = '';
   for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, q = k % 2 ? r * 0.48 : r; d += (k ? 'L' : 'M') + (cx + Math.cos(a) * q).toFixed(1) + ' ' + (cy + Math.sin(a) * q).toFixed(1); }
-  return `<path d="${d}z" fill="${fill}" stroke="#F59B0B" stroke-width="${r * 0.12}" stroke-linejoin="round"/>`;
+  return `<path d="${d}z" transform="translate(0 ${(r * 0.09).toFixed(1)})" fill="#1b2163" stroke="#1b2163" stroke-opacity=".18" fill-opacity=".18" stroke-width="${r * 0.12}" stroke-linejoin="round"/><path d="${d}z" fill="${fill}" stroke="#F59B0B" stroke-width="${r * 0.12}" stroke-linejoin="round"/><path d="M${(cx - r * 0.1).toFixed(1)} ${(cy - r * 0.72).toFixed(1)}L${(cx - r * 0.2).toFixed(1)} ${(cy - r * 0.46).toFixed(1)}" stroke="#fff" stroke-width="${(r * 0.08).toFixed(1)}" stroke-linecap="round" opacity=".7"/>`;
 }
 function cloud(x, y, s, o = 1) {
   return `<g transform="translate(${x} ${y}) scale(${s})" opacity="${o}"><circle cx="0" cy="0" r="46" fill="#fff"/><circle cx="56" cy="-22" r="60" fill="#fff"/><circle cx="124" cy="0" r="50" fill="#fff"/><circle cx="176" cy="14" r="34" fill="#fff"/><rect x="-46" y="0" width="256" height="48" rx="24" fill="#fff"/><rect x="-30" y="30" width="224" height="18" rx="9" fill="#BFD2FF" opacity=".55"/></g>`;
@@ -190,7 +191,7 @@ export function backdrop(calm) {
   s += `<ellipse cx="800" cy="720" rx="980" ry="230" fill="none" stroke="${night ? '#63F0FF' : '#fff'}" stroke-width="7" opacity="${night ? 0.35 : 0.55}"/>`;
   if (!night) { const r = rnd(23); for (let k = 0; k < 70; k++) { const x = r() * 4000 - 1200, y = r() * 900 - 420; s += `<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${(2 + r() * 2.6).toFixed(1)}" fill="#fff" opacity="${(0.45 + r() * 0.4).toFixed(2)}"/>`; } }
   s += planets(calm, night ? '#FFE9C9' : '#FFF4E0');
-  if (!night) s += `<g class="drift b"><g transform="translate(${calm ? 760 : 900} ${calm ? 150 : 120}) rotate(-12)"><path d="M-150 0h96" stroke="#fff" stroke-width="10" stroke-linecap="round" opacity=".55"/><path d="M-110 16h60" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".4"/><path d="M-44 -18H10C40 -18 58 -6 66 0C58 6 40 18 10 18H-44z" fill="#fff" stroke="${T.frame}" stroke-width="4"/><path d="M-44 -18l-18 -16h26l16 16zM-44 18l-18 16h26l16 -16z" fill="#FF8FB8" stroke="${T.frame}" stroke-width="4" stroke-linejoin="round"/><circle cx="22" cy="0" r="9" fill="#7FD6FF" stroke="${T.frame}" stroke-width="3"/></g></g>`;
+  if (!night) s += `<g class="drift b"><g transform="translate(${calm ? 1130 : 900} ${calm ? 196 : 120}) rotate(-12) scale(${calm ? 0.62 : 1})" opacity="${calm ? 0.85 : 1}"><path d="M-150 0h96" stroke="#fff" stroke-width="10" stroke-linecap="round" opacity=".55"/><path d="M-110 16h60" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".4"/><path d="M-44 -18H10C40 -18 58 -6 66 0C58 6 40 18 10 18H-44z" fill="#fff" stroke="${T.frame}" stroke-width="4"/><path d="M-44 -18l-18 -16h26l16 16zM-44 18l-18 16h26l16 -16z" fill="#FF8FB8" stroke="${T.frame}" stroke-width="4" stroke-linejoin="round"/><circle cx="22" cy="0" r="9" fill="#7FD6FF" stroke="${T.frame}" stroke-width="3"/></g></g>`;
   if (night) s += `<g class="drift"><rect x="560" y="200" width="54" height="22" rx="11" fill="#fff"/><rect x="620" y="200" width="54" height="22" rx="11" fill="#2FD3B0"/><rect x="505" y="208" width="46" height="6" rx="3" fill="#63F0FF" opacity=".6"/></g>`;
   else s += `<g class="drift">${cloud(560, 190, 0.55, 0.75)}${cloud(1090, 420, 0.5, 0.6)}</g><g class="drift b">${cloud(250, 400, 0.5, 0.6)}</g>`;
   return s;
@@ -228,13 +229,13 @@ export function platform(y) {
   return `<rect x="${WX}" y="${y}" width="${WW}" height="${1000 - y}" fill="url(#gplat)"/>${seams(y)}<rect x="${WX}" y="${y}" width="${WW}" height="10" fill="#fff" opacity="${T.platTop}"/><rect x="${WX}" y="${y}" width="${WW}" height="4" fill="${T.edge}"/><rect x="${WX}" y="${y + 10}" width="${WW}" height="9" fill="${T.edge}" opacity=".28"/><path d="M${30 - 74 * 19} ${y + 30}H${WX + WW}" stroke="${T.rail}" stroke-width="9" stroke-linecap="round" stroke-dasharray="44 30" opacity=".8"/>`;
 }
 // 一块没有虚线的地面，数轴站用
-export function ground(y) { return `<rect x="${WX}" y="${y}" width="${WW}" height="${1000 - y}" fill="url(#gplat)"/><rect x="${WX}" y="${y}" width="${WW}" height="8" fill="#fff" opacity="${T.platTop}"/><rect x="${WX}" y="${y}" width="${WW}" height="4" fill="${T.edge}"/>`; }
+export function ground(y) { return `<rect x="${WX}" y="${y}" width="${WW}" height="${1000 - y}" fill="url(#gplat)"/><rect x="${WX}" y="${y}" width="${WW}" height="8" fill="#fff" opacity="${T.platTop}"/><rect x="${WX}" y="${y}" width="${WW}" height="4" fill="${T.edge}"/><rect x="${WX}" y="${y + 8}" width="${WW}" height="9" fill="${T.edge}" opacity=".28"/><rect x="${WX}" y="${y + 150}" width="${WW}" height="3" fill="${T.edge}" opacity=".35"/>`; }
 export function signBoard(x, y, text, z = 1) {
-  return `<g transform="translate(${x} ${y}) scale(${z})"><rect x="-108" y="-96" width="216" height="192" rx="46" fill="${T.led}" opacity=".45"/><rect x="-102" y="-90" width="204" height="180" rx="42" fill="${T.sign}" stroke="${T.led}" stroke-width="6"/><text x="0" y="44" text-anchor="middle" font-family="${NUM}" font-size="${String(text).length > 2 ? 92 : 124}" font-weight="800" fill="#fff">${text}</text></g>`;
+  return `<g transform="translate(${x} ${y}) scale(${z})"><rect x="-108" y="-96" width="216" height="192" rx="46" fill="${T.led}" opacity=".45"/><rect x="-102" y="-78" width="204" height="180" rx="42" fill="${T.dark}" opacity=".5"/><rect x="-102" y="-90" width="204" height="180" rx="42" fill="${T.sign}" stroke="${T.led}" stroke-width="6"/><path d="M-70 -68H40" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".28"/><text x="0" y="44" text-anchor="middle" font-family="${NUM}" font-size="${String(text).length > 2 ? 92 : 124}" font-weight="800" fill="#fff">${text}</text></g>`;
 }
 // 十人小队：十个小乘客排成两排，坐在一个圆角的小台子上
 export function pod(x, y, base, badge) {
-  let s = `<g transform="translate(${x} ${y})"><rect x="-112" y="-62" width="224" height="130" rx="40" fill="#fff" stroke="${T.frame}" stroke-width="7"/>`;
+  let s = `<g transform="translate(${x} ${y})"><rect x="-112" y="-62" width="224" height="130" rx="40" fill="${T.frame}" stroke="${T.frame}" stroke-width="7" opacity=".4" transform="translate(0 10)"/><rect x="-112" y="-62" width="224" height="130" rx="40" fill="url(#gcard)" stroke="${T.frame}" stroke-width="7"/>`;
   for (let i = 0; i < 10; i++) s += mini(-80 + (i % 5) * 40, -24 + (i < 5 ? 0 : 50), 17, base + i);
   if (badge) s += `<circle cx="96" cy="-56" r="34" fill="${T.sign}"/><text x="96" y="-40" text-anchor="middle" font-family="${NUM}" font-size="42" font-weight="800" fill="#fff">10</text>`;
   return s + `</g>`;
@@ -242,7 +243,7 @@ export function pod(x, y, base, badge) {
 // 一队乘客：n 个，五个一排，带数字牌
 export function group(x, y, n, base, showNum, hi) {
   const rows = Math.ceil(n / 5), w = 250, h = 56 + rows * 50;
-  let s = `<g transform="translate(${x} ${y})"><rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="36" fill="#fff" stroke="${hi ? '#FFC233' : T.frame}" stroke-width="${hi ? 12 : 7}"/>`;
+  let s = `<g transform="translate(${x} ${y})"><rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="36" fill="${hi ? '#FFC233' : T.frame}" stroke="${hi ? '#FFC233' : T.frame}" stroke-width="${hi ? 12 : 7}" opacity=".4" transform="translate(0 10)"/><rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="36" fill="url(#gcard)" stroke="${hi ? '#FFC233' : T.frame}" stroke-width="${hi ? 12 : 7}"/>`;
   for (let i = 0; i < n; i++) s += mini(-88 + (i % 5) * 44, -h / 2 + 52 + Math.floor(i / 5) * 50, 19, base + i);
   if (showNum) s += `<circle cx="${w / 2 - 10}" cy="${-h / 2 + 4}" r="38" fill="${T.sign}"/><text x="${w / 2 - 10}" y="${-h / 2 + 21}" text-anchor="middle" font-family="${NUM}" font-size="${n > 9 ? 40 : 48}" font-weight="800" fill="#fff">${n}</text>`;
   return s + `</g>`;
