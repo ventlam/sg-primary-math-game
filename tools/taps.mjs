@@ -34,12 +34,19 @@ for (let i = +(process.env.FROM || 0); i < 44; i++) {   // FROM=35 只点后面�
       for (const d of String(sp.ans)) { const c = await centre('key', d); await tapAt(c.x, c.y); await page.waitForTimeout(120); }
       const mid = await state(); const c = await centre('key', -2); await tapAt(c.x, c.y); await page.waitForTimeout(250);
       note('pad', mid.val === String(sp.ans) && (await state()).done, `站${i + 1} 按出来的是 ${mid.val}，要的是 ${sp.ans}`);
+    } else if (st.kind === 'build') {
+      // 上 12 位（多的时候 42 位），点一下坐在最里面的一位，再点一下“−10”
+      const total = () => page.evaluate(() => window.__game.state().P.r.total), big = sp.n > 40 ? 4 : 1;
+      await page.evaluate((big) => { const b = document.querySelectorAll('#acts .act'); for (let k = 0; k < big; k++) b[0].click(); b[1].click(); b[1].click(); }, big); await page.waitForTimeout(150); const n0 = await total();
+      const c = await centre('off', 1); await tapAt(c.x, c.y); await page.waitForTimeout(150); const n1 = await total();
+      const d = await centre('off10', big - 1); if (d) await tapAt(d.x, d.y); await page.waitForTimeout(150); const n2 = await total();
+      note(sp.n > 40 ? '小车厢下车' : '下车', n1 === n0 - 1 && n2 === n1 - 10 && d.in, `站${i + 1} ${n0} → ${n1} → ${n2}${d && d.in ? '' : ' −10 在窗口外'}`);
     } else if (st.kind === 'adj') {
       // 照牌子上下车：下面的按钮按坐标真的点，十位十位、一位一位，再点发车
       const btn = (k) => page.evaluate((k) => { const e = document.querySelectorAll('#acts .act')[k]; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, k);
       for (let q = 0; q < Math.floor(sp.b / 10); q++) { const c = await btn(0); await tapAt(c.x, c.y); await page.waitForTimeout(90); }
       for (let q = 0; q < sp.b % 10; q++) { const c = await btn(1); await tapAt(c.x, c.y); await page.waitForTimeout(90); }
-      const c = await btn(3); await tapAt(c.x, c.y); await page.waitForTimeout(250);
+      const c = await btn(4); await tapAt(c.x, c.y); await page.waitForTimeout(250);
       note('adj', (await state()).phase === 'ask', `站${i + 1} ${sp.show} 按完没到问答`);
     } else if (st.kind === 'clock') {
       // 拨钟：下面的按钮按坐标真的点，最后点发车
@@ -53,9 +60,10 @@ for (let i = +(process.env.FROM || 0); i < 44; i++) {   // FROM=35 只点后面�
       note('clock', (await state()).done, `站${i + 1} ${sp.show} 拨完没有发车`);
     } else if (st.kind === 'pay') {
       // 付钱：钱包里的钱按坐标真的点，再点付钱
+      { const c = await centre('coin', 0); await tapAt(c.x, c.y); await page.waitForTimeout(150); const n = () => page.evaluate(() => window.__game.state().P.r.put.length), had = await n(), b = await centre('back', 0); if (b) await tapAt(b.x, b.y); await page.waitForTimeout(150); note('拿回钱', had === 1 && await n() === 0, `站${i + 1} 点台子上的钱没有拿回来`); }
       let left = sp.ans, miss = false; const den = sp.den.slice().sort((x, y) => y - x);
       for (const v of den) while (left >= v) { const c = await centre('coin', sp.den.indexOf(v)); if (!c || !c.in) miss = true; if (c) await tapAt(c.x, c.y); left -= v; await page.waitForTimeout(110); }
-      const c = await page.evaluate(() => { const e = document.querySelectorAll('#acts .act')[1]; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+      const c = await page.evaluate(() => { const e = document.querySelectorAll('#acts .act')[2]; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
       await tapAt(c.x, c.y); await page.waitForTimeout(250);
       note('pay', (await state()).done && !miss, `站${i + 1} ${sp.show} 点完钱没有付成${miss ? '，有的钱在窗口外' : ''}`);
     } else if (st.kind === 'count' && st.phase === 'load') {

@@ -27,8 +27,8 @@ async function solve(page, wrongFirst) {
   const clickAct = async (sel) => { const h = await page.$(sel); if (h) await h.click({ force: true }); };
   const choose = async (v) => { const st = await page.evaluate((v) => { const b = document.querySelector(`#acts .choice[data-v="${v}"]`); if (!b) return 'missing'; if (b.disabled) return 'disabled'; b.click(); return 'ok'; }, v); if (st !== 'ok') console.log('  choose', v, st, info.kind, info.phase, JSON.stringify(sp.opts)); };
   if (info.kind === 'count') { if (info.phase === 'load') { const hs = await page.$$('#world [data-act]'); for (const h of hs) { await h.click({ force: true }).catch(() => {}); await page.waitForTimeout(30); } const left = await page.$$('#world [data-act]'); for (const h of left) await h.click({ force: true }).catch(() => {}); } else { if (wrongFirst) { const w = sp.opts.find((x) => x !== sp.ans); await choose(w); await page.waitForTimeout(100); } await choose(sp.ans); } }
-  else if (info.kind === 'build') { const t = Math.floor(sp.n / 10), u = sp.n % 10; const bs = (await page.$$('#acts .act')).map((h) => ({ click: () => h.evaluate((b) => { if (!b.disabled) b.click(); }) })); if (wrongFirst) { await bs[3].click(); await page.waitForTimeout(100); } for (let k = 0; k < t; k++) await bs[0].click(); for (let k = 0; k < u; k++) await bs[1].click(); await bs[3].click(); }
-  else if (info.kind === 'adj') { if (info.phase === 'move') { const bs = (await page.$$('#acts .act')).map((h) => ({ click: () => h.evaluate((b) => { if (!b.disabled) b.click(); }) })); if (wrongFirst) { await bs[3].click(); await page.waitForTimeout(100); } for (let k = 0; k < Math.floor(sp.b / 10); k++) await bs[0].click(); for (let k = 0; k < sp.b % 10; k++) await bs[1].click(); await bs[3].click(); } else { if (wrongFirst) { await choose(sp.opts.find((x) => x !== sp.ans)); await page.waitForTimeout(100); } await choose(sp.ans); } }
+  else if (info.kind === 'build') { const t = Math.floor(sp.n / 10), u = sp.n % 10; const bs = (await page.$$('#acts .act')).map((h) => ({ click: () => h.evaluate((b) => { if (!b.disabled) b.click(); }) })); if (wrongFirst) { await bs[4].click(); await page.waitForTimeout(100); } for (let k = 0; k < t; k++) await bs[0].click(); for (let k = 0; k < u; k++) await bs[1].click(); await bs[4].click(); }
+  else if (info.kind === 'adj') { if (info.phase === 'move') { const bs = (await page.$$('#acts .act')).map((h) => ({ click: () => h.evaluate((b) => { if (!b.disabled) b.click(); }) })); if (wrongFirst) { await bs[4].click(); await page.waitForTimeout(100); } for (let k = 0; k < Math.floor(sp.b / 10); k++) await bs[0].click(); for (let k = 0; k < sp.b % 10; k++) await bs[1].click(); await bs[4].click(); } else { if (wrongFirst) { await choose(sp.opts.find((x) => x !== sp.ans)); await page.waitForTimeout(100); } await choose(sp.ans); } }
   else if (info.kind === 'clock') {   // 拨钟：先按小时，再按半小时、五分钟，最后发车
     if (info.phase !== 'move') await choose(sp.ans);
     else {
@@ -46,11 +46,11 @@ async function solve(page, wrongFirst) {
     else {
       const press = (k) => page.evaluate((k) => { const e = document.querySelectorAll('#acts .act')[k]; if (e && !e.disabled) e.click(); }, k);
       const coin = (k) => page.evaluate((k) => { const g = document.querySelector(`#world [data-act="coin"][data-k="${k}"]`); if (g) g.dispatchEvent(new MouseEvent('click', { bubbles: true })); }, k);
-      if (wrongFirst) { await press(1); await page.waitForTimeout(100); }
-      for (let k = 0; k < (info.put || []).length; k++) await press(0);
+      if (wrongFirst) { await press(2); await page.waitForTimeout(100); }
+      if ((info.put || []).length) await press(1);
       let left = sp.ans; const den = sp.den.slice().sort((x, y) => y - x);
       for (const v of den) while (left >= v) { await coin(sp.den.indexOf(v)); left -= v; await page.waitForTimeout(30); }
-      await press(1);
+      await press(2);
     }
   }
   else if (info.kind === 'hop') { let d = sp.b - sp.a; const bs = (await page.$$('#acts .act')).map((h) => ({ click: () => h.evaluate((b) => { if (!b.disabled) b.click(); }) })); while (d >= 10) { await bs[0].click(); await page.waitForTimeout(60); d -= 10; } while (d > 0) { await bs[1].click(); await page.waitForTimeout(60); d--; } }

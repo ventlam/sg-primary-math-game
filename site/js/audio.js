@@ -53,6 +53,9 @@ export function sfx(name) {
   else if (name === 'hop10') { tone(294, t, 0.12, 'triangle', 0.3); tone(440, t + 0.1, 0.12, 'triangle', 0.3); tone(659, t + 0.2, 0.2, 'triangle', 0.3); }
   else if (name === 'star') { tone(1319, t, 0.1, 'sine', 0.25); tone(1760, t + 0.06, 0.16, 'sine', 0.22); }
   else if (name === 'express') { for (let i = 0; i < 12; i++) tone(392 * Math.pow(2, i / 6), t + i * 0.06, 0.2, 'sawtooth', 0.12); }
+  else if (name === 'eat') { [0, 0.13, 0.26].forEach((d) => tone(420 + Math.random() * 60, t + d, 0.07, 'square', 0.1)); tone(880, t + 0.42, 0.16, 'sine', 0.2); }
+  else if (name === 'giggle') { [988, 1175, 1047, 1319].forEach((f, i) => tone(f, t + i * 0.07, 0.09, 'sine', 0.2)); }
+  else if (name === 'grow') { for (let i = 0; i < 9; i++) tone(440 * Math.pow(2, i / 7), t + i * 0.07, 0.2, 'triangle', 0.22); [1047, 1319, 1568].forEach((f) => tone(f, t + 0.72, 0.6, 'triangle', 0.2)); }
   else if (name === 'win') { [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, t + i * 0.12, 0.26, 'triangle', 0.3)); }
 }
 /* 中文语音：一句一段，按句子的文字去找 */
@@ -82,8 +85,11 @@ function duck(on) {
   musicGain.gain.cancelScheduledValues(ctx.currentTime);
   musicGain.gain.setTargetAtTime(on ? 0.16 : 0.5, ctx.currentTime, 0.12);
 }
+let saying = false;
+// 有没有话正在念，或者等着念
+export const talking = () => saying || !!wait || !!(window.speechSynthesis && window.speechSynthesis.speaking);
 async function playClips(parts) {
-  const my = ++vtok; duck(true);
+  const my = ++vtok; saying = true; duck(true);
   for (const p of parts) {
     const b = await buffer(p);
     if (my !== vtok) return;
@@ -93,7 +99,7 @@ async function playClips(parts) {
     await new Promise((res) => setTimeout(res, 150));
     if (my !== vtok) return;
   }
-  vsrc = null; duck(false);
+  vsrc = null; saying = false; duck(false);
 }
 function device(text, lang) {
   try {
@@ -112,7 +118,7 @@ export function speak(text, lang) {
   device(text, lang);
 }
 export function hush() {
-  vtok++;
+  vtok++; saying = false; wait = null;
   if (vsrc) { try { vsrc.stop(); } catch (e) { /* */ } vsrc = null; }
   duck(false);
   try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) { /* */ }

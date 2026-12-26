@@ -20,6 +20,8 @@ STATIONS.forEach((st, si) => {
       // 带单位的答案（几点、多少钱）念的是“是 3:30。”“是 25 元。”
       const isA = () => (sp.unit ? chk('isV', { v: fmt(sp.ans, sp.unit) }) : chk('isN', { n: sp.ans }));
       if (sp.ans != null && !sp.unit) chk('wrong3', { n: sp.ans });
+      if (!sp.unit) for (const v of sp.opts || []) { n++; const q = v + (LANG === 'zh' ? '。' : '.'); if (!have.has(q)) miss.set(q, 'opts'); }   // 停在选项上念的数
+      if (sp.unit) for (const v of [...(sp.face ? [] : sp.opts || []), ...(sp.den || [])]) chk('isV', { v: fmt(v, sp.unit) });   // 鼠标停在选项、钱包里的钱上念的
       if (sp.kind === 'clock') { for (const k of ['clkSet', 'clkNo', 'clkHelp', 'clkAsk', 'think']) chk(k); isA(); }
       else if (sp.kind === 'pay') { for (const k of ['paySet', 'payLess', 'payMore', 'payFull', 'payHelp', 'payAsk', 'think']) chk(k); isA(); }
       if (sp.kind === 'clock' || sp.kind === 'pay') { /* 上面查过了 */ }

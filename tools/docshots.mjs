@@ -8,13 +8,16 @@ const server = http.createServer((req, res) => { const f = path.join(root, req.u
 const browser = await pw.launch({ args: chromium.args, executablePath: await chromium.executablePath(), headless: true });
 const open = async (w, h, save) => { const page = await (await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1 })).newPage(); await page.goto(`http://localhost:${server.address().port}/`); await page.waitForTimeout(600); await page.evaluate((save) => localStorage.setItem('number-train-v1', JSON.stringify(save)), save); await page.reload(); await page.waitForTimeout(700); return page; };
 const st = {}; [[0, 3, 6, 6, 3, 3], [1, 2, 5, 6, 2, 3], [2, 2, 4, 6, 2, 2], [3, 1, 6, 6, 3, 3], [4, 1, 8, 10, 2, 2], [5, 2, 5, 6, 2, 3], [6, 1, 4, 6, 2, 2]].forEach(([i, plays, first, total, lvl, best]) => { st[i] = { plays, first, total, lvl, best }; });
-const base = { music: false, voice: false, stars: 46, open: 8, st, mist: [{ s: 6, q: '27 − 4', a: '24', d: 1 }, { s: 5, q: '26 + 3', a: '28', d: 1 }, { s: 2, q: '8 → 28', a: '26', d: 1 }] };
+const base = { music: false, voice: false, podTaps: 5, pet: 'dragon', pets: { dragon: 12 }, items: ['cap'], wear: ['cap'], stars: 46, open: 8, st, mist: [{ s: 6, q: '27 − 4', a: '24', d: 1 }, { s: 5, q: '26 + 3', a: '28', d: 1 }, { s: 2, q: '8 → 28', a: '26', d: 1 }] };
 const page = await open(1280, 800, { ...base, unlockAll: true });
 const shot = async (p, name) => { await p.screenshot({ path: path.join(docs, name + '.png') }); };
 // 一直出题，直到出到想要的玩法
 const round = async (p, i, kind, lvl) => { for (let k = 0; k < 40; k++) { const got = await p.evaluate(([i, k, lvl]) => { window.__game.startStation(i); const { P } = window.__game.state(); if (lvl) P.lvl = lvl; P.ri = 1 + (k % 5); window.__game.nextRound(); return window.__game.state().P.r.spec.kind; }, [i, k, lvl]); if (got === kind) { await p.waitForTimeout(2100); return true; } } console.log('没出到', kind, '站', i + 1); return false; };
 const tap = (p, act, k) => p.evaluate(([act, k]) => { const g = document.querySelector(`#world [data-act="${act}"][data-k="${k}"]`); if (g) g.dispatchEvent(new MouseEvent('click', { bubbles: true })); }, [act, k]);
 { const p0 = await open(1280, 800, base); await shot(p0, 'home'); await p0.close(); }   // 首页用没有全部打开的进度截，停在第一页
+// 小伙伴的家、到站页
+await page.evaluate(() => document.querySelector('#h-garage').click()); await page.waitForTimeout(600); await shot(page, 'buddy'); await page.evaluate(() => document.querySelector('#g-close').click());
+await page.evaluate(() => { window.__game.startStation(7); const { P, S } = window.__game.state(); S.stars += 9; P.first = P.n - 1; P.marks = Array.from({ length: P.n }, (_, k) => k !== 3); P.ri = P.n; window.__game.nextRound(); }); await page.waitForTimeout(1700); await shot(page, 'result');
 if (await round(page, 14, 'share')) { for (const k of [0, 1, 2, 0, 1]) { await tap(page, 'car', k); await page.waitForTimeout(250); } await page.waitForTimeout(500); await shot(page, 'share'); }
 if (await round(page, 17, 'paint')) { await tap(page, 'part', 0); await page.waitForTimeout(500); await shot(page, 'paint'); }
 if (await round(page, 5, 'pad', 3)) await shot(page, 'pad');
