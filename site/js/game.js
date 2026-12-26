@@ -1,4 +1,4 @@
-import { T, SKIN_IDS, setSkin, TRAINS, NUM, INK, BLOB, BLOB_D, defs, blob, mini, train, engine, carriage, backdrop, rail, platform, ground, signBoard, pod, group, star, sparkle } from './art.js';
+import { T, SKIN_IDS, setSkin, TRAINS, NUM, INK, BLOB, BLOB_D, defs, blob, mini, train, engine, carriage, backdrop, rail, platform, station, ground, signBoard, pod, group, star, sparkle } from './art.js';
 import { STR, tr } from './i18n.js';
 import * as A from './audio.js';
 import { STATIONS, R, options } from './levels.js';
@@ -113,8 +113,8 @@ function waitingRow(items) { // items: {w, svg(x), act, k, gone}
   for (const it of items) { const cx = x + it.w / 2; if (!it.gone) s += `<g class="tap" data-act="${it.act}" data-k="${it.k}"><g class="bob" style="animation-delay:${(it.k % 5) * 0.13}s">${it.svg(cx)}</g>${hit(x, WAIT_Y - 110, it.w, 220)}</g>`; x += it.w; }
   return s;
 }
-const base = () => rail(600) + platform(640);
-const numCard = (text, y) => `<g transform="translate(800 ${y}) scale(${Math.min(1, 1420 / (text.length * 62 + 180)).toFixed(3)})"><rect x="${-(text.length * 31 + 90)}" y="-82" width="${text.length * 62 + 180}" height="140" rx="60" fill="#fff" stroke="${T.frame}" stroke-width="8"/><text x="0" y="24" text-anchor="middle" font-family="${NUM}" font-size="104" font-weight="800" fill="#232A7A">${text}</text></g>`;
+const base = () => station(600);
+const numCard = (text, y) => `<g transform="translate(800 ${y}) scale(${Math.min(1, 1420 / (text.length * 62 + 180)).toFixed(3)})"><rect x="${-(text.length * 31 + 90)}" y="-82" width="${text.length * 62 + 180}" height="140" rx="60" fill="${T.frame}" stroke="${T.frame}" stroke-width="8" opacity=".4" transform="translate(0 10)"/><rect x="${-(text.length * 31 + 90)}" y="-82" width="${text.length * 62 + 180}" height="140" rx="60" fill="url(#gcard)" stroke="${T.frame}" stroke-width="8"/><text x="0" y="24" text-anchor="middle" font-family="${NUM}" font-size="104" font-weight="800" fill="#232A7A">${text}</text></g>`;
 // 新玩法里答错一次：先说再想一想，第二次起把答案圈出来、念出来
 function oops(r, wrong) { miss(wrong); if (r.tries >= 2) { r.reveal = true; say('isN', { n: r.spec.ans }); } else say('think'); }
 // 新几站里答选择题：答错先说再想一想，第二次起把答案念出来、圈出来
@@ -128,10 +128,10 @@ function pickAns(v, btn) {
 const boxW = (cap) => (cap <= 3 ? cap : Math.ceil(cap / 2)) * 46 + 40;
 const boxH = (cap) => (cap <= 3 ? 1 : 2) * 52 + 40;
 const boxY = (cap, rail0 = 600) => rail0 - 19 - boxH(cap) / 2;
-const high = () => rail(470) + platform(510);   // 站台上要站很多人的时候，把轨道抬高一点
+const high = () => station(470);   // 站台上要站很多人的时候，把轨道抬高一点
 function box(x, cap, n, base0, o = {}) {
   const per = cap <= 3 ? cap : Math.ceil(cap / 2), w = boxW(cap), h = boxH(cap);
-  let s = `<g transform="translate(${x} ${boxY(cap, o.rail)})"><rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="32" fill="#fff" stroke="${o.hi ? '#FFC233' : o.bad ? '#FF8FB8' : T.frame}" stroke-width="${o.hi || o.bad ? 12 : 7}"/>`;
+  let s = `<g transform="translate(${x} ${boxY(cap, o.rail)})"><rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="32" fill="${o.hi ? '#FFC233' : o.bad ? '#FF8FB8' : T.frame}" stroke="${o.hi ? '#FFC233' : o.bad ? '#FF8FB8' : T.frame}" stroke-width="${o.hi || o.bad ? 12 : 7}" opacity=".4" transform="translate(0 10)"/><rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="32" fill="url(#gcard)" stroke="${o.hi ? '#FFC233' : o.bad ? '#FF8FB8' : T.frame}" stroke-width="${o.hi || o.bad ? 12 : 7}"/>`;
   for (let i = 0; i < cap; i++) { const cx = -((per - 1) * 46) / 2 + (i % per) * 46, cy = -h / 2 + 46 + Math.floor(i / per) * 52; s += i < n ? mini(cx, cy, 19, base0 + i) : `<circle cx="${cx}" cy="${cy}" r="16" fill="${T.shade}"/>`; }
   s += `<circle cx="${-w / 2 + 30}" cy="${h / 2 + 4}" r="15" fill="${T.dark}"/><circle cx="${w / 2 - 30}" cy="${h / 2 + 4}" r="15" fill="${T.dark}"/>`;
   if (o.num != null) s += `<circle cx="${w / 2 - 6}" cy="${-h / 2 + 2}" r="36" fill="${T.sign}"/><text x="${w / 2 - 6}" y="${-h / 2 + 18}" text-anchor="middle" font-family="${NUM}" font-size="${o.num > 9 ? 38 : 46}" font-weight="800" fill="#fff">${o.num}</text>`;
@@ -201,7 +201,7 @@ const K = {
         s += `<text x="${X(n)}" y="${ten ? 790 : 706}" text-anchor="middle" font-family="${NUM}" font-size="${ten ? 58 : 21}" font-weight="800" fill="${ten ? T.ink : T.inkSoft}">${n}</text>`;
       }
       if (b != null) s += `<path d="M${X(b)} 630V356" stroke="${T.ink}" stroke-width="8" stroke-linecap="round"/>` + signBoard(X(b), 300, b, 0.62) + star(X(b), 196, 30);
-      s += `<g id="hoptrain" style="transform:translate(${X(a)}px,0px);transition:transform .38s cubic-bezier(.3,1.4,.5,1)"><g transform="translate(0 ${640 - 772 * 0.2}) scale(0.2)">${engine(skin(), -246, mood)}</g><rect x="-52" y="398" width="104" height="76" rx="38" fill="#fff" stroke="${T.sign}" stroke-width="6"/><text id="hopnum" x="0" y="454" text-anchor="middle" font-family="${NUM}" font-size="50" font-weight="800" fill="${T.sign}">${a}</text></g>`;
+      s += `<g id="hoptrain" style="transform:translate(${X(a)}px,0px);transition:transform .38s cubic-bezier(.3,1.4,.5,1)"><g transform="translate(0 ${640 - 772 * 0.2}) scale(0.2)">${engine(skin(), -246, mood)}</g><rect x="-52" y="398" width="104" height="76" rx="38" fill="${T.sign}" stroke="${T.sign}" stroke-width="6" opacity=".4" transform="translate(0 10)"/><rect x="-52" y="398" width="104" height="76" rx="38" fill="url(#gcard)" stroke="${T.sign}" stroke-width="6"/><text id="hopnum" x="0" y="454" text-anchor="middle" font-family="${NUM}" font-size="50" font-weight="800" fill="${T.sign}">${a}</text></g>`;
       return s;
     },
     draw(r) { el.world.innerHTML = this.line(r.pos, r.spec.b, r.mood); },
@@ -266,7 +266,7 @@ const K = {
     start(r) { const { a, b, op, tip } = r.spec; r.cars = Math.ceil(Math.max(a, r.spec.ans) / 10); r.shown = a; say(op === '+' ? 'factAdd' : 'factSub', { a, b }); if (tip) later(() => toast(t('factTip')), 500); choiceButtons(r.spec.opts, answer); },
     draw(r) {
       const { a, b, op } = r.spec, n = r.done ? r.spec.ans : a;
-      const card = `<g transform="translate(800 742)"><rect x="-330" y="-82" width="660" height="140" rx="60" fill="#fff" stroke="${T.frame}" stroke-width="8"/><text x="0" y="24" text-anchor="middle" font-family="${NUM}" font-size="112" font-weight="800" fill="${T.sign}">${a} ${op === '+' ? '+' : '−'} ${b} = ${r.done ? r.spec.ans : '?'}</text></g>`;
+      const card = `<g transform="translate(800 742)"><rect x="-330" y="-82" width="660" height="140" rx="60" fill="${T.frame}" stroke="${T.frame}" stroke-width="8" opacity=".4" transform="translate(0 10)"/><rect x="-330" y="-82" width="660" height="140" rx="60" fill="url(#gcard)" stroke="${T.frame}" stroke-width="8"/><text x="0" y="24" text-anchor="middle" font-family="${NUM}" font-size="112" font-weight="800" fill="${T.sign}">${a} ${op === '+' ? '+' : '−'} ${b} = ${r.done ? r.spec.ans : '?'}</text></g>`;
       el.world.innerHTML = base() + placeTrain(n, { fitCars: r.cars, cars: Math.max(1, Math.ceil(Math.max(n, 1) / 10)), labels: r.reveal, mood: r.mood, popFrom: r.done && op === '+' ? a : 999 }) + card;
     },
   },
@@ -294,9 +294,9 @@ const K = {
       let s = ground(600) + numCard(r.spec.card + ' = ' + (r.done ? r.spec.ans : '?'), 400), front = '';
       r.spec.opts.forEach((v, k) => {
         const x = 290 + k * 510, shut = r.out.includes(k), hintOn = r.reveal && v === r.spec.ans && !r.done;
-        s += `<g class="tap ${r.bad === k ? 'shake' : ''}" data-act="tun" data-k="${k}"><path d="M${x - 200} 960V770A200 200 0 0 1 ${x + 200} 770V960z" fill="${T.frame}"/><path d="M${x - 160} 960V772A160 160 0 0 1 ${x + 160} 772V960z" fill="${T.dark}"/>`;
+        s += `<g class="tap ${r.bad === k ? 'shake' : ''}" data-act="tun" data-k="${k}"><path d="M${x - 200} 960V770A200 200 0 0 1 ${x + 200} 770V960z" fill="${T.frame}"/><path d="M${x - 160} 960V772A160 160 0 0 1 ${x + 160} 772V960z" fill="${T.dark}" stroke="${T.dim}" stroke-width="8"/><ellipse cx="${x}" cy="960" rx="150" ry="70" fill="${T.led}" opacity=".16"/><path d="M${x - 78} 960L${x - 34} 820M${x + 78} 960L${x + 34} 820" stroke="${T.rail}" stroke-width="8" stroke-linecap="round" opacity=".6"/><path d="M${x - 180} 800V770A180 180 0 0 1 ${x - 96} 618" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" opacity=".28"/>`;
         if (shut) s += `<path d="M${x - 120} 790L${x + 120} 930M${x + 120} 790L${x - 120} 930" stroke="#FF8FB8" stroke-width="26" stroke-linecap="round"/>`;
-        s += `<rect x="${x - 105}" y="${560}" width="210" height="136" rx="46" fill="#fff" stroke="${hintOn ? '#FFC233' : T.frame}" stroke-width="${hintOn ? 16 : 8}"/><text x="${x}" y="664" text-anchor="middle" font-family="${NUM}" font-size="104" font-weight="800" fill="${shut ? '#B9BEDD' : T.sign}">${v}</text>${hit(x - 215, 545, 430, 420)}</g>`;
+        s += `<rect x="${x - 105}" y="${560}" width="210" height="136" rx="46" fill="${hintOn ? '#FFC233' : T.frame}" stroke="${hintOn ? '#FFC233' : T.frame}" stroke-width="${hintOn ? 16 : 8}" opacity=".4" transform="translate(0 10)"/><rect x="${x - 105}" y="${560}" width="210" height="136" rx="46" fill="url(#gcard)" stroke="${hintOn ? '#FFC233' : T.frame}" stroke-width="${hintOn ? 16 : 8}"/><text x="${x}" y="664" text-anchor="middle" font-family="${NUM}" font-size="104" font-weight="800" fill="${shut ? '#B9BEDD' : T.sign}">${v}</text>${hit(x - 215, 545, 430, 420)}</g>`;
         if (r.done && v === r.spec.ans) front = `<g class="trainwrap"><g class="pop"><g transform="translate(${x - 92} ${952 - 772 * 0.37}) scale(0.37)">${engine(skin(), 0, 'happy')}</g></g></g>`;
       });
       el.world.innerHTML = s + rail(944) + front;
@@ -329,7 +329,7 @@ const K = {
         s += `<g class="tap" data-act="box" data-k="${i}"><g ${on || r.phase !== 'count' ? '' : `class="bob" style="animation-delay:${i * 0.12}s"`}>${box(x0 + i * w, k, k, i * 10, { hi: on && !r.done, num })}</g>${hit(x0 + i * w - w / 2, 430, w, 190)}</g>`;
       }
       const sum = Array(shown).fill(k).join(' + ');
-      s += numCard(r.done ? sum + ' = ' + ans : shown === g ? sum + ' = ?' : shown ? sum : '?', 312);
+      s += numCard(r.done ? sum + ' = ' + ans : shown === g ? sum + ' = ?' : shown ? sum : '?', 328);
       el.world.innerHTML = s;
     },
     act(r, a, i) {
@@ -439,7 +439,7 @@ const K = {
       s += `<g class="trainwrap"><g transform="translate(16 ${452 - 772 * 0.26}) scale(0.26)">${engine(skin(), 0, r.mood)}</g></g>`;
       q.forEach((v, k) => {
         const x = 180 + k * w + w / 2;
-        if (k !== r.spec.gap || r.done) s += `<g class="${k === r.spec.gap ? 'pop' : ''}"><rect x="${x - w / 2 + 12}" y="486" width="${w - 24}" height="150" rx="34" fill="${k === r.spec.gap ? '#FFE9A8' : '#fff'}" stroke="${k === r.spec.gap ? '#E8C76A' : T.frame}" stroke-width="8"/><text x="${x}" y="598" text-anchor="middle" font-family="${NUM}" font-size="96" font-weight="800" fill="#232A7A">${v}</text></g>`;
+        if (k !== r.spec.gap || r.done) s += `<g class="${k === r.spec.gap ? 'pop' : ''}"><rect x="${x - w / 2 + 12}" y="496" width="${w - 24}" height="150" rx="34" fill="${k === r.spec.gap ? '#E8C76A' : T.frame}" opacity=".4"/><rect x="${x - w / 2 + 12}" y="486" width="${w - 24}" height="150" rx="34" fill="${k === r.spec.gap ? '#FFE9A8' : 'url(#gcard)'}" stroke="${k === r.spec.gap ? '#E8C76A' : T.frame}" stroke-width="8"/><text x="${x}" y="598" text-anchor="middle" font-family="${NUM}" font-size="96" font-weight="800" fill="#232A7A">${v}</text></g>`;
         else s += `<rect x="${x - w / 2 + 12}" y="486" width="${w - 24}" height="150" rx="34" fill="#fff" fill-opacity=".25" stroke="${T.ink}" stroke-width="8" stroke-dasharray="26 18"/><text x="${x}" y="598" text-anchor="middle" font-family="${NUM}" font-size="96" font-weight="800" fill="${T.ink}">?</text>`;
       });
       if (!r.done) r.spec.opts.forEach((v, k) => {
@@ -460,13 +460,13 @@ const K = {
       s += `<g fill="${T.ink}" stroke="${T.ink}"><circle cx="${x0 + 40}" cy="566" r="${ra}"/><path d="M${x0 + 100} 566H${x0 + n * w - 110}" stroke-width="8" stroke-linecap="round" stroke-dasharray="4 22"/><path d="M${x0 + n * w - 120} 546l26 20-26 20" fill="none" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${x0 + n * w - 40}" cy="566" r="${rb}"/></g>`;
       for (let k = 0; k < n; k++) {
         const x = x0 + k * w + w / 2, v = r.got[k];
-        if (v != null) s += `<g class="${k === r.got.length - 1 ? 'pop' : ''}"><rect x="${x - 135}" y="330" width="270" height="160" rx="46" fill="#fff" stroke="${T.frame}" stroke-width="8"/><text x="${x}" y="448" text-anchor="middle" font-family="${NUM}" font-size="108" font-weight="800" fill="#232A7A">${v}</text></g>`;
+        if (v != null) s += `<g class="${k === r.got.length - 1 ? 'pop' : ''}"><rect x="${x - 135}" y="330" width="270" height="160" rx="46" fill="${T.frame}" stroke="${T.frame}" stroke-width="8" opacity=".4" transform="translate(0 10)"/><rect x="${x - 135}" y="330" width="270" height="160" rx="46" fill="url(#gcard)" stroke="${T.frame}" stroke-width="8"/><text x="${x}" y="448" text-anchor="middle" font-family="${NUM}" font-size="108" font-weight="800" fill="#232A7A">${v}</text></g>`;
         else s += `<rect x="${x - 135}" y="330" width="270" height="160" rx="46" fill="#fff" fill-opacity=".25" stroke="${T.ink}" stroke-width="7" stroke-dasharray="24 18"/>`;
       }
       nums.forEach((v, k) => {
         if (r.got.includes(v)) return;
         const x = x0 + k * w + w / 2, c = BLOB[(k * 2) % 5];
-        s += `<g class="tap ${r.bad === k ? 'shake' : ''}" data-act="ord" data-k="${k}"><g class="bob" style="animation-delay:${k * 0.17}s"><rect x="${x - 125}" y="712" width="250" height="170" rx="50" fill="#fff" stroke="${c}" stroke-width="14"/><text x="${x}" y="836" text-anchor="middle" font-family="${NUM}" font-size="112" font-weight="800" fill="#232A7A">${v}</text></g>${hit(x - 155, 690, 310, 220)}</g>`;
+        s += `<g class="tap ${r.bad === k ? 'shake' : ''}" data-act="ord" data-k="${k}"><g class="bob" style="animation-delay:${k * 0.17}s"><rect x="${x - 125}" y="712" width="250" height="170" rx="50" fill="${c}" stroke="${c}" stroke-width="14" opacity=".4" transform="translate(0 10)"/><rect x="${x - 125}" y="712" width="250" height="170" rx="50" fill="url(#gcard)" stroke="${c}" stroke-width="14"/><text x="${x}" y="836" text-anchor="middle" font-family="${NUM}" font-size="112" font-weight="800" fill="#232A7A">${v}</text></g>${hit(x - 155, 690, 310, 220)}</g>`;
       });
       el.world.innerHTML = s;
     },
@@ -486,7 +486,7 @@ const K = {
       tix.forEach((tk, k) => {
         if (r.on.includes(k)) return;
         const x = 50 + k * w + w / 2, shut = r.out.includes(k), hintOn = r.reveal && tk.ok;
-        s += `<g class="tap ${r.bad === k ? 'shake' : ''}" data-act="tick" data-k="${k}"${shut ? ' opacity=".4"' : ''}><g class="bob" style="animation-delay:${k * 0.15}s">${blob(x, 880, 44, k + 2, { feet: true })}<rect x="${x - 132}" y="702" width="264" height="104" rx="30" fill="#fff" stroke="${hintOn ? '#FFC233' : T.frame}" stroke-width="${hintOn ? 14 : 7}"/><text x="${x}" y="776" text-anchor="middle" font-family="${NUM}" font-size="${tk.label.length > 7 ? 50 : 60}" font-weight="800" fill="#232A7A">${tk.label}</text></g>${hit(x - w / 2 + 6, 690, w - 12, 250)}</g>`;
+        s += `<g class="tap ${r.bad === k ? 'shake' : ''}" data-act="tick" data-k="${k}"${shut ? ' opacity=".4"' : ''}><g class="bob" style="animation-delay:${k * 0.15}s">${blob(x, 880, 44, k + 2, { feet: true })}<rect x="${x - 132}" y="702" width="264" height="104" rx="30" fill="${hintOn ? '#FFC233' : T.frame}" stroke="${hintOn ? '#FFC233' : T.frame}" stroke-width="${hintOn ? 14 : 7}" opacity=".4" transform="translate(0 10)"/><rect x="${x - 132}" y="702" width="264" height="104" rx="30" fill="url(#gcard)" stroke="${hintOn ? '#FFC233' : T.frame}" stroke-width="${hintOn ? 14 : 7}"/><text x="${x}" y="776" text-anchor="middle" font-family="${NUM}" font-size="${tk.label.length > 7 ? 50 : 60}" font-weight="800" fill="#232A7A">${tk.label}</text></g>${hit(x - w / 2 + 6, 690, w - 12, 250)}</g>`;
       });
       el.world.innerHTML = s;
     },
@@ -671,7 +671,7 @@ window.addEventListener('keyup', (e) => { if (e.code === 'Space') rideUp(false);
 /* ───────── 车站首页、车库、家长页 ───────── */
 function goHome() {
   tok++; P = null; stopRide(); A.hush(); el.world.classList.remove('depart', 'arrive'); show('home'); setBg(false); el.fx.innerHTML = ''; el.steam.style.visibility = '';
-  el.world.innerHTML = rail(600) + platform(640) + `<g class="hover">${placeTrain(7, { maxScale: 0.62, x: 330, mood: 'smile' })}</g>` + [0, 1, 2].map((k) => `<g class="bob" style="animation-delay:${k * 0.25}s">${blob(90 + k * 96, 596, 40, 7 + k, { feet: true })}</g>`).join('');
+  el.world.innerHTML = station(600) + `<g class="hover">${placeTrain(7, { maxScale: 0.62, x: 330, mood: 'smile' })}</g>` + [0, 1, 2].map((k) => `<g class="bob" style="animation-delay:${k * 0.25}s">${blob(90 + k * 96, 596, 40, 7 + k, { feet: true })}</g>`).join('');
   const open = S.unlockAll ? STATIONS.length : S.open;
   const cur = Math.min(open, STATIONS.length) - 1;
   const names = STR[S.lang].names;
