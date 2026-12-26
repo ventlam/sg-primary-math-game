@@ -1,0 +1,61 @@
+// 用真的鼠标和手指，按屏幕上的坐标去点画面里的东西（飘着的星星、隧道、铁轨木板、数字键、乘客），
+// 看游戏是不是真的收到了。别的脚本是直接给元素发点击，量不出坐标换算有没有错。
+// 用法：node tools/taps.mjs 2560x1190 | 1024x768 touch | 390x844 touch
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
+import chromium from '@sparticuz/chromium'; import { chromium as pw } from 'playwright-core';
+const here = path.dirname(new URL(import.meta.url).pathname), root = path.join(here, '..', 'site');
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
+const server = http.createServer((req, res) => { const f = path.join(root, req.url === '/' ? 'index.html' : req.url.split('?')[0]); if (!f.startsWith(root) || !fs.existsSync(f)) { res.writeHead(404); res.end(); return; } res.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' }); res.end(fs.readFileSync(f)); }).listen(0);
+const [w, h] = (process.argv[2] || '1280x800').split('x').map(Number), touch = process.argv[3] === 'touch';
+const browser = await pw.launch({ args: chromium.args, executablePath: await chromium.executablePath(), headless: true });
+const page = await (await browser.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch })).newPage();
+const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+await page.goto(`http://localhost:${server.address().port}/`); await page.waitForTimeout(600);
+await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('number-train-v1') || '{}'); s.unlockAll = true; s.music = false; s.voice = false; localStorage.setItem('number-train-v1', JSON.stringify(s)); }); await page.reload(); await page.waitForTimeout(600);
+const tapAt = async (x, y) => { if (touch) await page.touchscreen.tap(x, y); else await page.mouse.click(x, y); };
+// 画面里某个能点的东西，此刻在屏幕上的中心
+const centre = (act, k) => page.evaluate(([act, k]) => { const g = document.querySelector(`#world [data-act="${act}"][data-k="${k}"]`); if (!g) return null; const r = g.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, in: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }; }, [act, k]);
+const state = () => page.evaluate(() => { const { P } = window.__game.state(); const r = P.r; return { kind: r.spec.kind, spec: r.spec, done: !!r.done, phase: r.phase, aboard: r.aboard, val: r.val }; });
+const tally = {}; const note = (kind, ok, why) => { const t = tally[kind] ||= { tried: 0, ok: 0, bad: [] }; t.tried++; if (ok) t.ok++; else t.bad.push(why); };
+for (let i = 0; i < 20; i++) {
+  for (const ri of [0, 1, 2, 3, 4]) {
+    await page.evaluate(([i, ri]) => { window.__game.startStation(i); const { P } = window.__game.state(); if (ri) { P.ri = ri; window.__game.nextRound(); } }, [i, ri]);
+    await page.waitForTimeout(750);
+    const st = await state(), sp = st.spec; if (st.done) continue;
+    const one = { tunnel: 'tun', fish: 'fish', fix: 'plank' }[st.kind];
+    if (one) {
+      const c = await centre(one, sp.opts.indexOf(sp.ans)); if (!c) { note(st.kind, false, `站${i + 1} 找不到`); continue; }
+      await tapAt(c.x, c.y); await page.waitForTimeout(200); const s2 = await state();
+      note(st.kind, s2.done, `站${i + 1} 第${ri + 1}题 点了没反应 ${Math.round(c.x)},${Math.round(c.y)} ${c.in ? '' : '在窗口外'}`);
+    } else if (st.kind === 'figs') {
+      const c = await centre('fig', sp.items.findIndex((x) => x.ok)); await tapAt(c.x, c.y); await page.waitForTimeout(200);
+      note('figs', (await state()).done, `站${i + 1} 点了没反应`);
+    } else if (st.kind === 'pad') {
+      for (const d of String(sp.ans)) { const c = await centre('key', d); await tapAt(c.x, c.y); await page.waitForTimeout(120); }
+      const mid = await state(); const c = await centre('key', -2); await tapAt(c.x, c.y); await page.waitForTimeout(250);
+      note('pad', mid.val === String(sp.ans) && (await state()).done, `站${i + 1} 按出来的是 ${mid.val}，要的是 ${sp.ans}`);
+    } else if (st.kind === 'count' && st.phase === 'load') {
+      const c = await page.evaluate(() => { const g = document.querySelector('#world [data-act]'); const r = g.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+      await tapAt(c.x, c.y); await page.waitForTimeout(200);
+      note('count', ((await state()).aboard || 0) > (st.aboard || 0), `站${i + 1} 点乘客没上车`);
+    }
+  }
+}
+// 页面上的答案按钮也真的点一下
+for (const i of [5, 6, 8]) {
+  await page.evaluate((i) => { window.__game.startStation(i); const { P } = window.__game.state(); P.lvl = 3; P.ri = 5; window.__game.nextRound(); }, i); await page.waitForTimeout(750);
+  const st = await state(); if (st.kind !== 'pad') continue;
+  for (const d of String(st.spec.ans)) { const c = await centre('key', d); await tapAt(c.x, c.y); await page.waitForTimeout(120); }
+  const mid = await state(); const c = await centre('key', -2); await tapAt(c.x, c.y); await page.waitForTimeout(250);
+  note('pad', mid.val === String(st.spec.ans) && (await state()).done, `站${i + 1} 按出来的是 ${mid.val}，要的是 ${st.spec.ans}`);
+}
+for (const i of [1, 2, 6, 14, 15]) {
+  await page.evaluate((i) => { window.__game.startStation(i); const { P } = window.__game.state(); P.ri = 1; window.__game.nextRound(); }, i); await page.waitForTimeout(750);
+  const b = await page.evaluate(() => { const e = [...document.querySelectorAll('#acts button')].find((x) => !x.disabled); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, in: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }; });
+  if (!b) continue; const before = JSON.stringify(await state()) + await page.evaluate(() => document.querySelector('#world').innerHTML.length + document.querySelector('#acts').innerHTML);
+  await tapAt(b.x, b.y); await page.waitForTimeout(250);
+  const after = JSON.stringify(await state()) + await page.evaluate(() => document.querySelector('#world').innerHTML.length + document.querySelector('#acts').innerHTML);
+  note('下面的按钮', after !== before && b.in, `站${i + 1} 按钮点了没变化 ${Math.round(b.x)},${Math.round(b.y)}${b.in ? '' : ' 在窗口外'}`);
+}
+console.log(`${w}x${h}${touch ? ' 手指' : ' 鼠标'}`, JSON.stringify(Object.fromEntries(Object.entries(tally).map(([k, v]) => [k, `${v.ok}/${v.tried}` + (v.bad.length ? ' ' + v.bad.slice(0, 3).join('；') : '')]))), 'errors', errors);
+await browser.close(); server.close();

@@ -1,5 +1,5 @@
 // 站间小游戏的本地检查：每种、每个难度各自动玩一遍，用真的鼠标或触摸事件，截图，报错。
-// 用法：node ridetest.mjs [desk|phone] [skin 点几下] [只测哪一种]
+// 用法：node ridetest.mjs [desk|phone] [skin 点几下] [只测哪一种]　环境变量 SIZE=2560x1190 换窗口大小
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,7 +17,7 @@ const browser = await pw.launch({ args: chromium.args, executablePath: await chr
 const dev = process.argv[2] || 'desk', skinClicks = +(process.argv[3] || 0), only = process.argv[4];
 const phone = dev === 'phone';
 const errors = [];
-const ctx = await browser.newContext({ viewport: phone ? { width: 390, height: 844 } : { width: 1280, height: 800 }, hasTouch: phone, deviceScaleFactor: 1 });
+const ctx = await browser.newContext({ viewport: process.env.SIZE ? { width: +process.env.SIZE.split('x')[0], height: +process.env.SIZE.split('x')[1] } : phone ? { width: 390, height: 844 } : { width: 1280, height: 800 }, hasTouch: phone, deviceScaleFactor: 1 });
 const page = await ctx.newPage();
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); }); page.on('pageerror', (e) => errors.push(String(e)));
 await page.goto(`http://localhost:${port}/`); await page.waitForTimeout(600);
@@ -28,7 +28,9 @@ const cdp = phone ? await ctx.newCDPSession(page) : null;
 const toClient = (p) => page.evaluate((p) => {
   const st = document.querySelector('#stage'), r = st.getBoundingClientRect(), m = getComputedStyle(st).transform.split(',');
   const turned = m.length > 4 && Math.abs(parseFloat(m[1])) > 0.5;
-  return turned ? { x: r.right - p.y / 1000 * r.width, y: r.top + p.x / 1600 * r.height } : { x: r.left + p.x / 1600 * r.width, y: r.top + p.y / 1000 * r.height };
+  // 画面铺满窗口：1600×1000 的设计区域按比例放大，左右居中、贴着底边；转过来的时候宽高对调
+  const W = st.clientWidth, H = st.clientHeight, u = Math.min(W / 1600, H / 1000), lx = (W - 1600 * u) / 2 + p.x * u, ly = H - (1000 - p.y) * u;
+  return turned ? { x: r.right - ly, y: r.top + lx } : { x: r.left + lx, y: r.top + ly };
 }, p);
 const ev = async (type, c) => { if (phone) await cdp.send('Input.dispatchTouchEvent', { type: { down: 'touchStart', move: 'touchMove', up: 'touchEnd' }[type], touchPoints: type === 'up' ? [] : [{ x: Math.round(c.x), y: Math.round(c.y) }] }); else if (type === 'down') { await page.mouse.move(c.x, c.y); await page.mouse.down(); } else if (type === 'move') await page.mouse.move(c.x, c.y); else await page.mouse.up(); };
 const tap = async (p) => { const c = await toClient(p); await ev('down', c); await ev('up', c); };

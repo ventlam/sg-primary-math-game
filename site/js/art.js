@@ -1,15 +1,17 @@
 // 画面：四套可以切换的皮肤（白天星际、云上磁浮、未来城、星际夜空）。全部是代码画的矢量图。
 export const INK = '#1D2340';
+// 背景往两边多画的范围：设计稿是 0 到 1600，窗口再宽也够用
+export const WX = -1400, WW = 4400;
 export const BLOB = ['#FF6B6B', '#FFC233', '#2FD3B0', '#4D9BFF', '#A77BFF'];
 export const BLOB_D = ['#E0464F', '#EE9A0A', '#14A98B', '#2C74DE', '#7F52E4'];
 export const mix = (i) => { const k = ((i % 10) + 10) % 10; return (k * 2 + (k > 4 ? 1 : 0)) % 5; };
 export const NUM = `'Arial Rounded MT Bold','Nunito','Baloo 2','Varela Round','Helvetica Neue','PingFang SC',Arial,sans-serif`;
 // 四套皮肤的配色。ink 是直接写在天空上的字，title 是首页大标题，plat 是站台
 export const SKINS = {
-  space: { frame: '#3B3F9E', lit: '#DDFBFF', dim: '#A9B4EE', seat: '#8794DC', led: '#7FF4FF', rail: '#3FD9F0', railSoft: '#BFF3FB', dark: '#2A2E78', sign: '#232A7A', shade: '#E6ECFB', ink: '#232A7A', inkSoft: '#7C86C4', plat1: '#FFFFFF', plat2: '#E3E4FF', platTop: 1, sky: ['#79BEFF', '#BFE2FF', '#FFE6F2'] },
-  cloud: { frame: '#3E63C9', lit: '#DDF3FF', dim: '#8FB4E8', seat: '#6E96D6', led: '#7FF4FF', rail: '#45C4F0', railSoft: '#BDF4FF', dark: '#2B3A78', sign: '#2B3F8F', shade: '#E6EEFB', ink: '#2B3F8F', inkSoft: '#6F8BC9', plat1: '#FFFFFF', plat2: '#E3F1FF', platTop: 1, sky: ['#6FC3FF', '#BDEBFF', '#FFF3D9'] },
-  city: { frame: '#5B3FA8', lit: '#FFF1D6', dim: '#9E86D9', seat: '#8266C9', led: '#FFE28A', rail: '#FFD46B', railSoft: '#FFE9B0', dark: '#3A2A78', sign: '#43308F', shade: '#F1E9FB', ink: '#43308F', inkSoft: '#7A63B8', plat1: '#FFF4EC', plat2: '#F6D9E6', platTop: 1, sky: ['#6A5AE0', '#C774E0', '#FFB89A'] },
-  night: { frame: '#2A2A7C', lit: '#D9FBFF', dim: '#5C63C7', seat: '#4A50B0', led: '#7FF4FF', rail: '#63F0FF', railSoft: '#63F0FF', dark: '#17174F', sign: '#1B1B5E', shade: '#E4E9FB', ink: '#FFFFFF', inkSoft: '#B9C2FF', plat1: '#4B49B8', plat2: '#2F2D86', platTop: 0.35, sky: ['#1B1C66', '#3C2C96', '#7B49BE'] },
+  space: { frame: '#3B3F9E', lit: '#DDFBFF', dim: '#A9B4EE', seat: '#8794DC', led: '#7FF4FF', rail: '#3FD9F0', railSoft: '#BFF3FB', dark: '#2A2E78', sign: '#232A7A', edge: '#AEB6EC', railD: '#17A3CC', shade: '#E6ECFB', ink: '#232A7A', inkSoft: '#7C86C4', plat1: '#FFFFFF', plat2: '#E3E4FF', platTop: 1, sky: ['#79BEFF', '#BFE2FF', '#FFE6F2'] },
+  cloud: { frame: '#3E63C9', lit: '#DDF3FF', dim: '#8FB4E8', seat: '#6E96D6', led: '#7FF4FF', rail: '#45C4F0', railSoft: '#BDF4FF', dark: '#2B3A78', sign: '#2B3F8F', edge: '#9DBDEB', railD: '#1E93C9', shade: '#E6EEFB', ink: '#2B3F8F', inkSoft: '#6F8BC9', plat1: '#FFFFFF', plat2: '#E3F1FF', platTop: 1, sky: ['#6FC3FF', '#BDEBFF', '#FFF3D9'] },
+  city: { frame: '#5B3FA8', lit: '#FFF1D6', dim: '#9E86D9', seat: '#8266C9', led: '#FFE28A', rail: '#FFD46B', railSoft: '#FFE9B0', dark: '#3A2A78', sign: '#43308F', edge: '#D49CC8', railD: '#E0A12E', shade: '#F1E9FB', ink: '#43308F', inkSoft: '#7A63B8', plat1: '#FFF4EC', plat2: '#F6D9E6', platTop: 1, sky: ['#6A5AE0', '#C774E0', '#FFB89A'] },
+  night: { frame: '#2A2A7C', lit: '#D9FBFF', dim: '#5C63C7', seat: '#4A50B0', led: '#7FF4FF', rail: '#63F0FF', railSoft: '#63F0FF', dark: '#17174F', sign: '#1B1B5E', edge: '#7C78E0', railD: '#22B5D6', shade: '#E4E9FB', ink: '#FFFFFF', inkSoft: '#B9C2FF', plat1: '#4B49B8', plat2: '#2F2D86', platTop: 0.35, sky: ['#1B1C66', '#3C2C96', '#7B49BE'] },
 };
 export const SKIN_IDS = ['space', 'cloud', 'city', 'night'];
 export const T = Object.assign({ id: 'space' }, SKINS.space);
@@ -75,6 +77,7 @@ export function carriage(tr, x0, filled, base = 0, popFrom = 99, label = '') {
       (on ? `<rect width="108" height="108" fill="${T.lit}"/>${blob(54, 66, 40, base + i)}` : `<rect width="108" height="108" fill="${T.dim}"/><rect x="27" y="56" width="54" height="70" rx="22" fill="${T.seat}"/><path d="M-20 70L60-20h22L2 108h-22z" fill="#fff" opacity=".2"/>`) + `</g></g>`;
   }
   s += `<rect x="60" y="716" width="570" height="8" rx="4" fill="#fff" opacity=".55"/>`;
+  s += `<rect x="0" y="430" width="690" height="322" rx="74" fill="none" stroke="${T.frame}" stroke-width="6"/>`;
   s += `<rect x="686" y="560" width="42" height="120" rx="14" fill="${T.dark}"/>`;
   if (label) s += `<rect x="255" y="318" width="180" height="96" rx="48" fill="${T.sign}"/><text x="345" y="392" text-anchor="middle" font-family="${NUM}" font-size="74" font-weight="800" fill="#fff">${label}</text>`;
   return s + `</g>`;
@@ -86,11 +89,11 @@ export function engine(tr, x0, mood = 'smile') {
   let s = `<g transform="translate(${x0 - 850} 0)"><ellipse cx="1090" cy="782" rx="230" ry="12" fill="${T.railSoft}" opacity="${T.id === 'night' ? 0.3 : 0.8}"/>`;
   for (const x of [900, 1130]) s += `<rect x="${x}" y="744" width="170" height="20" rx="10" fill="${T.dark}"/><rect x="${x + 20}" y="760" width="130" height="6" rx="3" fill="${T.led}"/>`;
   s += `<g clip-path="url(#cd)"><circle cx="1040" cy="436" r="104" fill="${T.lit}"/>${blob(1040, 404, 46, 4, { cap: true })}<path d="M950 436a90 90 0 0 1 60-84" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" opacity=".8"/></g>`;
-  s += `<path d="M936 436A104 104 0 0 1 1144 436" fill="none" stroke="#fff" stroke-width="8"/>`;
+  s += `<path d="M929 436A111 111 0 0 1 1151 436" fill="none" stroke="${T.frame}" stroke-width="5"/><path d="M936 436A104 104 0 0 1 1144 436" fill="none" stroke="#fff" stroke-width="8"/>`;
   s += `<path d="M900 432V396" stroke="${T.dark}" stroke-width="8" stroke-linecap="round"/><circle class="blinkdot" cx="900" cy="388" r="11" fill="${tr.accent2}"/>`;
   s += `<path d="${body}" fill="${tr.accent}"/><path d="${body}" fill="url(#gb)" clip-path="url(#ct)"/>`;
   s += `<rect x="900" y="442" width="230" height="12" rx="6" fill="#fff"/>`;
-  s += `<path d="M850 620H1180C1250 620 1296 650 1324 700H850z" fill="${tr.accent2}" opacity=".9"/>`;
+  s += `<path d="M850 620H1180C1250 620 1296 650 1324 700H850z" fill="${tr.accent2}" opacity=".9"/><path d="${body}" fill="none" stroke="${T.frame}" stroke-width="6"/>`;
   s += `<circle cx="952" cy="548" r="44" fill="${tr.accent}"/><text x="952" y="568" text-anchor="middle" font-family="${NUM}" font-size="58" font-weight="800" fill="#fff">1</text>`;
   s += `<rect x="1112" y="486" width="176" height="112" rx="52" fill="${INK}"/><rect x="1120" y="494" width="160" height="96" rx="44" fill="#232B55"/>`;
   if (mood === 'happy') s += `<path d="M1154 544q16-26 32 0M1214 544q16-26 32 0" fill="none" stroke="${T.led}" stroke-width="9" stroke-linecap="round"/><path d="M1176 560q24 24 48 0" fill="none" stroke="${T.led}" stroke-width="8" stroke-linecap="round"/>`;
@@ -140,36 +143,38 @@ function planets(calm, ring) {
 }
 // 背景。calm 为真时（玩的时候）大件放小、放到角上，给列车让地方
 export function backdrop(calm) {
-  let s = `<rect width="1600" height="1000" fill="url(#gsky)"/>`;
+  // 天空往两边、往上多画出去，窗口比 16:10 宽或者高的时候不露底
+  let s = `<rect x="${WX}" y="-3000" width="${WW}" height="3002" fill="${T.sky[0]}"/><rect x="${WX}" width="${WW}" height="1000" fill="url(#gsky)"/>`;
   if (T.id === 'cloud') { // 云上磁浮：太阳、漂着的小岛、脚下一片云海
     const sx = calm ? 1440 : 1270, sy = calm ? 130 : 170, sz = calm ? 0.7 : 1;
     s += `<circle cx="${sx}" cy="${sy}" r="${250 * sz}" fill="url(#gsun)"/><circle cx="${sx}" cy="${sy}" r="${112 * sz}" fill="#FFF7CF"/>`;
     s += `<g opacity=".7" transform="translate(${calm ? 150 : 250} ${calm ? 140 : 170}) scale(${calm ? 0.7 : 1})"><ellipse cx="0" cy="0" rx="140" ry="26" fill="none" stroke="#fff" stroke-width="9" transform="rotate(-16)"/><circle cx="0" cy="0" r="78" fill="#fff"/><ellipse cx="0" cy="0" rx="140" ry="26" fill="none" stroke="#EAF7FF" stroke-width="9" stroke-dasharray="230 400" stroke-dashoffset="-20" transform="rotate(-16)"/></g>`;
-    s += `<path d="M-50 380C260 250 620 470 1000 330S1480 250 1660 310" fill="none" stroke="#fff" stroke-width="9" opacity=".6"/>`;
+    s += `<path d="M-1400 300C-1100 420 -800 240 -500 380S-200 440 -50 380C260 250 620 470 1000 330S1480 250 1660 310S2100 420 2400 300S2800 300 3000 360" fill="none" stroke="#fff" stroke-width="9" opacity=".6"/>`;
     s += `<g class="drift">${cloud(840, 110, 0.7, 0.9)}${cloud(1040, 330, 0.5, 0.7)}</g><g class="drift b">${cloud(330, 320, 0.55, 0.8)}</g>`;
     if (!calm) s += `<g class="bobslow">${island(660, 150, 0.52)}</g><g class="bobslow">${island(150, 420, 0.5)}</g>`;
     else s += `<g class="bobslow">${island(560, 190, 0.42)}</g>`;
-    s += `<g fill="#D6EDFF">`; for (let k = 0; k < 9; k++) s += `<circle cx="${k * 210 - 20}" cy="${790 + (k % 3) * 14}" r="${130 + (k % 2) * 26}"/>`;
-    s += `</g><g fill="#EEF8FF">`; for (let k = 0; k < 10; k++) s += `<circle cx="${k * 190 - 80}" cy="${860 + (k % 2) * 16}" r="${120 + (k % 3) * 18}"/>`;
-    return s + `</g><rect y="900" width="1600" height="100" fill="#EEF8FF"/>`;
+    s += `<g fill="#D6EDFF">`; for (let k = -7; k < 16; k++) s += `<circle cx="${k * 210 - 20}" cy="${790 + ((k + 21) % 3) * 14}" r="${130 + ((k + 20) % 2) * 26}"/>`;
+    s += `</g><g fill="#EEF8FF">`; for (let k = -7; k < 17; k++) s += `<circle cx="${k * 190 - 80}" cy="${860 + ((k + 20) % 2) * 16}" r="${120 + ((k + 21) % 3) * 18}"/>`;
+    return s + `</g><rect x="${WX}" y="900" width="${WW}" height="100" fill="#EEF8FF"/>`;
   }
   if (T.id === 'city') { // 未来城：黄昏的天、大太阳、圆头的高楼、飞过的小飞碟
     const base = 700, hz = calm ? 0.62 : 1;
     s += `<circle cx="${calm ? 1330 : 760}" cy="${calm ? 250 : 560}" r="${calm ? 260 : 400}" fill="url(#gsun)"/><circle cx="${calm ? 1330 : 760}" cy="${calm ? 250 : 560}" r="${calm ? 120 : 230}" fill="#FFEFC2"/>`;
     const r = rnd(11);
-    for (let k = 0; k < 14; k++) { const x = r() * 1600, y = r() * 240 + 20; s += `<circle class="tw" style="animation-delay:${(r() * 3).toFixed(1)}s" cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${(2 + r() * 3).toFixed(1)}" fill="#fff"/>`; }
+    for (let k = 0; k < 44; k++) { const x = k < 14 ? r() * 1600 : r() * 2800 - 600, y = k < 14 ? r() * 240 + 20 : r() * 700 - 440; s += `<circle class="tw" style="animation-delay:${(r() * 3).toFixed(1)}s" cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${(2 + r() * 3).toFixed(1)}" fill="#fff"/>`; }
     const tower = (x, w, h0, c, win) => { const h = h0 * hz; let q = `<rect x="${x}" y="${base - h}" width="${w}" height="${h + 320}" rx="${w / 2}" fill="${c}"/>`; const cols = Math.max(1, Math.floor(w / 46)); if (win) for (let j = 0; j < Math.floor((h - w * 0.6) / 44); j++) for (let i = 0; i < cols; i++) if ((i + j * 2 + Math.round(x)) % 3) q += `<rect x="${x + w / 2 - cols * 17 + i * 34 + 6}" y="${base - h + w * 0.42 + j * 44}" width="22" height="22" rx="8" fill="${win}"/>`; return q; };
-    s += `<g opacity=".5">` + tower(40, 110, 330, '#9B79E8') + tower(210, 150, 250, '#9B79E8') + tower(470, 90, 420, '#9B79E8') + tower(960, 130, 380, '#9B79E8') + tower(1180, 100, 300, '#9B79E8') + tower(1420, 160, 420, '#9B79E8') + `</g>`;
-    s += `<g opacity="${calm ? 0.8 : 1}">` + tower(-30, 150, 240, '#6B4BC0', '#FFE9A8') + tower(140, 96, 400, '#7A55CC', '#FFE9A8') + tower(300, 170, 180, '#6B4BC0', '#FFD0E0') + tower(560, 120, 300, '#7A55CC', '#FFE9A8') + tower(1090, 110, 250, '#6B4BC0', '#FFE9A8') + tower(1280, 150, 360, '#7A55CC', '#FFD0E0') + tower(1500, 130, 220, '#6B4BC0', '#FFE9A8') + `</g>`;
+    s += `<g opacity=".5">` + tower(40, 110, 330, '#9B79E8') + tower(210, 150, 250, '#9B79E8') + tower(470, 90, 420, '#9B79E8') + tower(960, 130, 380, '#9B79E8') + tower(1180, 100, 300, '#9B79E8') + tower(1420, 160, 420, '#9B79E8') + tower(-250, 130, 380, '#9B79E8') + tower(-520, 150, 280, '#9B79E8') + tower(-800, 100, 400, '#9B79E8') + tower(-1080, 140, 320, '#9B79E8') + tower(1700, 120, 300, '#9B79E8') + tower(1960, 150, 400, '#9B79E8') + tower(2230, 100, 260, '#9B79E8') + tower(2480, 140, 360, '#9B79E8') + `</g>`;
+    s += `<g opacity="${calm ? 0.8 : 1}">` + tower(-30, 150, 240, '#6B4BC0', '#FFE9A8') + tower(140, 96, 400, '#7A55CC', '#FFE9A8') + tower(300, 170, 180, '#6B4BC0', '#FFD0E0') + tower(560, 120, 300, '#7A55CC', '#FFE9A8') + tower(1090, 110, 250, '#6B4BC0', '#FFE9A8') + tower(1280, 150, 360, '#7A55CC', '#FFD0E0') + tower(1500, 130, 220, '#6B4BC0', '#FFE9A8') + tower(-200, 110, 330, '#7A55CC', '#FFD0E0') + tower(-400, 160, 210, '#6B4BC0', '#FFE9A8') + tower(-640, 120, 360, '#7A55CC', '#FFE9A8') + tower(-900, 150, 250, '#6B4BC0', '#FFD0E0') + tower(-1150, 110, 300, '#7A55CC', '#FFE9A8') + tower(1650, 110, 340, '#7A55CC', '#FFE9A8') + tower(1820, 160, 200, '#6B4BC0', '#FFD0E0') + tower(2060, 120, 380, '#7A55CC', '#FFE9A8') + tower(2300, 150, 260, '#6B4BC0', '#FFE9A8') + tower(2560, 110, 320, '#7A55CC', '#FFD0E0') + `</g>`;
     s += `<g class="drift"><ellipse cx="420" cy="${calm ? 150 : 230}" rx="46" ry="20" fill="#fff"/><path d="M394 ${calm ? 144 : 224}a26 22 0 0 1 52 0z" fill="#BDEBFF"/><rect x="290" y="${calm ? 146 : 226}" width="90" height="8" rx="4" fill="#fff" opacity=".5"/></g>`;
     s += `<g class="drift b"><ellipse cx="1060" cy="150" rx="38" ry="16" fill="#FFE28A"/><path d="M1038 145a22 18 0 0 1 44 0z" fill="#fff"/><rect x="1106" y="146" width="70" height="7" rx="3.5" fill="#fff" opacity=".5"/></g>`;
     return s + `<g opacity=".8">${cloud(760, 170, 0.5, 0.45)}${cloud(40, 160, 0.6, 0.35)}</g>`;
   }
   const night = T.id === 'night';
   s += `<circle cx="420" cy="430" r="470" fill="url(#gn1)"/><circle cx="1150" cy="620" r="500" fill="url(#gn2)"/>`;
-  if (night) { const r = rnd(5); for (let k = 0; k < 46; k++) { const x = r() * 1600, y = r() * 720; s += `<circle class="tw" style="animation-delay:${(r() * 3).toFixed(1)}s" cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${(1.6 + r() * 3.2).toFixed(1)}" fill="#fff" opacity="${(0.5 + r() * 0.5).toFixed(2)}"/>`; } }
+  if (night) { const r = rnd(5); for (let k = 0; k < 150; k++) { const x = k < 46 ? r() * 1600 : r() * 2800 - 600, y = k < 46 ? r() * 720 : r() * 1300 - 580; s += `<circle class="tw" style="animation-delay:${(r() * 3).toFixed(1)}s" cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${(1.6 + r() * 3.2).toFixed(1)}" fill="#fff" opacity="${(0.5 + r() * 0.5).toFixed(2)}"/>`; } }
   const pts = [[150, 110, 1], [700, 80, 0.7], [960, 290, 0.8], [80, 520, 0.6], [1540, 500, 0.7], [520, 250, 0.5], [1340, 90, 0.55], [860, 150, 0.45]];
   for (const [x, y, z] of pts) s += sparkle(x, y, z);
+  for (const [x, y, z] of [[-240, 300, 0.6], [-420, 90, 0.5], [-560, 480, 0.7], [1830, 240, 0.6], [1990, 520, 0.5], [2160, 110, 0.7], [400, -160, 0.6], [1200, -230, 0.7], [-200, -300, 0.5], [1900, -180, 0.5]]) s += sparkle(x, y, z);
   s += `<ellipse cx="800" cy="720" rx="980" ry="230" fill="none" stroke="${night ? '#63F0FF' : '#fff'}" stroke-width="7" opacity="${night ? 0.35 : 0.55}"/>`;
   s += planets(calm, night ? '#FFE9C9' : '#FFF4E0');
   if (night) s += `<g class="drift"><rect x="560" y="200" width="54" height="22" rx="11" fill="#fff"/><rect x="620" y="200" width="54" height="22" rx="11" fill="#2FD3B0"/><rect x="505" y="208" width="46" height="6" rx="3" fill="#63F0FF" opacity=".6"/></g>`;
@@ -178,13 +183,13 @@ export function backdrop(calm) {
 }
 
 export function rail(y) {
-  return `<rect x="-20" y="${y - 6}" width="1640" height="26" rx="13" fill="${T.railSoft}" opacity="${T.id === 'night' ? 0.35 : 0.7}"/><rect x="-20" y="${y}" width="1640" height="12" rx="6" fill="${T.rail}"/><rect x="-20" y="${y + 2}" width="1640" height="4" rx="2" fill="#fff" opacity=".8"/>`;
+  return `<rect x="${WX}" y="${y - 6}" width="${WW}" height="26" rx="13" fill="${T.railSoft}" opacity="${T.id === 'night' ? 0.35 : 0.7}"/><rect x="${WX}" y="${y}" width="${WW}" height="12" rx="6" fill="${T.rail}"/><rect x="${WX}" y="${y + 2}" width="${WW}" height="4" rx="2" fill="#fff" opacity=".8"/><rect x="${WX}" y="${y + 9}" width="${WW}" height="4" fill="${T.railD}"/>`;
 }
 export function platform(y) {
-  return `<path d="M-20 1000V${y + 40}A40 40 0 0 1 20 ${y}H1580A40 40 0 0 1 1620 ${y + 40}V1000z" fill="url(#gplat)"/><rect x="0" y="${y}" width="1600" height="10" fill="#fff" opacity="${T.platTop}"/><path d="M30 ${y + 30}H1570" stroke="${T.rail}" stroke-width="9" stroke-linecap="round" stroke-dasharray="44 30" opacity=".8"/>`;
+  return `<rect x="${WX}" y="${y}" width="${WW}" height="${1000 - y}" fill="url(#gplat)"/><rect x="${WX}" y="${y}" width="${WW}" height="10" fill="#fff" opacity="${T.platTop}"/><rect x="${WX}" y="${y}" width="${WW}" height="4" fill="${T.edge}"/><path d="M${30 - 74 * 19} ${y + 30}H${WX + WW}" stroke="${T.rail}" stroke-width="9" stroke-linecap="round" stroke-dasharray="44 30" opacity=".8"/>`;
 }
 // 一块没有虚线的地面，数轴站用
-export function ground(y) { return `<path d="M-20 1000V${y + 40}A40 40 0 0 1 20 ${y}H1580A40 40 0 0 1 1620 ${y + 40}V1000z" fill="url(#gplat)"/><rect x="0" y="${y}" width="1600" height="8" fill="#fff" opacity="${T.platTop}"/>`; }
+export function ground(y) { return `<rect x="${WX}" y="${y}" width="${WW}" height="${1000 - y}" fill="url(#gplat)"/><rect x="${WX}" y="${y}" width="${WW}" height="8" fill="#fff" opacity="${T.platTop}"/><rect x="${WX}" y="${y}" width="${WW}" height="4" fill="${T.edge}"/>`; }
 export function signBoard(x, y, text, z = 1) {
   return `<g transform="translate(${x} ${y}) scale(${z})"><rect x="-108" y="-96" width="216" height="192" rx="46" fill="${T.led}" opacity=".45"/><rect x="-102" y="-90" width="204" height="180" rx="42" fill="${T.sign}" stroke="${T.led}" stroke-width="6"/><text x="0" y="44" text-anchor="middle" font-family="${NUM}" font-size="${String(text).length > 2 ? 92 : 124}" font-weight="800" fill="#fff">${text}</text></g>`;
 }
