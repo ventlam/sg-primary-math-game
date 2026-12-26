@@ -22,7 +22,7 @@ async function run(m, i, wait) {
   await page.addInitScript((lang) => {
     localStorage.setItem('number-train-v1', JSON.stringify({ lang, music: false, unlockAll: true, podTaps: 9 })); window.__said = []; window.__dev = [];
     const s = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { window.__said.push([Math.round(performance.now() - window.__t0), +this.buffer.duration.toFixed(2)]); return s.apply(this, a); };
-    speechSynthesis.speak = (u) => window.__dev.push(u.text);
+    Object.getPrototypeOf(speechSynthesis).speak = (u) => window.__dev.push(u.text);
   }, lang);
   await page.goto(`http://localhost:${server.address().port}/`); await page.waitForTimeout(700); const home = got.slice();
   await page.mouse.click(640, 780); await page.evaluate((i) => { window.__t0 = performance.now(); window.__game.startStation(i); const { P } = window.__game.state(); P.warm = false; P.ri = 0; window.__game.nextRound(); }, i);
