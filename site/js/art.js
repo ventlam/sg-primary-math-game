@@ -21,11 +21,13 @@ export const TRAINS = [
   { id: 'coral', accent: '#FF6B6B', accent2: '#4D9BFF', cost: 30 },
   { id: 'violet', accent: '#A77BFF', accent2: '#FFC233', cost: 60 },
   { id: 'orange', accent: '#FF9838', accent2: '#2FB8D3', cost: 100 },
+  { id: 'rainbow', accent: '#FF8FB8', accent2: '#7FDDFB', cost: 150, deco: 'rainbow' },
+  { id: 'starry', accent: '#3A3F9F', accent2: '#4B50BE', cost: 200, deco: 'star' },
 ];
 
 const ENGINE_BODY = 'M850 504A74 74 0 0 1 924 430H1130C1270 430 1342 560 1342 664V692A60 60 0 0 1 1282 752H924A74 74 0 0 1 850 678z';
 export function defs() {
-  return `<clipPath id="cw"><rect width="108" height="108" rx="34"/></clipPath><clipPath id="ct"><rect x="-200" width="3000" height="700"/></clipPath><clipPath id="cd"><rect x="900" y="300" width="300" height="136"/></clipPath><clipPath id="cbody"><rect x="0" y="430" width="690" height="322" rx="74"/></clipPath><clipPath id="ceng"><path d="${ENGINE_BODY}"/></clipPath>
+  return `<clipPath id="cw"><rect width="108" height="108" rx="34"/></clipPath><clipPath id="ct"><rect x="-200" width="3000" height="700"/></clipPath><clipPath id="cd"><rect x="900" y="300" width="300" height="136"/></clipPath><clipPath id="cdm"><circle cx="1040" cy="436" r="103"/></clipPath><linearGradient id="grb" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FF8FA9"/><stop offset=".25" stop-color="#FFC85E"/><stop offset=".5" stop-color="#8BE3A8"/><stop offset=".75" stop-color="#6FCBFF"/><stop offset="1" stop-color="#B79BFF"/></linearGradient><clipPath id="cbody"><rect x="0" y="430" width="690" height="322" rx="74"/></clipPath><clipPath id="ceng"><path d="${ENGINE_BODY}"/></clipPath>
   <linearGradient id="gb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="${T.shade}"/></linearGradient>
   <linearGradient id="gsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${T.sky[0]}"/><stop offset="${T.id === 'city' ? 0.5 : 0.55}" stop-color="${T.sky[1]}"/><stop offset="1" stop-color="${T.sky[2]}"/></linearGradient>
   <linearGradient id="gpl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE3BD"/><stop offset="1" stop-color="#FFA5C0"/></linearGradient>
@@ -81,9 +83,10 @@ export function carriage(tr, x0, filled, base = 0, popFrom = 99, label = '') {
     s += `<g transform="translate(${x} ${y})"><rect x="-7" y="-7" width="122" height="122" rx="40" fill="${T.frame}"/><g clip-path="url(#cw)"${on && base + i >= popFrom ? ' class="pop"' : ''}>` +
       (on ? `<rect width="108" height="108" fill="${T.lit}"/>${blob(54, 66, 40, base + i)}<path d="M-26 70L54-20h16L-10 108h-16z" fill="#fff" opacity=".3"/>` : `<rect width="108" height="108" fill="${T.dim}"/><rect x="27" y="56" width="54" height="70" rx="22" fill="${T.seat}"/><rect x="27" y="56" width="54" height="16" rx="8" fill="#fff" opacity=".22"/><path d="M-20 70L60-20h22L2 108h-22z" fill="#fff" opacity=".2"/>`) + `<rect width="108" height="13" fill="${T.frame}" opacity=".2"/></g></g>`;
   }
+  if (tr.deco === 'rainbow') s += `<rect x="0" y="700" width="690" height="54" fill="url(#grb)" clip-path="url(#cbody)"/>`;
   // 车身的明暗：窗下一条浅影、裙边下半截压暗、裙边上一排小灯、两头的接缝
   s += `<g clip-path="url(#cbody)"><rect x="0" y="690" width="690" height="10" fill="${T.frame}" opacity=".12"/><rect x="0" y="728" width="690" height="30" fill="#141a52" opacity=".16"/><rect x="0" y="700" width="690" height="5" fill="#fff" opacity=".35"/></g>`;
-  for (let k = 0; k < 6; k++) s += `<rect x="${78 + k * 96}" y="712" width="54" height="9" rx="4.5" fill="#fff" opacity=".8"/>`;
+  for (let k = 0; k < 6; k++) s += tr.deco === 'star' ? star(105 + k * 96, 727, 15) : `<rect x="${78 + k * 96}" y="712" width="54" height="9" rx="4.5" fill="#fff" opacity=".8"/>`;
   s += `<path d="M20 500V676M670 500V676" stroke="${T.frame}" stroke-width="4" stroke-linecap="round" opacity=".22"/>`;
   s += `<rect x="0" y="430" width="690" height="322" rx="74" fill="none" stroke="${T.frame}" stroke-width="6"/>`;
   s += `<rect x="686" y="560" width="42" height="120" rx="14" fill="${T.dark}"/><path d="M699 580V660M714 580V660" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".28"/>`;
@@ -96,12 +99,14 @@ export function engine(tr, x0, mood = 'smile') {
   const body = ENGINE_BODY;
   let s = `<g transform="translate(${x0 - 850} 0)"><ellipse cx="1096" cy="786" rx="262" ry="15" fill="${T.dark}" opacity="${T.id === 'night' ? 0.4 : 0.17}"/><ellipse cx="1090" cy="780" rx="190" ry="7" fill="${T.led}" opacity=".7"/>`;
   for (const x of [900, 1130]) s += `<rect x="${x}" y="744" width="170" height="20" rx="10" fill="${T.dark}"/><rect x="${x + 20}" y="760" width="130" height="6" rx="3" fill="${T.led}"/>`;
-  s += `<g clip-path="url(#cd)"><circle cx="1040" cy="436" r="104" fill="${T.lit}"/>${blob(1040, 404, 46, 4, { cap: true })}<path d="M950 436a90 90 0 0 1 60-84" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" opacity=".8"/></g>`;
+  s += `<g clip-path="url(#cd)"><circle cx="1040" cy="436" r="104" fill="${T.lit}"/><g clip-path="url(#cdm)">${tr.driver ? `<g transform="translate(1040 412) scale(.5)">${tr.driver}</g>` : blob(1040, 404, 46, 4, { cap: true })}</g><path d="M950 436a90 90 0 0 1 60-84" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" opacity=".8"/></g>`;
   s += `<path d="M929 436A111 111 0 0 1 1151 436" fill="none" stroke="${T.frame}" stroke-width="5"/><path d="M936 436A104 104 0 0 1 1144 436" fill="none" stroke="#fff" stroke-width="8"/>`;
   s += `<path d="M900 432V396" stroke="${T.dark}" stroke-width="8" stroke-linecap="round"/><circle class="blinkdot" cx="900" cy="388" r="11" fill="${tr.accent2}"/>`;
   s += `<path d="${body}" fill="${tr.accent}"/><path d="${body}" fill="url(#gb)" clip-path="url(#ct)"/>`;
   s += `<rect x="900" y="442" width="230" height="12" rx="6" fill="#fff"/>`;
   s += `<path d="M850 620H1180C1250 620 1296 650 1324 700H850z" fill="${tr.accent2}" opacity=".9"/>`;
+  if (tr.deco === 'rainbow') s += `<g clip-path="url(#ceng)">${['#FF8FA9', '#FFC85E', '#8BE3A8', '#6FCBFF', '#B79BFF'].map((c, k) => `<path d="M850 ${628 + k * 16}H1176C1250 ${628 + k * 16} 1300 ${656 + k * 12} 1340 ${712 + k * 10}" fill="none" stroke="${c}" stroke-width="17"/>`).join('')}<rect x="850" y="700" width="500" height="54" fill="url(#grb)"/></g>`;
+  else if (tr.deco === 'star') s += star(1010, 662, 20) + star(1070, 656, 13) + star(1130, 666, 20) + star(1190, 658, 13);
   // 车头的明暗：色带上沿一条亮线、下沿压暗，裙边下半截压暗，鼻子上一道高光，车尾三道散热缝
   s += `<g clip-path="url(#ceng)"><path d="M850 608H1176C1252 608 1302 640 1334 700" fill="none" stroke="#fff" stroke-width="7" opacity=".75"/><path d="M850 690H1318L1324 700H850z" fill="#141a52" opacity=".14"/><rect x="850" y="728" width="500" height="30" fill="#141a52" opacity=".16"/><rect x="850" y="700" width="500" height="5" fill="#fff" opacity=".35"/><path d="M1168 446C1262 462 1318 548 1330 624" fill="none" stroke="${T.frame}" stroke-width="26" opacity=".07"/></g>`;
   s += `<path d="M1150 458C1222 470 1272 520 1296 580" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" opacity=".95"/><circle cx="1306" cy="606" r="7" fill="#fff" opacity=".95"/>`;
@@ -231,7 +236,7 @@ export function platform(y) {
 // 一块没有虚线的地面，数轴站用
 export function ground(y) { return `<rect x="${WX}" y="${y}" width="${WW}" height="${1000 - y}" fill="url(#gplat)"/><rect x="${WX}" y="${y}" width="${WW}" height="8" fill="#fff" opacity="${T.platTop}"/><rect x="${WX}" y="${y}" width="${WW}" height="4" fill="${T.edge}"/><rect x="${WX}" y="${y + 8}" width="${WW}" height="9" fill="${T.edge}" opacity=".28"/><rect x="${WX}" y="${y + 150}" width="${WW}" height="3" fill="${T.edge}" opacity=".35"/>`; }
 export function signBoard(x, y, text, z = 1) {
-  return `<g transform="translate(${x} ${y}) scale(${z})"><rect x="-108" y="-96" width="216" height="192" rx="46" fill="${T.led}" opacity=".45"/><rect x="-102" y="-78" width="204" height="180" rx="42" fill="${T.dark}" opacity=".5"/><rect x="-102" y="-90" width="204" height="180" rx="42" fill="${T.sign}" stroke="${T.led}" stroke-width="6"/><path d="M-70 -68H40" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".28"/><text x="0" y="44" text-anchor="middle" font-family="${NUM}" font-size="${String(text).length > 2 ? 92 : 124}" font-weight="800" fill="#fff">${text}</text></g>`;
+  return `<g data-num="${text}" transform="translate(${x} ${y}) scale(${z})"><rect x="-108" y="-96" width="216" height="192" rx="46" fill="${T.led}" opacity=".45"/><rect x="-102" y="-78" width="204" height="180" rx="42" fill="${T.dark}" opacity=".5"/><rect x="-102" y="-90" width="204" height="180" rx="42" fill="${T.sign}" stroke="${T.led}" stroke-width="6"/><path d="M-70 -68H40" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".28"/><text x="0" y="44" text-anchor="middle" font-family="${NUM}" font-size="${String(text).length > 2 ? 92 : 124}" font-weight="800" fill="#fff">${text}</text></g>`;
 }
 // 十人小队：十个小乘客排成两排，坐在一个圆角的小台子上
 export function pod(x, y, base, badge) {
