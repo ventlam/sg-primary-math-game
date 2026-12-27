@@ -14,7 +14,7 @@ const shot = async (p, name) => { await p.screenshot({ path: path.join(docs, nam
 // 一直出题，直到出到想要的玩法
 const round = async (p, i, kind, lvl) => { for (let k = 0; k < 40; k++) { const got = await p.evaluate(([i, k, lvl]) => { window.__game.startStation(i); const { P } = window.__game.state(); if (lvl) P.lvl = lvl; P.ri = 1 + (k % 5); window.__game.nextRound(); return window.__game.state().P.r.spec.kind; }, [i, k, lvl]); if (got === kind) { await p.waitForTimeout(2100); return true; } } console.log('没出到', kind, '站', i + 1); return false; };
 const tap = (p, act, k) => p.evaluate(([act, k]) => { const g = document.querySelector(`#world [data-act="${act}"][data-k="${k}"]`); if (g) g.dispatchEvent(new MouseEvent('click', { bubbles: true })); }, [act, k]);
-{ const p0 = await open(1280, 800, base); await shot(p0, 'home'); await p0.close(); }   // 首页用没有全部打开的进度截，停在第一页
+{ const p0 = await open(1280, 800, base); await shot(p0, 'home'); await p0.evaluate(() => document.querySelector('#h-map').click()); await p0.waitForTimeout(400); await shot(p0, 'map'); await p0.close(); }   // 首页和线路图用没有全部打开的进度截，首页停在正要去的那一段
 // 小伙伴的家、到站页
 await page.evaluate(() => document.querySelector('#h-garage').click()); await page.waitForTimeout(600); await shot(page, 'buddy'); await page.evaluate(() => document.querySelector('#g-close').click());
 await page.evaluate(() => { window.__game.startStation(7); const { P, S } = window.__game.state(); S.stars += 9; P.first = P.n - 1; P.marks = Array.from({ length: P.n }, (_, k) => k !== 3); P.ri = P.n; window.__game.nextRound(); }); await page.waitForTimeout(1700); await shot(page, 'result');

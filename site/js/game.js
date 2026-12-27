@@ -1,7 +1,7 @@
 import { T, SKIN_IDS, setSkin, TRAINS, NUM, INK, BLOB, BLOB_D, defs, blob, mini, train, engine, carriage, PITCH, PITCH_C, backdrop, rail, platform, station, ground, signBoard, pod, group, star, sparkle } from './art.js';
 import { STR, tr, timeText } from './i18n.js';
 import * as A from './audio.js';
-import { STATIONS, R, options, fmt, setCur, breakup } from './levels.js';
+import { STATIONS, bookOf, R, options, fmt, setCur, breakup } from './levels.js';
 import * as RD from './rides.js';
 import { PETS, WEAR, TOP, petOf, grown, petDefs, petArt, eggArt, wearIcon, roomArt } from './pets.js';
 import { CUTS, parts, apart, outline, cutLines, fig } from './shapes.js';
@@ -25,7 +25,7 @@ const boxOf = (p) => (p && p.st ? '-170 -205 340 330' : '-118 -128 236 256');   
 const petSvg = (o) => `<svg class="pet" viewBox="${boxOf(myPet())}">${petPic(o)}</svg>`;
 // 现在能不能为它做点什么：还没有小伙伴，可以去挑蛋；有了，星星够喂一次
 const petWants = () => { const p = myPet(); return !p || (p.st < TOP && S.stars >= p.cost); };
-const el = { stage: $('#stage'), scene: $('#scene'), bg: $('#bg'), night: $('#night'), world: $('#world'), fx: $('#fx'), hud: $('#hud'), dots: $('#dots'), ptext: $('#ptext'), prompt: $('#prompt'), acts: $('#acts'), toast: $('#toast'), steam: $('#steam'), stars: $('#starcount'), home: $('#home'), result: $('#result'), panel: $('#panel'), garage: $('#garage') };
+const el = { stage: $('#stage'), scene: $('#scene'), bg: $('#bg'), night: $('#night'), world: $('#world'), fx: $('#fx'), hud: $('#hud'), dots: $('#dots'), ptext: $('#ptext'), prompt: $('#prompt'), acts: $('#acts'), toast: $('#toast'), steam: $('#steam'), stars: $('#starcount'), home: $('#home'), result: $('#result'), panel: $('#panel'), garage: $('#garage'), hmap: $('#hmap') };
 function applySkin() { S.skin = setSkin(S.skin); el.stage.dataset.skin = S.skin; $('#defs').innerHTML = defs() + petDefs(); }
 applySkin();
 // 读题的声音开着，就先取录音的目录；在哪一站里，就在后台把这一站和下一站要用的录音装好
@@ -943,30 +943,56 @@ window.addEventListener('pointercancel', () => rideUp(false));
 window.addEventListener('keydown', (e) => { if (e.code === 'Space' && screen === 'ride') { rideUp(true); e.preventDefault(); } });
 window.addEventListener('keyup', (e) => { if (e.code === 'Space') rideUp(false); });
 
-/* ───────── 车站首页、小伙伴的家、家长页 ───────── */
-// 首页一页放两排站牌：第一页是第一到第四段，第二页是第五、六段，第三页是第七、八段
-const PAGES = [[[1, 2], [3, 4]], [[5], [6]], [[7, 8]]];
+/* ───────── 车站首页、线路图、小伙伴的家、家长页 ───────── */
+// 首页分两层。首页只放一段的站牌，左右箭头换一段；线路图上一段一个大站，点一下就回首页看那一段。
+// 有哪几段、每一段在哪一册，都是从车站表和 levels.js 的 BOOKS 里数出来的：以后加车站、加一段、加一册，这里不用改
+const partName = (u) => t('unit' + u).split(/　| · /).slice(1).join(' ') || t('unit' + u);
+function chapters() {
+  return [...new Set(STATIONS.map((x) => x.unit))].map((u) => {
+    const idx = STATIONS.map((x, i) => (x.unit === u ? i : -1)).filter((i) => i >= 0), best = idx.map((i) => (S.st[i] && S.st[i].best) || 0);
+    return { u, name: partName(u), book: bookOf(u), idx, best, stars: best.reduce((p, q) => p + q, 0), tot: idx.length * 3, done: best.every((q) => q > 0) };
+  });
+}
+const I_MAP = '<svg class="pic" viewBox="0 0 64 48" aria-hidden="true"><path d="M6 36C18 36 16 14 30 14S42 34 58 30" fill="none" stroke="#2FB8D3" stroke-width="6" stroke-linecap="round"/><circle cx="6" cy="36" r="7" fill="#232A7A"/><circle cx="30" cy="14" r="7" fill="#FFC233" stroke="#232A7A" stroke-width="3"/><circle cx="58" cy="30" r="7" fill="#fff" stroke="#232A7A" stroke-width="3"/></svg>';
+let homeCh = 0, mapBook = 0;   // 首页正放着第几段，线路图正翻在第几册
 function goHome(pg) {
   tok++; P = null; stopRide(); A.hush(); el.world.classList.remove('depart', 'arrive'); show('home'); setBg(false); el.fx.innerHTML = ''; el.steam.style.visibility = '';
   el.world.innerHTML = station(600) + `<g class="hover">${placeTrain(7, { maxScale: 0.62, x: 330, mood: 'smile' })}</g>` + `<g class="tap" data-act="buddy"><g transform="translate(176 552) scale(.84)"><g class="breathe">${petPic()}</g></g>` +
     (petWants() ? `<g transform="translate(276 400)"><g class="bob"><path d="M0 -40C30 -40 48 -22 48 2S30 42 0 42C-8 42 -16 41 -22 38L-46 50L-40 24C-46 17 -48 9 -48 2C-48 -22 -30 -40 0 -40z" fill="#fff" stroke="#A9B2EA" stroke-width="5" stroke-linejoin="round"/>${S.pet ? star(0, 2, 24) : `<text x="0" y="20" text-anchor="middle" font-family="${NUM}" font-size="54" font-weight="800" fill="#FF6BB5">?</text>`}</g></g>` : '') + `${hit(56, 370, 270, 290)}</g>`;
   const open = S.unlockAll ? STATIONS.length : S.open;
   const cur = Math.min(open, STATIONS.length) - 1;
-  const names = STR[S.lang].names;
-  // 没说翻到哪一页，就打开下一个要去的站在的那一页
-  const page = typeof pg === 'number' ? pg : Math.max(0, PAGES.findIndex((rows) => rows.flat().includes(STATIONS[cur].unit)));
+  const names = STR[S.lang].names, ch = chapters();
+  // 没说看哪一段，就打开下一个要去的站在的那一段。换语言、换皮肤、从小伙伴的家回来（'keep'），留在原来那一段
+  const ci = typeof pg === 'number' ? Math.max(0, Math.min(ch.length - 1, pg)) : pg === 'keep' ? Math.min(homeCh, ch.length - 1) : Math.max(0, ch.findIndex((c) => c.idx.includes(cur))), c = ch[ci]; homeCh = ci;
   const btn = (i) => { const rec = S.st[i], lock = i >= open; return `<button class="stn ${lock ? 'lock' : ''} ${STATIONS[i].big ? 'big' : ''} ${i === cur ? 'cur' : ''}" data-i="${i}" title="${names[i]}"><b>${i + 1}</b><span>${[0, 1, 2].map((k) => `<i class="${rec && rec.best > k ? 'on' : ''}">★</i>`).join('')}</span></button>`; };
   el.home.innerHTML = `<h1>${t('title')}</h1>
     <button id="h-go" class="act go huge" data-i="${cur}"><span>${t('goTo', { name: names[cur] })}</span></button>
-    <div class="map">${PAGES[page].map((row) => `<div class="maprow">${row.map((u) => `<div class="unit"><em>${t('unit' + u)}</em><div>${STATIONS.map((st, i) => (st.unit === u ? btn(i) : '')).join('')}</div></div>`).join('')}</div>`).join('')}</div>
-    <button class="pg prev" data-tip="pgPrev" aria-label="${t('pgPrev')}" ${page === 0 ? 'disabled' : ''}>‹</button><button class="pg next" data-tip="pgNext" aria-label="${t('pgNext')}" ${page === PAGES.length - 1 ? 'disabled' : ''}>›</button><div class="pgdots">${PAGES.map((_, k) => `<i class="${k === page ? 'on' : ''}"></i>`).join('')}</div>
+    <div class="chapnav"><button class="pg prev" data-tip="pgPrev" aria-label="${t('pgPrev')}" ${ci === 0 ? 'disabled' : ''}>‹</button>
+      <div class="chap"><div class="chead"><b class="cnum">${c.u}</b><em>${c.name}</em><span class="cprog">★ ${c.stars}/${c.tot}</span></div><div class="tiles${c.idx.length > 8 ? ' many' : ''}">${c.idx.map(btn).join('')}</div></div>
+      <button class="pg next" data-tip="pgNext" aria-label="${t('pgNext')}" ${ci === ch.length - 1 ? 'disabled' : ''}>›</button></div>
+    <button id="h-map" class="act soft" data-tip="map">${I_MAP}<span>${t('map')}</span></button>
     <div class="homebtns"><button id="h-garage" class="act soft withpet" data-tip="house">${petSvg()}<span>${t('garage')}</span></button><button id="h-parents" class="act soft small" data-tip="parents"><span>${t('parents')}</span></button></div>`;
   $('#h-go').onclick = () => startStation(cur);
   el.home.querySelectorAll('.stn').forEach((b) => b.onclick = () => { const i = +b.dataset.i; if (i >= open) { toast(t('locked')); return; } $('#h-go').querySelector('span').textContent = t('goTo', { name: names[i] }); $('#h-go').dataset.i = i; $('#h-go').onclick = () => startStation(i); el.home.querySelectorAll('.stn').forEach((x) => x.classList.toggle('cur', x === b)); A.initAudio(); A.sfx('tap'); });
-  el.home.querySelector('.pg.prev').onclick = () => { A.sfx('tap'); goHome(page - 1); }; el.home.querySelector('.pg.next').onclick = () => { A.sfx('tap'); goHome(page + 1); };
+  el.home.querySelector('.pg.prev').onclick = () => { A.sfx('tap'); goHome(ci - 1); }; el.home.querySelector('.pg.next').onclick = () => { A.sfx('tap'); goHome(ci + 1); };
+  $('#h-map').onclick = () => { A.initAudio(); A.sfx('tap'); openMap(c.book); };
   $('#h-garage').onclick = openHouse; $('#h-parents').onclick = openPanel;
+  if (!el.hmap.hidden) { if (pg === 'keep') openMap(mapBook); else closeMap(); }
   refreshTop();
 }
+// 线路图：一段一个大站，连成一条线。不止一册的时候，上面多一排册名，点哪一册看哪一册
+function openMap(bk) {
+  const open = S.unlockAll ? STATIONS.length : S.open, cur = Math.min(open, STATIONS.length) - 1, ch = chapters(), books = STR[S.lang].books;
+  mapBook = bk = Math.max(0, Math.min(books.length - 1, bk));
+  const state = (c) => (c.idx.includes(cur) ? 'cur' : c.idx[0] >= open ? 'lock' : c.done ? 'done' : '');
+  el.hmap.innerHTML = `<div class="card wide mapcard"><button class="ic" id="m-close" data-tip="close" aria-label="${t('pClose')}">${ICO('M6 6l12 12M18 6L6 18')}</button>
+    <div class="mhead"><h2>${t('map')}</h2>${books.length > 1 ? `<div class="mbooks">${books.map((b, k) => `<button class="mbk ${k === bk ? 'on' : ''}" data-b="${k}">${b}</button>`).join('')}</div>` : `<span class="mbook1">${books[0]}</span>`}</div>
+    <div class="mgrid">${ch.map((c, k) => (c.book === bk ? `<button class="mc ${state(c)}" data-c="${k}" data-u="${c.u}"><b class="mnum">${c.u}${state(c) === 'lock' ? `<i class="lk">${ICO('M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z')}</i>` : ''}</b><em>${c.name}</em><span class="mdots">${c.best.map((q) => `<i class="${q >= 3 ? 'full' : q ? 'on' : ''}"></i>`).join('')}</span><span class="mst">★ ${c.stars}/${c.tot}</span></button>` : '')).join('')}</div></div>`;
+  el.hmap.hidden = false; $('#m-close').onclick = () => { A.sfx('tap'); closeMap(); };
+  el.hmap.querySelectorAll('.mbk').forEach((b) => b.onclick = () => { A.sfx('tap'); openMap(+b.dataset.b); });
+  el.hmap.querySelectorAll('.mc').forEach((b) => b.onclick = () => { const k = +b.dataset.c; if (ch[k].idx[0] >= open) { toast(t('lockedPart')); return; } A.sfx('tap'); closeMap(); goHome(k); });
+}
+function closeMap() { el.hmap.hidden = true; el.hmap.innerHTML = ''; }
 // 小伙伴的家。左边是它的房间和喂星星的大按钮，右边挑伙伴、挑打扮、挑列车
 let house = null;   // { tab 右边开着哪一栏, busy 正在吃 }
 const eggOk = () => Object.values(S.pets).every((f) => grown(f).st >= 3);   // 现在的都养大了，才能再挑一颗蛋
@@ -986,7 +1012,7 @@ function openHouse() {
   const p = myPet(), more = PETS.some((x) => !(x.id in S.pets));
   tell(!p ? 'petPick' : p.st === TOP ? (more && eggOk() ? 'petPick' : 'petMax') : S.stars < p.cost ? 'petNeed' : p.st ? 'petFeed' : 'petEgg');
 }
-function closeHouse() { house = null; el.garage.hidden = true; el.garage.innerHTML = ''; A.hush(); if (screen === 'home') goHome(); else if (screen === 'result') drawResult(); }
+function closeHouse() { house = null; el.garage.hidden = true; el.garage.innerHTML = ''; A.hush(); if (screen === 'home') goHome('keep'); else if (screen === 'result') drawResult(); }
 // 气泡里的话，同时念出来
 function tell(...keys) { house.say = keys.map((k) => t(k)).join(S.lang === 'zh' ? '' : ' '); $('#g-tell span').textContent = house.say; if (S.voice) A.speak(house.say, S.lang); }
 function paintPet(o) { $('#g-pet').innerHTML = petPic(o); }
@@ -1077,7 +1103,7 @@ const ACT_TIP = {
   car: (r, k) => TIP(!r.left || r.cars[k] >= 10 ? 'carOff' : 'car'), part: (r, k) => TIP(r.on.includes(k) ? 'unpaint' : 'paint'),
 };
 function tipOf(node) {
-  const x = node.closest && node.closest('[data-tip],[data-num],[data-act],.choice,.stn,.item,#h-go,#g-room'); if (!x) return null;
+  const x = node.closest && node.closest('[data-tip],[data-num],[data-act],.choice,.stn,.mc,.mbk,.item,#h-go,#g-room'); if (!x) return null;
   const d = x.dataset, names = STR[S.lang].names;
   if (d.tip) return d.tip === 'steam' && P && P.combo >= 5 ? TIP('express') : TIP(d.tip);
   if (d.num) return dot(d.num);
@@ -1086,6 +1112,8 @@ function tipOf(node) {
   if (x.matches('.choice')) return dot(P && P.r ? lab(P.r, +d.v) : d.v);
   if (x.id === 'h-go') return joinTips([TIP('go'), dot(names[+d.i])]);
   if (x.matches('.stn')) return joinTips([TIP('stop', { n: +d.i + 1 }), x.matches('.lock') ? TIP('lock') : dot(names[+d.i])]);
+  if (x.matches('.mc')) return joinTips([dot(t('unit' + d.u)), ...(x.matches('.lock') ? [TIP('lockPart')] : [])]);   // 线路图上的大站：念这一段叫什么
+  if (x.matches('.mbk')) return dot(STR[S.lang].books[+d.b]);
   if (x.id === 'g-room') { const p = myPet(); return p ? TIP(p.st ? 'pat' : 'egg') : t('petPick'); }
   if (x.matches('.item')) {
     const id = d.id; if (house.tab === 'pet') return joinTips([TIP('named', { n: STR[S.lang].petNames[id] }), ...(x.matches('.shut') ? [t('petWait')] : [])]);
@@ -1143,7 +1171,7 @@ $('#b-say').onclick = () => { A.initAudio(); if (lastSay) A.speak(lastText, S.la
 $('#b-express').onclick = express;
 $('#b-lang').onclick = () => {
   S.lang = S.lang === 'zh' ? 'en' : 'zh'; save(); wantVoice(); document.documentElement.lang = S.lang === 'zh' ? 'zh-CN' : 'en';
-  if (screen === 'home') goHome();
+  if (screen === 'home') goHome('keep');
   else if (screen === 'play' && P && P.r && (P.r.spec.set || (P.r.spec.pic && P.r.spec.pic.set)) && !P.r.done) nextRound();
   else if (screen === 'play' && P && P.r) { if (lastSay) say(lastSay[0], lastSay[1], true); const k = K[P.r.spec.kind]; if (k.ui && !P.r.done && P.r.phase !== 'ask') k.ui(P.r); refreshTop(); }
   else if (lastSay) say(lastSay[0], lastSay[1], true);
@@ -1152,7 +1180,7 @@ $('#b-lang').onclick = () => {
 $('#b-skin').onclick = () => {
   S.skin = SKIN_IDS[(SKIN_IDS.indexOf(S.skin) + 1) % SKIN_IDS.length]; save(); applySkin();
   const calm = bgCalm; bgCalm = null; setBg(calm);
-  if (screen === 'home') goHome();
+  if (screen === 'home') goHome('keep');
   else if (screen === 'play' && P && P.r) draw();
   else if (screen === 'ride') { const o = $('#riderail'); if (o) o.innerHTML = rail(800); const b = $('#ridebg'); if (b && rideCtl) b.innerHTML = rideCtl.bg(); }
   toast(STR[S.lang].skins[S.skin]);
