@@ -117,14 +117,14 @@ for (const [id, kind] of [['2A1-4', 'cmp3'], ['2A1-5', 'zoom'], ['2A2-1', 'bond'
   const got = await page.evaluate(() => { const r = window.__game.state().P.r; return { kind: r.spec.kind, phase: r.phase, step: r.step, tries: r.tries, done: !!r.done }; });
   note('连点两下', got.kind === kind && !got.tries && !got.done && (kind === 'zoom' ? got.step === 1 : got.phase === (kind === 'cmp3' ? 'row' : 'ans')), `${kind} 隔 ${gap} 毫秒 ${JSON.stringify(got)}`);
 }
-// 第 3 章的连点两下：换了一格、拆了一个、借了一个，第二下不能再算一次
-for (const [id, ri, kind, act] of [['2A3-2', 0, 'regroup', 'rg'], ['2A3-5', 0, 'regroup', 'rg'], ['2A3-5', 1, 'col', 'bor'], ['2A3-3', 3, 'colfix', 'ad']]) for (const gap of [80, 180, 300]) {
+// 第 3 章的连点两下：换了一格、拆了一个、借了一个、按对了一位，第二下不能再算一次
+for (const [id, ri, kind, act] of [['2A3-2', 0, 'regroup', 'rg'], ['2A3-5', 0, 'regroup', 'rg'], ['2A3-5', 1, 'col', 'bor'], ['2A3-1', 0, 'col', 'key'], ['2A3-3', 3, 'colfix', 'ad']]) for (const gap of [80, 180, 300]) {
   await page.evaluate(([i, ri]) => { window.__game.startStation(i); const { P } = window.__game.state(); P.warm = false; P.next = null; P.lvl = 2; P.ri = ri; window.__game.nextRound(); }, [STATIONS.findIndex((x) => x.id === id), ri]); await page.waitForTimeout(500);
   const { spec: sp, kind: now } = await state(); if (now !== kind) { note('连点两下', false, `${id} 出来的是 ${now}，不是 ${kind}`); continue; }
-  const c = await centre(act, kind === 'colfix' ? sp.k : kind === 'col' ? 1 : sp.op === '+' ? 2 : 1);
+  const c = await centre(act, kind === 'colfix' ? sp.k : act === 'key' ? sp.ans % 10 : kind === 'col' ? 1 : sp.op === '+' ? 2 : 1);
   await tapAt(c.x, c.y); await page.waitForTimeout(gap); await tapAt(c.x, c.y); await page.waitForTimeout(60);
-  const got = await page.evaluate(() => { const r = window.__game.state().P.r; return { kind: r.spec.kind, phase: r.phase, tries: r.tries, done: !!r.done, n: r.n, top: r.top }; });
-  const once = kind === 'regroup' ? (sp.op === '+' ? got.n[2] === (sp.a % 10) + (sp.b % 10) - 10 : got.n[2] === (sp.a % 10) + 10) : kind === 'col' ? got.top[2] === (sp.a % 10) + 10 : got.phase === 'fix';
+  const got = await page.evaluate(() => { const r = window.__game.state().P.r; return { kind: r.spec.kind, phase: r.phase, tries: r.tries, done: !!r.done, n: r.n, top: r.top, c: r.c }; });
+  const once = kind === 'regroup' ? (sp.op === '+' ? got.n[2] === (sp.a % 10) + (sp.b % 10) - 10 : got.n[2] === (sp.a % 10) + 10) : act === 'key' ? got.c === 1 : kind === 'col' ? got.top[2] === (sp.a % 10) + 10 : got.phase === 'fix';
   note('连点两下', got.kind === kind && !got.tries && !got.done && once, `${kind} 隔 ${gap} 毫秒 ${JSON.stringify(got)}`);
 }
 // 页面上的答案按钮也真的点一下
