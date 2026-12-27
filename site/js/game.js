@@ -145,7 +145,7 @@ function win() {
   rec.total++;
   if (first) { rec.first++; P.first++; P.combo = Math.min(5, P.combo + 1); S.stars++; } else P.combo = Math.max(0, P.combo - 1);
   if (!r.spec.warm) {
-    const fast = { dial: 25000, split: 22000, cmp3: 16000, zoom: 25000, bond: 25000, bar: 25000, len: 16000, rope: 20000, units: 20000, match: 20000, graph: 20000, clock: 30000, pay: 40000, adj: 30000, chart: 15000, count: 30000, board: 30000, alight: 30000, three: 30000, build: 25000, hop: 25000, ticket: 30000, order: 25000, pair: 30000, fix: 15000, pad: 20000, eq: 30000, share: 40000, grp: 30000, figs: 15000, paint: 20000, join: 15000 }[r.spec.kind] || 12000;
+    const fast = { col: 45000, colfix: 25000, regroup: 40000, dial: 25000, split: 22000, cmp3: 16000, zoom: 25000, bond: 25000, bar: 25000, len: 16000, rope: 20000, units: 20000, match: 20000, graph: 20000, clock: 30000, pay: 40000, adj: 30000, chart: 15000, count: 30000, board: 30000, alight: 30000, three: 30000, build: 25000, hop: 25000, ticket: 30000, order: 25000, pair: 30000, fix: 15000, pad: 20000, eq: 30000, share: 40000, grp: 30000, figs: 15000, paint: 20000, join: 15000 }[r.spec.kind] || 12000;
     if (first && dt < fast) { P.streak++; P.miss = 0; if (P.streak >= 2) { P.lvl = Math.min(3, P.lvl + 1); P.streak = 0; P.scaf = false; } }
     else if (!first) { P.miss++; P.streak = 0; if (P.miss >= 2) { P.lvl = Math.max(1, P.lvl - 1); P.miss = 0; P.scaf = true; } }
     else P.streak = 0;
@@ -157,6 +157,35 @@ function win() {
   later(() => { el.world.classList.remove('depart'); P.ri++; nextRound(); }, 1500);
 }
 
+/* ───────── 二年级：竖式 ───────── */
+const dg3 = (n) => [Math.floor(n / 100), Math.floor(n / 10) % 10, n % 10];
+// 加法：有没有一个一进到第 j 位上来（0 百位，1 十位）。减法：第 j 位有没有借出去一个
+const cin3 = (a, b, j) => (j < 2 && dg3(a)[j + 1] + dg3(b)[j + 1] + cin3(a, b, j + 1) >= 10 ? 1 : 0);
+const lent3 = (a, b, j) => { const da = dg3(a), db = dg3(b), bu = da[2] < db[2]; return j === 1 ? bu : da[1] - bu < db[1]; };
+// 数字键连点两下，第二下不算：前一下写好一位，就走到下一位了，第二下会落在下一位上
+const twice = (r, k) => { const now = performance.now(); if (r.lk === k && now - r.lt < HOLD) return true; r.lk = k; r.lt = now; return false; };
+// 一排数字键
+const digitRow = (r, y) => [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((d, i) => { const x = 186 + i * 124, hint = r.hintKey === d; return `<g class="tap ${r.badKey === d ? 'shake' : ''}" data-act="key" data-k="${d}"><rect x="${x}" y="${y + 10}" width="112" height="120" rx="38" fill="${T.frame}" opacity=".35"/><rect x="${x}" y="${y}" width="112" height="120" rx="38" fill="#fff" stroke="${hint ? '#FFC233' : T.edge}" stroke-width="${hint ? 12 : 5}"/>${txt(x + 56, y + 90, d, 88)}${hit(x - 6, y - 6, 124, 142)}</g>`; }).join('');
+// 竖式的牌子。算的时候（col）：正在算的一位有底色，借过的数划掉、新的写在上头，进上来的一写在上头。找错的时候（colfix）：答案的三个数字能点
+function colSvg(r) {
+  const sp = r.spec, X = [700, 860, 1020], lab = STR[S.lang].places, sub = sp.op === '-', da = dg3(sp.a), db = dg3(sp.b), lead = sp.b < 10 ? 2 : sp.b < 100 ? 1 : 0, fixm = sp.kind === 'colfix';
+  let s = `<rect x="450" y="172" width="700" height="524" rx="60" fill="${T.frame}" opacity=".35" transform="translate(0 10)"/><rect x="450" y="172" width="700" height="524" rx="60" fill="#fff" stroke="${T.frame}" stroke-width="8"/>`;
+  X.forEach((x, k) => {
+    const c = HTO_C[k], cur = !r.done && r.c === k;
+    if (cur) s += `<rect x="${x - 76}" y="242" width="152" height="444" rx="38" fill="${c[0]}" opacity=".22"/>`;
+    s += `<rect x="${x - 54}" y="188" width="108" height="44" rx="22" fill="${c[0]}" stroke="${c[1]}" stroke-width="4"/>${txt(x, 221, lab[k], S.lang === 'zh' ? 30 : 24)}`;
+    const moved = !fixm && r.top[k] !== da[k], canBor = sub && !fixm && !r.done && sp.help !== 'auto' && k < 2 && r.out[k + 1] == null;
+    const topd = txt(x, 410, da[k], 108) + (moved ? `<path d="M${x - 42} 396L${x + 42} 344" stroke="#FF6BB5" stroke-width="9" stroke-linecap="round"/>${txt(x, 306, r.top[k], 54, '#E0407F')}` : '');
+    s += canBor ? `<g class="tap" data-act="bor" data-k="${k}">${topd}${hit(x - 74, 246, 148, 178)}</g>` : topd;
+    if (!sub && !fixm && k < 2) s += r.cry[k] ? txt(x, 306, 1, 54, '#E0407F') : (sp.help === 'tap' && !r.done ? `<g class="tap ${r.badCry === k ? 'shake' : ''}" data-act="cry" data-k="${k}"><rect class="${r.pend === k ? 'nudge' : ''}" x="${x - 28}" y="254" width="56" height="56" rx="16" fill="#FFF6D8" stroke="#E39A0B" stroke-width="5" stroke-dasharray="10 8"/>${hit(x - 60, 240, 120, 80)}</g>` : '');
+    if (k >= lead) s += txt(x, 520, db[k], 108);
+    const v = fixm ? (r.done ? r.exp[k] : r.phase === 'fix' && k === sp.k ? null : sp.shown[k]) : r.out[k];
+    const ring = fixm && r.reveal && r.phase === 'find' && k === sp.k, ok = fixm && r.tried.includes(k);
+    const cell = `<rect x="${x - 64}" y="556" width="128" height="122" rx="28" fill="${ok ? '#E9FBF5' : '#fff'}" stroke="${ring ? '#FFC233' : cur ? c[1] : ok ? '#2FD3B0' : T.frame}" stroke-width="${ring ? 12 : cur ? 9 : 5}"/>` + (v != null ? txt(x, 654, v, 100, fixm && r.done && k === sp.k ? '#149C80' : '#232A7A') : cur ? txt(x, 650, '?', 80, '#B36B00') : '');
+    s += fixm && r.phase === 'find' && !r.done && !ok ? `<g class="tap" data-act="ad" data-k="${k}">${cell}${hit(x - 76, 546, 152, 142)}</g>` : cell;
+  });
+  return s + txt(556, 514, sub ? '−' : '+', 100) + `<path d="M500 540H1104" stroke="#232A7A" stroke-width="8" stroke-linecap="round"/>`;
+}
 /* ───────── 各种玩法 ───────── */
 const WAIT_Y = 750;
 function waitingRow(items, hand) { // items: {w, svg(x), act, k, gone, nudge 摇一摇}；hand 为真时，小手点在第一个会摇的上面
@@ -1188,6 +1217,134 @@ const K = {
       draw();
     },
   },
+  /* 竖式：从个位起一位一位算，点下面的数字。加法满十要进一，减法不够减要从左边借。
+     help 是 auto：进位、借位由游戏来做；tap：孩子自己点小格子、点左边的数；none：不用点，点了也算 */
+  col: {
+    intro: (sp) => [[sp.op === '+' ? 'colAdd' : 'colSub']],
+    start(r) {
+      const sp = r.spec; r.top = dg3(sp.a); r.bt = dg3(sp.b); r.exp = dg3(sp.ans); r.out = [null, null, null]; r.cry = [0, 0, 0]; r.lent = [0, 0]; r.c = 2; r.ct = 0; r.pend = -1; r.badKey = -1; r.badCry = -1; r.hold = 0;
+      el.acts.innerHTML = ''; const more = this.enter(r); say(more ? [...this.intro(sp), [more]] : this.intro(sp));
+    },
+    // 走到一位上。减法第一档：这一位不够减，游戏先替孩子借好，返回要念的那句话
+    enter(r) { const sp = r.spec, c = r.c; if (sp.op !== '-' || sp.help !== 'auto' || r.top[c] >= r.bt[c]) return null; return this.borrow(r) ? 'colBorZ' : c === 2 ? 'colBor1' : 'colBor2'; },
+    // 给正在算的这一位借一个。左边是 0，就先从更左边借（返回 true）
+    borrow(r) { const c = r.c; let z = false; if (r.top[c - 1] === 0) { r.top[c - 2]--; r.top[c - 1] = 10; r.lent[c - 2]++; z = true; } r.top[c - 1]--; r.top[c] += 10; r.lent[c - 1]++; return z; },
+    draw(r) { el.world.innerHTML = ground(720) + colSvg(r) + (r.done ? '' : digitRow(r, 728)); },
+    // 这一位写对了：把进位、借位的记号补上，走到前面一位
+    fill(r, helped) {
+      const sp = r.spec, c = r.c; r.out[c] = r.exp[c]; r.badKey = -1; r.ct = 0;
+      if (sp.op === '-') { if (r.top[c] < r.bt[c]) this.borrow(r); }   // 心里借过了
+      else if (c > 0 && cin3(sp.a, sp.b, c - 1) && !r.cry[c - 1]) {
+        if (sp.help === 'tap' && !helped) { r.pend = c - 1; say(c === 2 ? 'colCarryTap1' : 'colCarryTap2'); draw(); return; }
+        r.cry[c - 1] = 1; if (sp.help === 'auto' && !helped) say(c === 2 ? 'colCarry1' : 'colCarry2');
+      }
+      this.next(r, helped);
+    },
+    next(r, helped) {
+      r.c--; if (r.c < 0 || !r.exp.slice(0, r.c + 1).some((d) => d > 0)) { r.c = -1; return win(); }   // 前面几位都是 0，就不用写了
+      const more = this.enter(r); if (more) say(helped ? [['colHelp'], [more]] : more); draw();
+    },
+    act(r, a, k) {
+      if (r.done) return; const sp = r.spec, c = r.c, sub = sp.op === '-', now = performance.now();
+      if (a === 'cry') {   // 加法：点小格子，进一
+        if (sub || r.cry[k] || now - r.hold < HOLD) return;
+        if (k === c - 2 && cin3(sp.a, sp.b, k)) return say(r.pend === 1 ? 'colCarryTap1' : 'colAdd');   // 百位的那一格点早了：要进，还没轮到
+        if (r.pend !== k && !(k === c - 1 && cin3(sp.a, sp.b, k))) { r.badCry = k; miss(); say('colNoCarry'); draw(); return; }   // 等着点的那一格；或者这一位还没写，先把进位点上
+        r.cry[k] = 1; r.badCry = -1; r.hold = now; A.sfx('board');
+        if (r.pend === k) { r.pend = -1; return this.next(r); }
+        return draw();
+      }
+      if (a === 'bor') {   // 减法：点左边的数，借一个给右边
+        if (!sub || sp.help === 'auto' || now - r.hold < HOLD) return;
+        const da = dg3(sp.a), db = dg3(sp.b), bu = da[2] < db[2], want = [da[1] - bu < db[1] ? 1 : 0, bu ? 1 : 0];   // 百位、十位各要借出去几次
+        if (r.lent[k] >= want[k] || r.out[k + 1] != null) { miss(); say(r.top[c] < r.bt[c] ? 'colBorTap1' : 'colNoNeed'); return draw(); }
+        if (r.top[k] === 0) return say('colZero');
+        r.top[k]--; r.top[k + 1] += 10; r.lent[k]++; r.hold = now; A.sfx('board'); return draw();
+      }
+      if (a !== 'key' || k < 0 || c < 0 || twice(r, k)) return;
+      if (r.pend >= 0) return say(r.pend === 1 ? 'colCarryTap1' : 'colCarryTap2');
+      A.sfx('tap');
+      if (k === r.exp[c]) return this.fill(r);
+      r.badKey = k; r.ct++; miss(`${STR[S.lang].places[c]} ${k}`);
+      if (r.ct >= 3) { say('colHelp'); return this.fill(r, true); }
+      if (!sub) say(cin3(sp.a, sp.b, c) && k === (r.exp[c] + 9) % 10 ? 'colCarryIn' : 'colNo');
+      else if (r.top[c] < r.bt[c] && sp.help !== 'auto') say(c === 1 ? 'colBorTap2' : r.top[1] === 0 ? 'colZero' : 'colBorTap1');
+      else say(c < 2 && lent3(sp.a, sp.b, c) && k === (r.exp[c] + 1) % 10 ? 'colBorrowed' : 'colNo');
+      draw();
+    },
+  },
+  /* 找错：一道算完的竖式，有一位算错了。先把它点出来，再改对 */
+  colfix: {
+    intro: () => [['cfFind']],
+    start(r) { const sp = r.spec; r.top = dg3(sp.a); r.exp = dg3(sp.ans); r.cry = [0, 0, 0]; r.c = -1; r.phase = 'find'; r.tried = []; r.badKey = -1; r.hintKey = -1; r.ft = 0; r.hold = 0; el.acts.innerHTML = ''; say(this.intro(sp)); },
+    draw(r) { el.world.innerHTML = ground(720) + colSvg(r) + (r.phase === 'fix' && !r.done ? digitRow(r, 728) : ''); },
+    act(r, a, k) {
+      if (r.done) return; const sp = r.spec, lab = STR[S.lang].places;
+      if (a === 'ad' && r.phase === 'find') {
+        if (r.tried.includes(k)) return;
+        if (k === sp.k) { r.phase = 'fix'; r.c = k; r.hold = performance.now(); A.sfx('board'); say('cfFix'); }
+        else { r.tried.push(k); miss(`${lab[k]} ✗`); if (r.tries >= 2) r.reveal = true; say(r.tries >= 2 ? 'seeAns' : 'cfNo'); }
+        return draw();
+      }
+      if (a !== 'key' || r.phase !== 'fix' || k < 0 || performance.now() - r.hold < HOLD || twice(r, k)) return;
+      A.sfx('tap');
+      if (k === r.exp[sp.k]) return win();
+      r.badKey = k; r.ft++; miss(`${lab[sp.k]} ${k}`);
+      if (r.ft >= 2) r.hintKey = r.exp[sp.k];
+      say(r.ft >= 2 ? 'seeAns' : 'colNo'); draw();
+    },
+  },
+  /* 方块：加法把两个数的方块放在一起，哪一格满了十个就点一下，换成左边的一个；
+     减法要拿走下面的数，哪一位不够拿，就点它左边的一格，拆开一个。弄好了按按钮，再回答是多少 */
+  regroup: {
+    intro: (sp) => (sp.op === '+' ? [['rgAdd'], ['rgAdd2']] : [['rgSub'], ['rgSub2']]),
+    start(r) { const sp = r.spec, da = dg3(sp.a), db = dg3(sp.b); r.n = sp.op === '+' ? da.map((v, k) => v + db[k]) : da; r.bt = db; r.brk = [0, 0, 0]; r.phase = 'work'; r.flash = -1; r.hold = 0; r.badCol = -1; say(this.intro(sp)); this.ui(r); },
+    ui(r) {
+      if (r.phase !== 'work') return; const sp = r.spec, sub = sp.op === '-';
+      actionButtons([{ label: t(sub ? 'takeBtn' : 'okBtn'), tip: sub ? 'takeAway' : 'okDone', cls: 'go', fn: () => {
+        if (r.done || r.phase !== 'work' || performance.now() - r.hold < HOLD) return;
+        const bad = [2, 1].find((k) => (sub ? r.n[k] < r.bt[k] : r.n[k] >= 10));
+        if (bad !== undefined) { r.badCol = bad; miss(); say(sub ? 'rgLack' : 'rgMore'); return draw(); }
+        if (sub) r.n = r.n.map((v, k) => v - r.bt[k]);
+        r.phase = 'ans'; r.flash = -1; r.badCol = -1; A.sfx('board'); say(sub ? 'rgAskLeft' : 'rgAskSum'); choiceButtons(sp.opts, pickAns); draw();
+      } }]);
+    },
+    draw(r) {
+      const sp = r.spec, sub = sp.op === '-', CX = [410, 830, 1220], XL = [200, 620, 1040, 1400], lab = STR[S.lang].places, work = r.phase === 'work' && !r.done;
+      let s = ground(790) + `<rect x="200" y="176" width="1200" height="600" rx="56" fill="${T.frame}" opacity=".35" transform="translate(0 10)"/><rect x="200" y="176" width="1200" height="600" rx="56" fill="#fff" stroke="${T.frame}" stroke-width="8"/>`
+        + `<path d="M620 262V760M1040 262V760" stroke="${T.frame}" stroke-width="5" stroke-dasharray="4 14" stroke-linecap="round"/>`
+        + `<rect x="${800 - 250}" y="190" width="500" height="62" rx="31" fill="#EEF0FF"/>${txt(800, 240, `${sp.a} ${sub ? '−' : '+'} ${sp.b}${r.done ? ' = ' + sp.ans : ''}`, 52)}`;
+      [0, 1, 2].forEach((k) => {
+        const c = HTO_C[k], cx = CX[k], n = r.n[k], full = !sub && work && n >= 10, pop = (j) => (r.flash === k && j >= n - (sub ? 10 : 1) ? ' class="pop"' : '');
+        let b = `<rect x="${cx - 50}" y="266" width="100" height="42" rx="21" fill="${c[0]}" stroke="${c[1]}" stroke-width="4"/>${txt(cx, 298, lab[k], S.lang === 'zh' ? 30 : 24)}`;
+        for (let j = 0; j < n; j++) {
+          if (k === 0) { const x = cx + (j % 3 - 1) * 106 - 48, y = 328 + Math.floor(j / 3) * 106; b += `<g${pop(j)}><rect x="${x}" y="${y}" width="96" height="96" rx="13" fill="${c[0]}" stroke="${c[1]}" stroke-width="5"/><path d="${K9.map((q) => `M${x + 6} ${(y + q * 9.6).toFixed(1)}H${x + 90}M${(x + q * 9.6).toFixed(1)} ${y + 6}V${y + 90}`).join('')}" stroke="${c[1]}" stroke-width="2" opacity=".45"/></g>`; }
+          else if (k === 1) { const x = cx + (j % 10 - 4.5) * 30 - 10, y = 328 + Math.floor(j / 10) * 112; b += `<g${pop(j)}><rect x="${x}" y="${y}" width="20" height="96" rx="7" fill="${c[0]}" stroke="${c[1]}" stroke-width="4"/><path d="${K9.map((q) => `M${x + 4} ${(y + q * 9.6).toFixed(1)}H${x + 16}`).join('')}" stroke="${c[1]}" stroke-width="2" opacity=".55"/></g>`; }
+          else { const x = cx + (j % 5 - 2) * 34 - 12, y = 328 + Math.floor(j / 5) * 34 + (j >= 10 ? 16 : 0); b += `<rect${pop(j)} x="${x}" y="${y}" width="24" height="24" rx="7" fill="${c[0]}" stroke="${c[1]}" stroke-width="4"/>`; }
+        }
+        if (full && sp.frame) b += k === 1 ? `<rect x="${cx - 156}" y="318" width="312" height="116" rx="18" fill="none" stroke="#FF6BB5" stroke-width="5" stroke-dasharray="12 9"/>` : `<rect x="${cx - 90}" y="318" width="180" height="78" rx="16" fill="none" stroke="#FF6BB5" stroke-width="5" stroke-dasharray="12 9"/>`;
+        if (sub && work) { const lack = n < r.bt[k]; b += `<rect x="${cx - 70}" y="694" width="140" height="62" rx="31" fill="${lack && sp.frame ? '#FFE3F0' : '#EEF0FF'}" stroke="${lack && sp.frame ? '#FF6BB5' : T.frame}" stroke-width="5"/>${txt(cx, 742, '− ' + r.bt[k], 46, lack && sp.frame ? '#E0407F' : '#232A7A')}`; }
+        const can = work && (sub || k > 0);
+        s += can ? `<g class="tap ${r.badCol === k ? 'shake' : ''}" data-act="rg" data-k="${k}">${b}${hit(XL[k] + 10, 258, XL[k + 1] - XL[k] - 20, sub ? 430 : 506)}</g>` : `<g class="${r.badCol === k ? 'shake' : ''}">${b}</g>`;
+      });
+      el.world.innerHTML = s;
+    },
+    act(r, a, k) {
+      if (r.done || a !== 'rg' || r.phase !== 'work') return; const sp = r.spec, now = performance.now();
+      if (now - r.hold < HOLD) return;
+      if (sp.op === '+') {
+        if (r.n[k] < 10) { r.badCol = k; miss(); say('rgNot'); return draw(); }
+        r.n[k] -= 10; r.n[k - 1]++; r.flash = k - 1; say(k === 2 ? 'rgOnes' : 'rgTens');
+      } else {
+        const da = dg3(sp.a), bu = da[2] < r.bt[2], want = [da[1] - bu < r.bt[1] ? 1 : 0, bu ? 1 : 0, 0];   // 百、十各要拆几个，个位不用拆
+        if (r.n[k] < r.bt[k] && !(want[k] > r.brk[k])) return say('rgSub');   // 点的是不够拿的那一格自己：该点它左边的
+        if (k === 2 || r.brk[k] >= want[k]) { r.badCol = k; miss(); say('rgNoNeed'); return draw(); }
+        if (r.n[k] === 0) return say('rgEmpty');
+        r.n[k]--; r.n[k + 1] += 10; r.brk[k]++; r.flash = k + 1; say(k === 1 ? 'rgBrkT' : 'rgBrkH');
+      }
+      r.hold = now; r.badCol = -1; A.sfx('board'); draw();
+    },
+  },
   ask: {
     intro: (sp) => [sp.prompt],
     start(r) { say(this.intro(r.spec)); choiceButtons(r.spec.opts, r.spec.soft ? pickAns : answer); },
@@ -1533,7 +1690,7 @@ const ACT_TIP = {
   key: (r, k) => (k === -1 ? TIP('erase') : k === -2 ? TIP('enter') : dot(k)), box: () => TIP('box'), fig: () => TIP('fig'),
   coin: () => TIP('coin'),
   rib: () => TIP('fig'), col: () => TIP('fig'), obj: (r) => TIP(r.phase === 'measure' ? 'ropeTap' : 'fig'), link: () => TIP('linkTap'), ico: () => TIP('icoTap'),
-  up: () => TIP('dialUp'), dn: () => TIP('dialDn'), card: (r, k) => numTip(r.spec.cards[k]), slot: () => TIP('slotOut'), colp: () => TIP('cmp3Col'), rowp: () => TIP('fig'), seg: () => TIP('zoomSeg'), dotp: () => TIP('zoomDot'), sp: () => TIP('bondPick'), opc: (r, k) => TIP(k ? 'opSub' : 'opAdd'),
+  up: () => TIP('dialUp'), dn: () => TIP('dialDn'), card: (r, k) => numTip(r.spec.cards[k]), slot: () => TIP('slotOut'), colp: () => TIP('cmp3Col'), bor: () => TIP('colBor'), cry: () => TIP('colCarry'), ad: () => TIP('fig'), rg: (r, k) => (r.spec.op === '+' ? TIP('rgSwap') : k === 2 ? t('rgSub') : TIP('rgBrk')), rowp: () => TIP('fig'), seg: () => TIP('zoomSeg'), dotp: () => TIP('zoomDot'), sp: () => TIP('bondPick'), opc: (r, k) => TIP(k ? 'opSub' : 'opAdd'),
   car: (r, k) => TIP(!r.left || r.cars[k] >= 10 ? 'carOff' : 'car'), part: (r, k) => TIP(r.on.includes(k) ? 'unpaint' : 'paint'),
 };
 function tipOf(node) {
@@ -1607,7 +1764,7 @@ $('#b-lang').onclick = () => {
   S.lang = S.lang === 'zh' ? 'en' : 'zh'; save(); wantVoice(); document.documentElement.lang = S.lang === 'zh' ? 'zh-CN' : 'en';
   if (screen === 'home') goHome('keep');
   else if (screen === 'play' && P && P.r && (P.r.spec.set || (P.r.spec.pic && P.r.spec.pic.set) || P.r.spec.kind === 'dial') && !P.r.done) nextRound();   // 钱、拨数的题里带着语言：换一题
-  else if (screen === 'play' && P && P.r) { if (lastSay) say(lastSay[0], lastSay[1], true); const k = K[P.r.spec.kind]; if (k.ui && !P.r.done && P.r.phase !== 'ask') k.ui(P.r); if (P.r.spec.kind === 'cmp3') draw(); refreshTop(); }
+  else if (screen === 'play' && P && P.r) { if (lastSay) say(lastSay[0], lastSay[1], true); const k = K[P.r.spec.kind]; if (k.ui && !P.r.done && P.r.phase !== 'ask') k.ui(P.r); if (['cmp3', 'col', 'colfix', 'regroup'].includes(P.r.spec.kind)) draw(); refreshTop(); }
   else if (lastSay) say(lastSay[0], lastSay[1], true);
   refreshTop();
 };

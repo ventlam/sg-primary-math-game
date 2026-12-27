@@ -18,7 +18,7 @@ const tapAt = async (x, y) => { if (touch) await page.touchscreen.tap(x, y); els
 const centre = (act, k) => page.evaluate(([act, k]) => { const g = document.querySelector(`#world [data-act="${act}"][data-k="${k}"]`); if (!g) return null; const r = g.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, in: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }; }, [act, k]);
 const state = () => page.evaluate(() => { const { P } = window.__game.state(); const r = P.r; return { kind: r.spec.kind, spec: r.spec, done: !!r.done, phase: r.phase, aboard: r.aboard, val: r.val, d: r.d }; });
 const tally = {}; const note = (kind, ok, why) => { const t = tally[kind] ||= { tried: 0, ok: 0, bad: [] }; t.tried++; if (ok) t.ok++; else t.bad.push(why); };
-for (let i = +(process.env.FROM || 0); i < +(process.env.TO || 63); i++) {   // FROM=52 只点二年级的站，TO=8 只点最前面的八站
+for (let i = +(process.env.FROM || 0); i < +(process.env.TO || 72); i++) {   // FROM=52 只点二年级的站，TO=8 只点最前面的八站
   for (const ri of [0, 1, 2, 3, 4]) {
     await page.evaluate(([i, ri]) => { window.__game.startStation(i); const { P } = window.__game.state(); if (ri) { P.ri = ri; window.__game.nextRound(); } }, [i, ri]);
     await page.waitForTimeout(750);
@@ -85,6 +85,21 @@ for (let i = +(process.env.FROM || 0); i < +(process.env.TO || 63); i++) {   // 
       else { await go(await centre('opc', sp.op === '+' ? 0 : 1)); await page.waitForTimeout(450); await go(await choice(sp.ans)); }
       await page.waitForTimeout(150);
       note(st.kind, (await state()).done && inside, `站${i + 1} 第${ri + 1}题 ${sp.show} 点完没过${inside ? '' : '，有的在窗口外'}`);
+    } else if (['col', 'colfix', 'regroup'].includes(st.kind)) {
+      // 第 3 章：数字键、进位的小格子、答案的数字、方块的格子、下面的按钮，都按坐标真的点
+      const box = (sel) => page.evaluate((sel) => { const e = document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, in: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }; }, sel);
+      const choice = (v) => box(`#acts .choice[data-v="${v}"]`), cur = () => page.evaluate(() => { const r = window.__game.state().P.r; return { c: r.c, pend: r.pend, done: !!r.done, exp: r.exp, n: r.n }; });
+      let inside = true; const go = async (c) => { if (!c) { inside = false; return; } inside = inside && c.in; await tapAt(c.x, c.y); await page.waitForTimeout(170); };
+      const D = [Math.floor(sp.ans / 100), Math.floor(sp.ans / 10) % 10, sp.ans % 10];
+      if (st.kind === 'col') { for (let g = 0; g < 8; g++) { const q = await cur(); if (q.done || q.c < 0) break; if (q.pend >= 0) { await page.waitForTimeout(450); await go(await centre('cry', q.pend)); } else await go(await centre('key', q.exp[q.c])); } }
+      else if (st.kind === 'colfix') { await go(await centre('ad', sp.k)); await page.waitForTimeout(450); await go(await centre('key', D[sp.k])); }
+      else {
+        if (sp.op === '+') { for (const k of [2, 1]) if ((await cur()).n[k] >= 10) { await go(await centre('rg', k)); await page.waitForTimeout(450); } }
+        else { const A = [Math.floor(sp.a / 100), Math.floor(sp.a / 10) % 10, sp.a % 10], B = [Math.floor(sp.b / 100), Math.floor(sp.b / 10) % 10, sp.b % 10], bu = A[2] < B[2]; if (A[1] - bu < B[1]) { await go(await centre('rg', 0)); await page.waitForTimeout(450); } if (bu) { await go(await centre('rg', 1)); await page.waitForTimeout(450); } }
+        await go(await box('#acts .act')); await page.waitForTimeout(450); await go(await choice(sp.ans));
+      }
+      await page.waitForTimeout(150);
+      note(st.kind, (await state()).done && inside, `站${i + 1} 第${ri + 1}题 ${sp.show} 点完没过${inside ? '' : '，有的在窗口外'}`);
     } else if (st.kind === 'count' && st.phase === 'load') {
       const c = await page.evaluate(() => { const g = document.querySelector('#world [data-act]'); const r = g.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
       await tapAt(c.x, c.y); await page.waitForTimeout(200);
@@ -101,6 +116,16 @@ for (const [id, kind] of [['2A1-4', 'cmp3'], ['2A1-5', 'zoom'], ['2A2-1', 'bond'
   await tapAt(c.x, y); await page.waitForTimeout(gap); await tapAt(c.x, y); await page.waitForTimeout(60);
   const got = await page.evaluate(() => { const r = window.__game.state().P.r; return { kind: r.spec.kind, phase: r.phase, step: r.step, tries: r.tries, done: !!r.done }; });
   note('连点两下', got.kind === kind && !got.tries && !got.done && (kind === 'zoom' ? got.step === 1 : got.phase === (kind === 'cmp3' ? 'row' : 'ans')), `${kind} 隔 ${gap} 毫秒 ${JSON.stringify(got)}`);
+}
+// 第 3 章的连点两下：换了一格、拆了一个、借了一个、按对了一位，第二下不能再算一次
+for (const [id, ri, kind, act] of [['2A3-2', 0, 'regroup', 'rg'], ['2A3-5', 0, 'regroup', 'rg'], ['2A3-5', 1, 'col', 'bor'], ['2A3-1', 0, 'col', 'key'], ['2A3-3', 3, 'colfix', 'ad']]) for (const gap of [80, 180, 300]) {
+  await page.evaluate(([i, ri]) => { window.__game.startStation(i); const { P } = window.__game.state(); P.warm = false; P.next = null; P.lvl = 2; P.ri = ri; window.__game.nextRound(); }, [STATIONS.findIndex((x) => x.id === id), ri]); await page.waitForTimeout(500);
+  const { spec: sp, kind: now } = await state(); if (now !== kind) { note('连点两下', false, `${id} 出来的是 ${now}，不是 ${kind}`); continue; }
+  const c = await centre(act, kind === 'colfix' ? sp.k : act === 'key' ? sp.ans % 10 : kind === 'col' ? 1 : sp.op === '+' ? 2 : 1);
+  await tapAt(c.x, c.y); await page.waitForTimeout(gap); await tapAt(c.x, c.y); await page.waitForTimeout(60);
+  const got = await page.evaluate(() => { const r = window.__game.state().P.r; return { kind: r.spec.kind, phase: r.phase, tries: r.tries, done: !!r.done, n: r.n, top: r.top, c: r.c }; });
+  const once = kind === 'regroup' ? (sp.op === '+' ? got.n[2] === (sp.a % 10) + (sp.b % 10) - 10 : got.n[2] === (sp.a % 10) + 10) : act === 'key' ? got.c === 1 : kind === 'col' ? got.top[2] === (sp.a % 10) + 10 : got.phase === 'fix';
+  note('连点两下', got.kind === kind && !got.tries && !got.done && once, `${kind} 隔 ${gap} 毫秒 ${JSON.stringify(got)}`);
 }
 // 页面上的答案按钮也真的点一下
 for (const i of [13, 14, 16]) {
