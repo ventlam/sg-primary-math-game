@@ -520,12 +520,16 @@ const digitQ = (lvl) => {
   const mk = (k) => { const set = [ans]; for (const x of [...shuffle([d, d * 10, d * 100]), ...shuffle([ds[0] * 100, ds[1] * 10, ds[2], ((d % 9) + 1) * [100, 10, 1][at]])]) if (set.length < k && x > 0 && !set.includes(x)) set.push(x); return shuffle(set); };
   return { sayk: ['digitAsk'], pic: { t: 'digit', n, at }, ans, show: [...String(n)].map((c, i) => (i === at ? `[${c}]` : c)).join(''), big: ans > 100, mk };
 };
+// 从这些牌子里挑 m 块，加起来正好是 n，有几种挑法
+const ways = (cards, m, n) => (m === 0 ? +(n === 0) : cards.reduce((a, v, i) => a + ways(cards.slice(i + 1), m - 1, n - v), 0));
 const SPLIT_LINES = [['splitTell'], ['splitNo'], ['splitNo2']];
-// 把一个数拆成几百、几十和几：从下面的牌子里挑
+// 把一个数拆成几百、几十和几：从下面的牌子里挑。错的牌子不能凑出第二种对的：159 不能又是 100 + 50 + 9，又是 60 + 90 + 9
 const splitS = (lvl) => {
   const n = n3(lvl), [h, t, u] = d3(n), parts = [h * 100, t * 10, u].filter((v) => v > 0);
   const wrong = [...new Set(shuffle([h * 10, h, t * 100, t, u * 10, u * 100, ((h % 9) + 1) * 100, (((t || 4) % 9) + 1) * 10, (u % 9) + 1]))].filter((v) => v > 0 && v < 1000 && !parts.includes(v));
-  return { kind: 'split', n, parts, cards: shuffle([...parts, ...wrong.slice(0, lvl === 1 ? 3 : 4)]), show: String(n), lines: SPLIT_LINES };
+  const cards = [...parts], full = parts.length + (lvl === 1 ? 3 : 4);
+  for (const v of wrong) if (cards.length < full && ways([...cards, v], parts.length, n) === 1) cards.push(v);
+  return { kind: 'split', n, parts, cards: shuffle(cards), show: String(n), lines: SPLIT_LINES };
 };
 const CMP3_LINES = [['cmp3Tell'], ['cmp3Big'], ['cmp3Small'], ['cmp3Same'], ['cmp3Left'], ['cmp3RowNo'], ['think']];
 // 两个三位数比大小：先点从哪一位分出大小，再点大的（或者小的）那个。第三档有一半不用先点哪一位

@@ -6,6 +6,8 @@ import { STATIONS, V1_IDS, HEAR, numWord, setCur, fmt, breakup } from '../site/j
 const value = (label) => label.split(' ').reduce((acc, tok, i, all) => (i % 2 ? acc : acc + (i && all[i - 1] !== '+' ? -1 : 1) * +tok), 0);
 const KINDS = new Set(['count', 'build', 'hop', 'compare', 'board', 'alight', 'fact', 'three', 'ask', 'tunnel', 'fish', 'pad', 'fix', 'order', 'ticket', 'pair', 'eq', 'share', 'grp', 'figs', 'paint', 'join', 'adj', 'chart', 'clock', 'pay', 'len', 'rope', 'units', 'match', 'graph', 'dial', 'split', 'cmp3', 'zoom', 'bond', 'bar']);
 
+// 从这些牌子里挑 m 块，加起来正好是 n，有几种挑法
+const ways = (c, m, n) => (m === 0 ? +(n === 0) : c.reduce((a, v, i) => a + ways(c.slice(i + 1), m - 1, n - v), 0));
 function check(sp, where, hi = 40) {
   assert.ok(KINDS.has(sp.kind), `${where}: 没见过的题型 ${sp.kind}`);
   if (typeof sp.ans === 'number') assert.ok(Number.isInteger(sp.ans) && sp.ans >= 0 && sp.ans <= (sp.unit === 'time' ? 775 : hi), `${where}: 答案 ${sp.ans} 出了范围`);
@@ -111,6 +113,7 @@ function check(sp, where, hi = 40) {
     assert.equal(new Set(sp.cards).size, sp.cards.length, `${where}: 有两块一样的牌子 ${sp.cards}`);
     for (const v of sp.parts) assert.ok(sp.cards.includes(v), `${where}: 牌子里没有 ${v}`);
     assert.ok(sp.cards.length > sp.parts.length && sp.cards.length <= 7, `${where}: 牌子 ${sp.cards.length} 块`);
+    assert.equal(ways(sp.cards, sp.parts.length, sp.n), 1, `${where}: ${sp.n} 从 ${sp.cards} 里不止一种凑法`); assert.ok(sp.cards.length - sp.parts.length >= sp.parts.length, `${where}: 错的牌子太少 ${sp.cards}`);
   }
   if (sp.kind === 'cmp3') {
     assert.notEqual(sp.a, sp.b, where); for (const v of [sp.a, sp.b]) assert.ok(v >= 100 && v <= 999, `${where}: ${v}`);
@@ -140,6 +143,11 @@ function check(sp, where, hi = 40) {
   // 牌子上写着算式的题，算式和答案要对得上
   if (sp.kind !== 'dial' && sp.card && /^\d+ [+−] \d+$/.test(sp.card)) { const [a, op, b] = sp.card.split(' '); assert.equal(sp.ans, op === '+' ? +a + +b : +a - +b, `${where}: ${sp.card}`); }
 }
+
+test('拆数：下面的牌子只有一种凑法', () => {
+  const st = STATIONS.find((x) => x.id === '2A1-3');
+  for (let k = 0; k < 12000; k++) for (const lvl of [1, 2, 3]) { const sp = st.gen(lvl, 0, false); assert.equal(sp.kind, 'split'); check(sp, `拆数 第 ${lvl} 档`, 999); }
+});
 
 test('一共六十三站，每站六题，大站十题', () => {
   assert.equal(STATIONS.length, 63);

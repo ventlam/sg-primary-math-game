@@ -170,7 +170,9 @@ function waitingRow(items, hand) { // items: {w, svg(x), act, k, gone, nudge 摇
   return s + tip;
 }
 const base = () => station(600);
-const numCard = (text, y) => `<g transform="translate(800 ${y}) scale(${Math.min(1, 1420 / (text.length * 62 + 180)).toFixed(3)})"><rect x="${-(text.length * 31 + 90)}" y="-82" width="${text.length * 62 + 180}" height="140" rx="60" fill="${T.frame}" stroke="${T.frame}" stroke-width="8" opacity=".4" transform="translate(0 10)"/><rect x="${-(text.length * 31 + 90)}" y="-82" width="${text.length * 62 + 180}" height="140" rx="60" fill="url(#gcard)" stroke="${T.frame}" stroke-width="8"/><text x="0" y="24" text-anchor="middle" font-family="${NUM}" font-size="104" font-weight="800" fill="#232A7A">${text}</text></g>`;
+// 牌子多宽：一个字算 62；有汉字的，汉字算 104、空格算 30
+const cardW = (text) => (/[\u2e80-\uffef]/.test(text) ? [...text].reduce((a, ch) => a + (ch === ' ' ? 30 : ch >= '\u2e80' ? 104 : 62), 0) : text.length * 62) + 180;
+const numCard = (text, y, w = cardW(text)) => `<g transform="translate(800 ${y}) scale(${Math.min(1, 1420 / w).toFixed(3)})"><rect x="${-w / 2}" y="-82" width="${w}" height="140" rx="60" fill="${T.frame}" stroke="${T.frame}" stroke-width="8" opacity=".4" transform="translate(0 10)"/><rect x="${-w / 2}" y="-82" width="${w}" height="140" rx="60" fill="url(#gcard)" stroke="${T.frame}" stroke-width="8"/><text x="0" y="24" text-anchor="middle" font-family="${NUM}" font-size="104" font-weight="800" fill="#232A7A">${text}</text></g>`;
 // 新玩法里答错一次：先说再想一想，第二次起把答案圈出来、念出来
 function oops(r, wrong) { miss(wrong === undefined || !r.spec.unit ? wrong : lab(r, wrong)); if (r.tries >= 2) { r.reveal = true; if (r.spec.unit) say('isV', { v: lab(r, r.spec.ans) }); else if (r.spec.big) say('seeAns'); else say('isN', { n: r.spec.ans }); } else say('think'); }
 // 带单位的答案（几点、多少钱）怎么写；选项上的字多了就小一点
@@ -1038,9 +1040,9 @@ const K = {
       actionButtons([{ label: t('okBtn'), tip: 'okDone', cls: 'go', fn: () => {
         if (r.done) return; const n = r.spec.n, v = r.d[0] * 100 + r.d[1] * 10 + r.d[2], want = [Math.floor(n / 100), Math.floor(n / 10) % 10, n % 10];
         if (v === n) return win();
-        miss(v);
-        if (r.tries >= 3) { r.d = want; r.bad = []; say('dialHelp'); }
-        else { r.bad = r.tries >= 2 ? [0, 1, 2].filter((k) => r.d[k] !== want[k]) : []; say(r.tries >= 2 ? 'dialNo2' : 'dialNo'); }
+        miss(v); const tell = (k) => say(r.spec.hear ? [[k], ['numSay', { w: r.spec.hear }]] : k);   // 听一听的题，数没有写出来：每次都再念一遍，小喇叭也能重听
+        if (r.tries >= 3) { r.d = want; r.bad = []; tell('dialHelp'); }
+        else { r.bad = r.tries >= 2 ? [0, 1, 2].filter((k) => r.d[k] !== want[k]) : []; tell(r.tries >= 2 ? 'dialNo2' : 'dialNo'); }
         draw();
       } }]);
     },
@@ -1272,7 +1274,7 @@ const resSay = () => A.speak(t('resTitle') + (S.lang === 'zh' ? '' : ' ') + resT
 function drawResult() {
   const { i, n, first, stars, green, last, gain, marks } = res, best = last && green ? 'home' : green ? 'next' : 'again';   // 黄色的大按钮，和念的话对得上
   const btn = (k, icon, label) => `<button class="act ${k === best ? 'go call' : 'soft'}" id="r-${k}" data-tip="${{ next: 'next', again: 'replay', home: 'home' }[k]}">${icon}<span>${label}</span>${k === best ? `<svg class="hand" viewBox="0 0 70 70"><g class="tapme">${HAND}</g></svg>` : ''}</button>`;
-  const goPic = `<svg class="ico long" viewBox="0 0 62 24"><path d="M3 12h20M16 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/><rect x="32" y="1.5" width="28" height="21" rx="7" fill="#232A7A"/><text x="46" y="17.5" text-anchor="middle" font-family="${NUM}" font-size="16" font-weight="800" fill="#fff">${i + 2}</text></svg>`;
+  const goPic = `<svg class="ico long" viewBox="0 0 62 24"><path d="M3 12h20M16 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/><rect x="32" y="1.5" width="28" height="21" rx="7" fill="#232A7A"/><text x="46" y="17.5" text-anchor="middle" font-family="${NUM}" font-size="16" font-weight="800" fill="#fff">${last ? '' : numIn(i + 1)}</text></svg>`;
   const lamp = (y, c, on) => `${on ? `<circle class="tw" cx="32" cy="${y}" r="27" fill="${c}" fill-opacity=".35"/>` : ''}<circle cx="32" cy="${y}" r="16" fill="${on ? c : '#59609E'}"/>${on ? `<circle cx="26" cy="${y - 6}" r="4.5" fill="#fff" opacity=".8"/>` : ''}`;
   el.result.innerHTML = `<div class="card res"><div class="top">
       <button class="rpet" id="r-pet" data-tip="house" aria-label="${t('garage')}">${petSvg({ mood: 'happy' })}${petWants() ? `<i class="want">${S.pet ? '★' : '?'}</i>` : ''}<b class="gain" data-tip="won">★ +${gain}</b></button>
@@ -1604,8 +1606,8 @@ $('#b-express').onclick = express;
 $('#b-lang').onclick = () => {
   S.lang = S.lang === 'zh' ? 'en' : 'zh'; save(); wantVoice(); document.documentElement.lang = S.lang === 'zh' ? 'zh-CN' : 'en';
   if (screen === 'home') goHome('keep');
-  else if (screen === 'play' && P && P.r && (P.r.spec.set || (P.r.spec.pic && P.r.spec.pic.set)) && !P.r.done) nextRound();
-  else if (screen === 'play' && P && P.r) { if (lastSay) say(lastSay[0], lastSay[1], true); const k = K[P.r.spec.kind]; if (k.ui && !P.r.done && P.r.phase !== 'ask') k.ui(P.r); refreshTop(); }
+  else if (screen === 'play' && P && P.r && (P.r.spec.set || (P.r.spec.pic && P.r.spec.pic.set) || P.r.spec.kind === 'dial') && !P.r.done) nextRound();   // 钱、拨数的题里带着语言：换一题
+  else if (screen === 'play' && P && P.r) { if (lastSay) say(lastSay[0], lastSay[1], true); const k = K[P.r.spec.kind]; if (k.ui && !P.r.done && P.r.phase !== 'ask') k.ui(P.r); if (P.r.spec.kind === 'cmp3') draw(); refreshTop(); }
   else if (lastSay) say(lastSay[0], lastSay[1], true);
   refreshTop();
 };
