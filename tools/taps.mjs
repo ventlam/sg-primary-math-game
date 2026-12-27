@@ -16,9 +16,9 @@ await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('number-tr
 const tapAt = async (x, y) => { if (touch) await page.touchscreen.tap(x, y); else await page.mouse.click(x, y); };
 // 画面里某个能点的东西，此刻在屏幕上的中心
 const centre = (act, k) => page.evaluate(([act, k]) => { const g = document.querySelector(`#world [data-act="${act}"][data-k="${k}"]`); if (!g) return null; const r = g.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, in: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }; }, [act, k]);
-const state = () => page.evaluate(() => { const { P } = window.__game.state(); const r = P.r; return { kind: r.spec.kind, spec: r.spec, done: !!r.done, phase: r.phase, aboard: r.aboard, val: r.val }; });
+const state = () => page.evaluate(() => { const { P } = window.__game.state(); const r = P.r; return { kind: r.spec.kind, spec: r.spec, done: !!r.done, phase: r.phase, aboard: r.aboard, val: r.val, d: r.d }; });
 const tally = {}; const note = (kind, ok, why) => { const t = tally[kind] ||= { tried: 0, ok: 0, bad: [] }; t.tried++; if (ok) t.ok++; else t.bad.push(why); };
-for (let i = +(process.env.FROM || 0); i < +(process.env.TO || 52); i++) {   // FROM=43 只点后面的站，TO=8 只点最前面新补的八站
+for (let i = +(process.env.FROM || 0); i < +(process.env.TO || 63); i++) {   // FROM=52 只点二年级的站，TO=8 只点最前面的八站
   for (const ri of [0, 1, 2, 3, 4]) {
     await page.evaluate(([i, ri]) => { window.__game.startStation(i); const { P } = window.__game.state(); if (ri) { P.ri = ri; window.__game.nextRound(); } }, [i, ri]);
     await page.waitForTimeout(750);
@@ -72,12 +72,35 @@ for (let i = +(process.env.FROM || 0); i < +(process.env.TO || 52); i++) {   // 
       else { if (sp.build) for (let k = 0; k < sp.pile.length; k++) await go(await centre('ico', k)); await page.waitForTimeout(450); await go(sp.pickK != null ? await centre('col', sp.pickK) : await choice(sp.ans)); }
       await page.waitForTimeout(150);
       note(st.kind, (await state()).done && inside, `站${i + 1} 第${ri + 1}题 ${sp.mode || sp.ask || ''} ${sp.show} 点完没过${inside ? '' : '，有的在窗口外'}`);
+    } else if (['dial', 'split', 'cmp3', 'zoom', 'bond', 'bar'].includes(st.kind)) {
+      // 二年级：数字轮的箭头、牌子、格子、数轴上的段和点、拆法、加减号，都按坐标真的点
+      const box = (sel) => page.evaluate((sel) => { const e = document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, in: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }; }, sel);
+      const choice = (v) => box(`#acts .choice[data-v="${v}"]`);
+      let inside = true; const go = async (c) => { if (!c) { inside = false; return; } inside = inside && c.in; await tapAt(c.x, c.y); await page.waitForTimeout(170); };
+      if (st.kind === 'dial') { const want = [Math.floor(sp.n / 100), Math.floor(sp.n / 10) % 10, sp.n % 10]; for (let k = 0; k < 3; k++) { const up = want[k] <= 5; for (let q = up ? want[k] : 10 - want[k]; q > 0; q--) await go(await centre(up ? 'up' : 'dn', k)); } await go(await box('#acts .act')); }
+      else if (st.kind === 'split') { for (const v of sp.parts) await go(await centre('card', sp.cards.indexOf(v))); }
+      else if (st.kind === 'cmp3') { const N = [String(sp.a), String(sp.b)]; if (st.phase === 'col') { await go(await centre('colp', [0, 1, 2].find((q) => N[0][q] !== N[1][q]))); await page.waitForTimeout(450); } await go(await centre('rowp', [sp.a, sp.b].indexOf(sp.ans))); }
+      else if (st.kind === 'zoom') { let lo = 0, size = 1000; for (let q = 0; q < sp.depth - 1; q++) { const k = Math.floor((sp.n - lo) / (size / 10)); await go(await centre('seg', k)); lo += k * (size / 10); size /= 10; await page.waitForTimeout(450); } await go(await centre('dotp', Math.round((sp.n - lo) / (size / 10)))); }
+      else if (st.kind === 'bond') { await go(await centre('sp', sp.good)); await page.waitForTimeout(450); await go(await choice(sp.ans)); }
+      else { await go(await centre('opc', sp.op === '+' ? 0 : 1)); await page.waitForTimeout(450); await go(await choice(sp.ans)); }
+      await page.waitForTimeout(150);
+      note(st.kind, (await state()).done && inside, `站${i + 1} 第${ri + 1}题 ${sp.show} 点完没过${inside ? '' : '，有的在窗口外'}`);
     } else if (st.kind === 'count' && st.phase === 'load') {
       const c = await page.evaluate(() => { const g = document.querySelector('#world [data-act]'); const r = g.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
       await tapAt(c.x, c.y); await page.waitForTimeout(200);
       note('count', ((await state()).aboard || 0) > (st.aboard || 0), `站${i + 1} 点乘客没上车`);
     }
   }
+}
+// 二年级的连点两下：点完哪一位、点完哪一段，画面换了，第二下落在新出来的东西上，不能算
+for (const [id, kind] of [['2A1-4', 'cmp3'], ['2A1-5', 'zoom'], ['2A2-1', 'bond'], ['2A2-3', 'bar']]) for (const gap of [80, 180, 300]) {
+  await page.evaluate((i) => { window.__game.startStation(i); const { P } = window.__game.state(); P.warm = false; P.next = null; P.lvl = 2; P.ri = 2; window.__game.nextRound(); }, STATIONS.findIndex((x) => x.id === id)); await page.waitForTimeout(500);
+  const { spec: sp, kind: now } = await state(), N = [String(sp.a), String(sp.b)]; if (now !== kind) { note('连点两下', false, `${id} 出来的是 ${now}，不是 ${kind}`); continue; }
+  const c = kind === 'cmp3' ? await centre('colp', [0, 1, 2].find((q) => N[0][q] !== N[1][q])) : kind === 'zoom' ? await centre('seg', Math.floor(sp.n / 100)) : kind === 'bond' ? await centre('sp', sp.good) : await centre('opc', sp.op === '+' ? 0 : 1);
+  const y = kind === 'cmp3' ? c.y - (await page.evaluate(() => document.querySelector('#world [data-act="colp"]').getBoundingClientRect().height)) / 4 : c.y;   // 一位的正中间是两个数中间的缝，往上挪到上面那个数上
+  await tapAt(c.x, y); await page.waitForTimeout(gap); await tapAt(c.x, y); await page.waitForTimeout(60);
+  const got = await page.evaluate(() => { const r = window.__game.state().P.r; return { kind: r.spec.kind, phase: r.phase, step: r.step, tries: r.tries, done: !!r.done }; });
+  note('连点两下', got.kind === kind && !got.tries && !got.done && (kind === 'zoom' ? got.step === 1 : got.phase === (kind === 'cmp3' ? 'row' : 'ans')), `${kind} 隔 ${gap} 毫秒 ${JSON.stringify(got)}`);
 }
 // 页面上的答案按钮也真的点一下
 for (const i of [13, 14, 16]) {

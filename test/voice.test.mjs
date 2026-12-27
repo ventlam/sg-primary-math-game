@@ -7,7 +7,7 @@ import { positions } from '../tools/voice/index.mjs';
 import { FILES } from '../site/js/voice.js';
 import { STR, tr } from '../site/js/i18n.js';
 import { ORDER, KEY } from '../site/js/rides.js';
-import { STATIONS, fmt } from '../site/js/levels.js';
+import { STATIONS, bookOf, fmt } from '../site/js/levels.js';
 import { WEAR } from '../site/js/pets.js';
 import { TRAINS } from '../site/js/art.js';
 
@@ -38,7 +38,7 @@ for (const lang of ['zh', 'en']) {
     const have = await clips(lang), miss = [], tips = STR[lang].tips, dot = (x) => x + (lang === 'zh' ? '。' : '.');
     const need = (s) => { for (const q of split(s)) if (!have[q]) miss.push(q); }, fill = (k, list) => list.forEach((n) => need(tips[k].replace('{n}', n)));
     for (const [k, v] of Object.entries(tips)) if (!v.includes('{n}')) need(v);
-    fill('stop', STATIONS.map((_, i) => i + 1)); fill('cost', [...WEAR, ...TRAINS].map((x) => x.cost).filter(Boolean)); fill('named', Object.values(STR[lang].petNames));
+    fill('stop', STATIONS.map((st, i) => i - STATIONS.findIndex((x) => bookOf(x.unit) === bookOf(st.unit)) + 1)); /* 站牌上的号是这一册里的第几站 */ fill('cost', [...WEAR, ...TRAINS].map((x) => x.cost).filter(Boolean)); fill('named', Object.values(STR[lang].petNames));
     for (const x of [...WEAR, ...TRAINS]) assert.ok(tips[x.id], `${x.id} 没有写停在上面念什么`);
     STR[lang].names.forEach((n) => need(dot(n)));
     for (const u of new Set(STATIONS.map((st) => st.unit))) need(dot(STR[lang]['unit' + u]));   // 线路图上每一段的大站

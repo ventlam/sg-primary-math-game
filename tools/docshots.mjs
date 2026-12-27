@@ -30,6 +30,8 @@ if (await round(page, at('1B17-4'), 'adj')) { for (const k of [0, 0, 1, 1, 1]) {
 // 拨钟：往前拨一小时又十分钟；付钱：放上两样钱
 if (await round(page, at('1B18-3'), 'clock')) { for (const k of [0, 2, 2]) { await page.evaluate((k) => document.querySelectorAll('#acts .act')[k].click(), k); await page.waitForTimeout(200); } await page.waitForTimeout(500); await shot(page, 'clock'); }
 if (await round(page, at('1B19-4'), 'pay')) { for (const k of [0, 1]) { await tap(page, 'coin', k); await page.waitForTimeout(250); } await page.waitForTimeout(500); await shot(page, 'pay'); }
+if (await round(page, at('2A1-1'), 'dial')) { for (const k of [0, 0, 1, 2, 2, 2]) { await tap(page, 'up', k); await page.waitForTimeout(150); } await page.waitForTimeout(400); await shot(page, 'dial'); }
+if (await round(page, at('2A2-3'), 'bar')) await shot(page, 'bar');
 for (const [kind, n, wait] of [['sling', 4, 3500], ['match', 2, 3000]]) { await page.evaluate(([n, kind]) => window.__game.startRide(n, kind), [n, kind]); await page.waitForTimeout(wait); await shot(page, kind); }
 // 守车道：请两位乘客上场，等小石头滚到跟前
 await page.evaluate(() => window.__game.startRide(5, 'guard')); await page.waitForTimeout(1500);

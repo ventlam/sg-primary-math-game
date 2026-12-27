@@ -19,8 +19,8 @@ STATIONS.forEach((st, si) => {
       if (sp && sp.kind === 'fact') { chk(sp.op === '+' ? 'factAdd' : 'factSub', { a: sp.a, b: sp.b }); }
       if (!sp) continue; kinds[sp.kind] = (kinds[sp.kind] || 0) + 1;
       // 带单位的答案（几点、多少钱）念的是“是 3:30。”“是 25 元。”
-      const isA = () => (sp.unit ? chk('isV', { v: fmt(sp.ans, sp.unit) }) : chk('isN', { n: sp.ans }));
-      if (sp.ans != null && !sp.unit) chk('wrong3', { n: sp.ans });
+      const isA = () => (sp.unit ? chk('isV', { v: fmt(sp.ans, sp.unit) }) : sp.big ? chk('seeAns') : chk('isN', { n: sp.ans }));   // 三位数的答案不念出来，只说“圈出来的才对”
+      if (sp.ans != null && !sp.unit && !sp.big) chk('wrong3', { n: sp.ans });
       if (sp.kind === 'clock') { for (const k of ['clkSet', 'clkNo', 'clkHelp', 'clkAsk', 'think']) chk(k); isA(); }
       else if (sp.kind === 'pay') { for (const k of ['paySet', 'payLess', 'payMore', 'payFull', 'payHelp', 'payAsk', 'think']) chk(k); isA(); }
       if (sp.kind === 'clock' || sp.kind === 'pay') { /* 上面查过了 */ }
@@ -36,7 +36,7 @@ STATIONS.forEach((st, si) => {
       else if (sp.kind === 'fish') { chk(sp.sayk[0], sp.sayk[1]); chk('fishGo'); chk('think'); isA(); }
       else if (sp.lines) { for (const [k, v] of sp.lines) chk(k, v); if (sp.ans != null) isA(); }
       else if (sp.kind === 'pad') { chk(sp.sayk[0], sp.sayk[1]); chk('padGo'); chk('think'); isA(); }
-      else if (sp.kind === 'fix') { chk('fixTell'); chk('fixAsk'); chk('isN', { n: sp.ans }); }
+      else if (sp.kind === 'fix') { chk('fixTell'); chk('fixAsk'); chk('think'); isA(); }
       else if (sp.kind === 'order') { chk('orderUp'); chk('orderDown'); chk('orderUpNo'); chk('orderDownNo'); }
       else if (sp.kind === 'ticket') { chk('toN', { n: sp.n }); chk('ticketAsk'); chk('ticketNo'); }
       else if (sp.kind === 'pair') { chk('pairTell'); chk('pairAsk'); chk('pairNo'); }

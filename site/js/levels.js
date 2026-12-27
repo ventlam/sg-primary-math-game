@@ -464,8 +464,157 @@ const graphS = (ask, build) => (lvl) => {
 
 // 每一站的 id 是它自己的名字（哪一册第几章的第几站），存档按它记。以后在前面、中间加站，旧存档不用动；已经用过的 id 不要改、不要挪给别的站。
 // V1_IDS：最早的存档是按“第几站”记的，那时候的四十四站依次是这些
+/* ───────── 二年级上册 第 1 章：1000 以内的数 ───────── */
+// 三位数太多，没法每个数录一句。所以这几站念的话里不带数：数写在牌子上、画在图上；答错了只把答案圈出来，不念。
+// 只有“听一听，拨出这个数”用到数的读法，固定用下面四十二个数，每个数录了一句。
+const d3 = (n) => [Math.floor(n / 100), Math.floor(n / 10) % 10, n % 10];
+const D9 = [1, 2, 3, 4, 5, 6, 7, 8, 9], D10 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+// 一个三位数：第一档三位都不是 0，百位不超过 5；第二档十位或者个位可能是 0；第三档还会有两位一样的
+const n3 = (lvl) => {
+  if (lvl === 1) return R(1, 5) * 100 + R(1, 9) * 10 + R(1, 9);
+  if (lvl === 2) return R(1, 9) * 100 + pick([R(1, 9) * 10 + R(1, 9), R(1, 9) * 10 + R(1, 9), R(1, 9) * 10, R(1, 9)]);
+  return R(1, 9) * 100 + pick([R(1, 9) * 10 + R(1, 9), R(1, 9), R(1, 9) * 10, R(1, 9) * 11]);
+};
+// 三位数的几个选项：两位对调的、差一百的、差十的
+const opts3 = (ans, extra, n) => {
+  const [h, t, u] = d3(ans), set = [ans];
+  const c = [...extra, ...shuffle([h * 100 + u * 10 + t, t * 100 + h * 10 + u, ans + 100, ans - 100, ans + 10, ans - 10]), ans + 1, ans - 1, ans + 20, ans + 2, ans + 30];
+  for (const x of c) if (set.length < n && x > 0 && x <= 999 && !set.includes(x)) set.push(x);
+  return shuffle(set);
+};
+// 题目带着 mk(n)：要几个选项就出几个。隧道三个，星星四个，第三档自己按数字
+const tun3 = ({ mk, ...q }) => tunnel({ ...q, opts: mk(3) });
+const fish3 = ({ mk, ...q }) => fish({ ...q, opts: mk(4) });
+const fp3 = (q, l) => { if (l < 3) return fish3(q); const { mk, ...rest } = q; return pad({ ...rest, wide: true }); };
+const ZHD = '零一二三四五六七八九';
+const EN1 = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+const EN10 = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+// 一个三位数怎么读：三百四十五、四百零七；three hundred forty-five
+export const numWord = (n, lang) => {
+  const [h, t, u] = d3(n), r = n % 100;
+  if (lang === 'zh') return ZHD[h] + '百' + (t ? ZHD[t] + '十' + (u ? ZHD[u] : '') : u ? '零' + ZHD[u] : '');
+  const w = EN1[h] + ' hundred' + (r ? ' ' + (r < 20 ? EN1[r] : EN10[t] + (u ? '-' + EN1[u] : '')) : '');
+  return w[0].toUpperCase() + w.slice(1);
+};
+export const HEAR = [[120, 150, 230, 260, 310, 340, 420, 470, 510, 580, 630, 690, 740, 850], [125, 136, 248, 263, 357, 372, 419, 484, 561, 593, 635, 678, 746, 829], [103, 205, 308, 407, 502, 609, 706, 804, 901, 110, 212, 313, 515, 919]];
+const DIAL_LINES = [['dialBlocks'], ['dialExpand'], ['dialWords'], ['dialHear'], ['dialNo'], ['dialNo2'], ['dialHelp']];
+// 拨数字轮：看方块、看拆开的算式、看“几个百几个十几个一”，或者听一听，拨出这个数
+const dialS = (src) => (lvl) => {
+  let n = src === 'hear' ? pick(HEAR[lvl - 1]) : src === 'blocks' && lvl === 1 ? R(1, 5) * 100 + R(1, 9) * 10 : n3(lvl), card = null;
+  const [h, t, u] = d3(n);
+  if (src === 'expand') { const p = [h * 100, t * 10, u].filter((v) => v); card = (lvl === 1 ? p : shuffle(p)).join(' + '); }
+  if (src === 'words') {
+    const zh = CUR === 'zh';
+    if (lvl === 3 && Math.random() < 0.4) { const k = R(11, 98); n = k * 10; card = zh ? `${k} 个十` : `${k} tens`; }
+    else { const w = zh ? ['个百', '个十', '个一'] : ['hundred', 'ten', 'one'], p = [h, t, u].map((v, i) => (v ? `${v} ${w[i]}${zh || v === 1 ? '' : 's'}` : '')).filter((x) => x); card = (lvl === 3 ? shuffle(p) : p).join(zh ? '，' : ', '); }
+  }
+  const w = src === 'hear' ? numWord(n, CUR) : null;
+  return { kind: 'dial', n, src, card, hear: w, show: String(n), lines: w ? [...DIAL_LINES, ['numSay', { w }]] : DIAL_LINES };
+};
+// 这些方块一共是多少
+const htoQ = (lvl) => { const n = lvl === 1 ? R(1, 4) * 100 + R(1, 9) * 10 + R(1, 9) : n3(lvl); return { sayk: ['htoAsk'], pic: { t: 'hto', n }, ans: n, show: '▦ ' + n, big: true, mk: (k) => opts3(n, [], k) }; };
+// 圈起来的那个数字表示多少：345 里的 4 是 40
+const digitQ = (lvl) => {
+  let ds; if (lvl < 3) ds = shuffle(D9).slice(0, 3); else { const a = R(1, 9), b = R(1, 9); ds = shuffle([a, a, b]); if (Math.random() < 0.4) ds[R(1, 2)] = 0; if (ds[0] === 0) ds.reverse(); }
+  const at = pick([0, 1, 2].filter((i) => ds[i] > 0)), d = ds[at], n = ds[0] * 100 + ds[1] * 10 + ds[2], ans = d * [100, 10, 1][at];
+  const mk = (k) => { const set = [ans]; for (const x of [...shuffle([d, d * 10, d * 100]), ...shuffle([ds[0] * 100, ds[1] * 10, ds[2], ((d % 9) + 1) * [100, 10, 1][at]])]) if (set.length < k && x > 0 && !set.includes(x)) set.push(x); return shuffle(set); };
+  return { sayk: ['digitAsk'], pic: { t: 'digit', n, at }, ans, show: [...String(n)].map((c, i) => (i === at ? `[${c}]` : c)).join(''), big: ans > 100, mk };
+};
+const SPLIT_LINES = [['splitTell'], ['splitNo'], ['splitNo2']];
+// 把一个数拆成几百、几十和几：从下面的牌子里挑
+const splitS = (lvl) => {
+  const n = n3(lvl), [h, t, u] = d3(n), parts = [h * 100, t * 10, u].filter((v) => v > 0);
+  const wrong = [...new Set(shuffle([h * 10, h, t * 100, t, u * 10, u * 100, ((h % 9) + 1) * 100, (((t || 4) % 9) + 1) * 10, (u % 9) + 1]))].filter((v) => v > 0 && v < 1000 && !parts.includes(v));
+  return { kind: 'split', n, parts, cards: shuffle([...parts, ...wrong.slice(0, lvl === 1 ? 3 : 4)]), show: String(n), lines: SPLIT_LINES };
+};
+const CMP3_LINES = [['cmp3Tell'], ['cmp3Big'], ['cmp3Small'], ['cmp3Same'], ['cmp3Left'], ['cmp3RowNo'], ['think']];
+// 两个三位数比大小：先点从哪一位分出大小，再点大的（或者小的）那个。第三档有一半不用先点哪一位
+const cmpS = (lvl) => {
+  let a, b, direct = false;
+  if (lvl === 1) { const h = shuffle(D9); a = h[0] * 100 + R(0, 99); b = h[1] * 100 + R(0, 99); }
+  else if (lvl === 2) { const h = R(1, 9), t = shuffle(D10); a = h * 100 + t[0] * 10 + R(0, 9); b = h * 100 + t[1] * 10 + R(0, 9); }
+  else if (Math.random() < 0.5) { const h = R(1, 9), t = R(0, 9), u = shuffle(D10); a = h * 100 + t * 10 + u[0]; b = h * 100 + t * 10 + u[1]; }
+  else { const h = R(1, 8); a = h * 100 + R(90, 99); b = (h + 1) * 100 + R(0, 9); direct = true; if (Math.random() < 0.5) [a, b] = [b, a]; }
+  const ask = lvl === 1 ? 'big' : pick(['big', 'small']);
+  return { kind: 'cmp3', a, b, ask, direct, ans: ask === 'big' ? Math.max(a, b) : Math.min(a, b), show: a + ' ? ' + b, big: true, lines: CMP3_LINES };
+};
+const nums3 = (lvl) => {
+  if (lvl === 1) return shuffle(D9).slice(0, 4).map((h) => h * 100 + R(0, 99));
+  if (lvl === 2) { const h = R(1, 9); return shuffle(D10).slice(0, 4).map((t) => h * 100 + t * 10 + R(0, 9)); }
+  const [a, b, c] = shuffle(D9).slice(0, 3); return shuffle([a * 100 + b * 10 + c, a * 100 + c * 10 + b, b * 100 + a * 10 + c, b * 100 + c * 10 + a, c * 100 + a * 10 + b, c * 100 + b * 10 + a]).slice(0, 4);
+};
+const order3 = (lvl) => { const nums = nums3(lvl); return { kind: 'order', nums, desc: lvl === 3 && Math.random() < 0.5, show: nums.join(',') }; };
+const big3Q = (lvl) => { const nums = nums3(lvl), most = lvl === 1 || Math.random() < 0.5; return { sayk: [most ? 'fishMost' : 'fishLeast'], card: null, ans: most ? Math.max(...nums) : Math.min(...nums), opts: nums, show: nums.join(','), big: true }; };
+const ZOOM_LINES = [['zoomTell'], ['zoomMore'], ['zoomTick'], ['zoomNo'], ['zoomTickNo'], ['zoomNo2']];
+// 放大数轴：先点这个数在哪一段，线就放大那一段，一层一层找到它。第一档是整十的数，放大一次；第三档线上只标两头和中间
+const zoomS = (lvl) => { let n; if (lvl === 1) { do { n = R(11, 98) * 10; } while (n % 100 === 0); } else { do { n = R(101, 989); } while (n % 10 === 0); } return { kind: 'zoom', n, depth: lvl === 1 ? 2 : 3, bare: lvl === 3, show: String(n), lines: ZOOM_LINES }; };
+// 一串数缺一块：一百一百、十个十个、一个一个地数，要跨过整百、整十
+const fix3 = (mode) => (lvl) => {
+  const h = R(1, 4), d = mode === 'hundreds' ? 100 : mode === 'tens' ? 10 : 1;
+  const st = mode === 'hundreds' ? h * 100 + (lvl === 1 ? 0 : R(0, 9) * 10 + (lvl === 3 ? R(1, 9) : 0)) : mode === 'tens' ? h * 100 + R(6, 8) * 10 + (lvl === 1 ? 0 : R(1, 9)) : h * 100 + (lvl === 3 ? 9 : R(1, 8)) * 10 + R(6, 8);
+  const seq = [0, 1, 2, 3, 4].map((k) => st + k * d); if (lvl === 3 && Math.random() < 0.5) seq.reverse();
+  const gap = lvl === 1 ? R(1, 3) : R(0, 4), ans = seq[gap], far = d === 10 ? 100 : 10;
+  return { kind: 'fix', seq, gap, ans, big: ans > 100, opts: optsN(ans, [ans + far, ans - far, ans + d * 5], 3, seq.filter((v) => v !== ans), 999), show: seq.map((v, k) => (k === gap ? '?' : v)).join(' ') };
+};
+// 多一百、多十、少一：第三档要跨过整百、整十
+const nearQ = (lvl) => {
+  let n, d;
+  if (lvl === 1) { n = R(1, 7) * 100 + R(1, 8) * 10 + R(1, 9); d = pick([100, 10]); }
+  else if (lvl === 2) { n = R(2, 8) * 100 + R(1, 8) * 10 + R(1, 8); d = pick([100, -100, 10, -10, 1, -1]); }
+  else { const h = R(2, 8); [n, d] = pick([[h * 100 + 90 + R(0, 9), 10], [h * 100 + R(0, 9), -10], [h * 100 + R(0, 9) * 10 + 9, 1], [h * 100 + R(0, 9) * 10, -1]]); }
+  const ans = n + d, card = `${n} ${d > 0 ? '+' : '−'} ${Math.abs(d)}`;
+  return { sayk: ['calc'], card, ans, show: card, big: true, mk: (k) => optsN(ans, [n - d, ans + (Math.abs(d) === 10 ? 100 : 10), ans - (Math.abs(d) === 10 ? 100 : 10)], k, [n], 999) };
+};
+
+/* ───────── 二年级上册 第 2 章：加法和减法（一） ───────── */
+// 凑整十的两个数：加法要进位，减法个位不够减。第二档是三位数，第三档要跨过整百
+const bondNums = (op, lvl) => {
+  if (op === '+') { const o = R(6, 9), b = R(Math.max(4, 11 - o), 9); return { a: (lvl === 1 ? R(1, 8) * 10 : R(1, 8) * 100 + (lvl === 2 ? R(0, 8) : 9) * 10) + o, b, op }; }
+  const o = R(1, 5), b = R(Math.max(4, o + 1), 9); return { a: (lvl === 1 ? R(2, 9) * 10 : R(1, 9) * 100 + (lvl === 2 ? R(1, 9) : 0) * 10) + o, b, op };
+};
+const SIGN = (op) => (op === '+' ? '+' : '−');
+const BOND_LINES = [['bondAdd'], ['bondSub'], ['bondNoAdd'], ['bondNoSub'], ['bondNo2'], ['bondAsk'], ['think'], ['seeAns']];
+// 把后面的数拆成两个：先凑成（退到）整十，再算剩下的
+const bondS = (op) => (lvl) => {
+  const { a, b } = bondNums(op, lvl), p = op === '+' ? 10 - (a % 10) : a % 10, ans = op === '+' ? a + b : a - b;
+  const pairs = shuffle([p, ...shuffle(Array.from({ length: b - 1 }, (_, k) => k + 1).filter((v) => v !== p)).slice(0, 2)]).map((v) => [v, b - v]);
+  return { kind: 'bond', a, b, op, ans, pairs, good: pairs.findIndex((x) => x[0] === p), opts: optsN(ans, [ans + 10, ans - 10, ans + 1], 3, [], 999), show: `${a} ${SIGN(op)} ${b}`, big: ans > 100, lines: BOND_LINES };
+};
+const P3 = {
+  // 不进位、不退位：加（减）几个一、几个十、几个百
+  addEasy: (lvl) => { const a = R(1, 7) * 100 + R(1, 6) * 10 + R(1, 5), k = lvl === 1 ? pick([1, 10]) : pick([1, 10, 100]); return { a, b: k === 1 ? R(1, 9 - (a % 10)) : k === 10 ? R(1, 9 - d3(a)[1]) * 10 : R(1, 9 - d3(a)[0]) * 100, op: '+' }; },
+  subEasy: (lvl) => { const a = R(2, 9) * 100 + R(3, 9) * 10 + R(3, 9), k = lvl === 1 ? pick([1, 10]) : pick([1, 10, 100]); return { a, b: k === 1 ? R(1, a % 10) : k === 10 ? R(1, d3(a)[1]) * 10 : R(1, d3(a)[0] - 1) * 100, op: '-' }; },
+  addCross: (lvl) => bondNums('+', lvl), subCross: (lvl) => bondNums('-', lvl),
+};
+const calc3 = (g) => (lvl) => { const { a, b, op } = g(lvl), ans = op === '+' ? a + b : a - b, card = `${a} ${SIGN(op)} ${b}`; return { sayk: ['calc'], card, ans, show: card, big: ans > 100, mk: (k) => optsN(ans, [ans + 10, ans - 10, ans + 100, ans - 100], k, [], 999) }; };
+// 两段加起来不进位（第 3 章才学进位）
+const noCarry = (lvl) => {
+  if (lvl === 1) return [R(2, 5) * 10 + R(1, 5), R(1, 3) * 10 + R(1, 4)];
+  if (lvl === 2) return [R(1, 5) * 100 + R(1, 4) * 10 + R(0, 4), R(1, 3) * 100 + R(0, 5) * 10 + R(0, 5)];
+  return [R(2, 6) * 100 + R(0, 4) * 10 + R(1, 5), pick([R(1, 4) * 10 + R(1, 4), R(1, 3) * 100 + R(1, 5) * 10 + R(0, 4)])];
+};
+// 线段图。pw：一条分成红、蓝两段，求一整条或者蓝的一段。cmp：红的一条长、蓝的一条短，求差、求长的、求短的
+const barQ3 = (mode) => (lvl) => {
+  const [m, k] = noCarry(lvl), sum = m + k; let pic, key, op, x, y, ans;
+  if (mode === 'pw') {
+    if (lvl === 1 || Math.random() < 0.5) { pic = { t: 'pw', a: m, b: k, w: null }; key = 'barWhole'; op = '+'; x = m; y = k; ans = sum; }
+    else { pic = { t: 'pw', a: m, b: null, w: sum }; key = 'barPart'; op = '-'; x = sum; y = m; ans = k; }
+  } else {
+    const un = lvl === 1 ? 'diff' : pick(['diff', 'big', 'small']);
+    if (un === 'diff') { pic = { t: 'cmpb', big: sum, small: m, diff: null }; key = 'barGap'; op = '-'; x = sum; y = m; ans = k; }
+    else if (un === 'big') { pic = { t: 'cmpb', big: null, small: m, diff: k }; key = 'barBig'; op = '+'; x = m; y = k; ans = sum; }
+    else { pic = { t: 'cmpb', big: sum, small: null, diff: k }; key = 'barSmall'; op = '-'; x = sum; y = k; ans = m; }
+  }
+  return { sayk: [key], pic, op, x, y, ans, show: `${x} ${SIGN(op)} ${y}`, big: ans > 100, mk: (n) => optsN(ans, [op === '+' ? Math.abs(x - y) : x + y, ans + 10, ans - 10], n, [], 999) };
+};
+const BAR_LINES = [['barWhole'], ['barPart'], ['barGap'], ['barBig'], ['barSmall'], ['barOp'], ['barCalc'], ['barNoAdd'], ['barNoSub'], ['think'], ['seeAns']];
+// 看线段图：先选用加法还是减法，再算
+const barS = (mode) => (lvl) => { const { mk, ...q } = barQ3(mode)(lvl); return { kind: 'bar', ...q, opts: mk(3), lines: BAR_LINES }; };
+const barT = (mode) => (lvl) => tun3(barQ3(mode)(lvl)), barF = (mode) => (lvl) => fish3(barQ3(mode)(lvl)), barP = (mode) => (lvl) => fp3(barQ3(mode)(lvl), lvl);
+
 export const V1_IDS = [[12, 5], [13, 8], [14, 4], [15, 3], [16, 5], [17, 10], [18, 4], [19, 5]].flatMap(([c, n]) => Array.from({ length: n }, (_, k) => `1B${c}-${k + 1}`));
-export const BOOKS = [1];
+export const BOOKS = [1, 11];   // 每一册的第一段是第几段：一年级下册从第 1 段起，二年级上册从第 11 段起
+export const partNo = (unit) => unit - BOOKS[bookOf(unit)] + 1;   // 这一册里的第几段
 export const bookOf = (unit) => { let k = 0; BOOKS.forEach((first, i) => { if (unit >= first) k = i; }); return k; };
 export const STATIONS = [
   // 第 10 章：长度。这八站是后来补在最前面的
@@ -529,4 +678,18 @@ export const STATIONS = [
   { id: '1B19-3', unit: 10, rounds: 6, gen: seqOf([pay('bill'), mFish(moneyQ('bill')), pay('bill'), mTun(moneyQ('bill')), pay('bill'), mFp(moneyQ('bill'))]), quick: mFish(moneyQ('bill')) },
   { id: '1B19-4', unit: 10, rounds: 6, gen: seqOf([pay('shop'), mTun(sum2), pay('shop'), cost, mFp(sum2), mTun(change)]), quick: mTun(sum2) },
   { id: '1B19-5', unit: 10, rounds: 10, big: true, gen: seqOf([clkTun('five'), mFish(moneyQ('count')), clkSet('half'), mTun(sum2), pay('bill'), clkPick('five'), mFp(moneyQ('bill')), mTun(change), clkSet('five'), pay('shop')]) },
+  // ── 二年级上册 ──
+  // 第 1 章：1000 以内的数
+  { id: '2A1-1', unit: 11, rounds: 6, gen: seqOf([dialS('blocks'), (l) => tun3(htoQ(l)), fix3('hundreds'), dialS('blocks'), (l) => fish3(htoQ(l)), (l) => fp3(htoQ(l), l)]), quick: (l) => tun3(htoQ(l)) },
+  { id: '2A1-2', unit: 11, rounds: 6, gen: seqOf([dialS('expand'), dialS('hear'), (l) => fish3(htoQ(l)), dialS('words'), dialS('hear'), (l) => fp3(htoQ(l), l)]), quick: (l) => fish3(htoQ(l)) },
+  { id: '2A1-3', unit: 11, rounds: 6, gen: seqOf([splitS, (l) => tun3(digitQ(l)), splitS, (l) => fish3(digitQ(l)), dialS('words'), splitS]), quick: (l) => tun3(digitQ(l)) },
+  { id: '2A1-4', unit: 11, rounds: 6, gen: seqOf([cmpS, order3, cmpS, (l) => fish(big3Q(l)), cmpS, order3]), quick: (l) => fish(big3Q(l)) },
+  { id: '2A1-5', unit: 11, rounds: 6, gen: seqOf([zoomS, fix3('tens'), zoomS, (l) => tun3(nearQ(l)), zoomS, fix3('ones')]), quick: (l) => tun3(nearQ(l)) },
+  { id: '2A1-6', unit: 11, rounds: 10, big: true, gen: seqOf([dialS('blocks'), splitS, cmpS, zoomS, dialS('hear'), (l) => fish3(digitQ(l)), order3, fix3('tens'), dialS('words'), (l) => fp3(nearQ(l), l)]) },
+  // 第 2 章：加法和减法（一）：凑整十的算法，线段图
+  { id: '2A2-1', unit: 12, rounds: 6, gen: seqOf([bondS('+'), (l) => tun3(calc3(P3.addEasy)(l)), bondS('+'), (l) => fish3(calc3(P3.addEasy)(l)), bondS('+'), (l) => fp3(calc3(P3.addCross)(l), l)]), quick: (l) => tun3(calc3(P3.addEasy)(l)) },
+  { id: '2A2-2', unit: 12, rounds: 6, gen: seqOf([bondS('-'), (l) => tun3(calc3(P3.subEasy)(l)), bondS('-'), (l) => fish3(calc3(P3.subEasy)(l)), bondS('-'), (l) => fp3(calc3(P3.subCross)(l), l)]), quick: (l) => tun3(calc3(P3.subEasy)(l)) },
+  { id: '2A2-3', unit: 12, rounds: 6, gen: seqOf([barS('pw'), barT('pw'), barS('pw'), barF('pw'), barS('pw'), barP('pw')]), quick: barT('pw') },
+  { id: '2A2-4', unit: 12, rounds: 6, gen: seqOf([barS('cmp'), barT('cmp'), barS('cmp'), barF('cmp'), barS('cmp'), barP('cmp')]), quick: barT('cmp') },
+  { id: '2A2-5', unit: 12, rounds: 10, big: true, gen: seqOf([bondS('+'), barS('pw'), (l) => tun3(calc3(P3.subEasy)(l)), bondS('-'), barS('cmp'), (l) => fish3(calc3(P3.addEasy)(l)), barT('pw'), bondS('+'), barF('cmp'), (l) => fp3(calc3(P3.subCross)(l), l)]) },
 ];
