@@ -1,0 +1,83 @@
+# 二年级上册第 1、2 章（1000 以内的数、巧算加减法）的十一站：题目、提示、站名、段名、册名，还有“听一听”要念的四十二个三位数：同一套整句合成和核对。用法：python3 g2voice.py show | <第几份> <共几份> [后缀] | merge
+import json, sys, subprocess, glob, os, re
+import numpy as np
+sys.path.insert(0, '/home/user/zw/tools')
+import mvoice as M
+LINES = sorted(set(json.load(open('/home/user/zw/dl/g2-zh.json'))))
+M.FIX.update({'只坐': 'zhi3 zuo4', '人少': 'ren2 shao3', '人多': 'ren2 duo1', '一样多': 'yi2 yang4 duo1', '一样大': 'yi2 yang4 da4', '颜色': 'yan2 se4', '亮起来': 'liang4 qi3 lai2', '加起来': 'jia1 qi3 lai2', '往下数': 'wang3 xia4 shu3',
+              '两节': 'liang3 jie2', '两块': 'liang3 kuai4', '四分之一': 'si4 fen1 zhi1 yi1', '上去': 'shang4 qu4', '下来': 'xia4 lai2', '分成': 'fen1 cheng2', '拼成': 'pin1 cheng2', '涂上': 'tu2 shang4', '要上': 'yao4 shang4', '多少位': 'duo1 shao3 wei4',
+              '几节': 'ji3 jie2', '几位': 'ji3 wei4', '一整个': 'yi4 zheng3 ge4', '一节一节点': 'yi4 jie2 yi4 jie2 dian3', '一位一位': 'yi2 wei4 yi2 wei4', '每一块': 'mei3 yi2 kuai4', '一半': 'yi2 ban4', '哪一个': 'na3 yi2 ge4', '这一个': 'zhe4 yi2 ge4', '按一下': 'an4 yi2 xia4', '一共': 'yi2 gong4', '这几块': 'zhe4 ji3 kuai4', '不一样大': 'bu4 yi2 yang4 da4'})
+M.FIX.update({'一百': 'yi4 bai3', '一百零': 'yi4 bai3 ling2', '牌子': 'pai2 zi5', '看看': 'kan4 kan5', '号码': 'hao4 ma3', '不见了': 'bu2 jian4 le5', '座位表': 'zuo4 wei4 biao3', '问号': 'wen4 hao4', '几号': 'ji3 hao4', '等于': 'deng3 yu2', '多少': 'duo1 shao3', '那么多': 'na4 me5 duo1', '没有': 'mei2 you3', '还要': 'hai2 yao4', '要下': 'yao4 xia4', '有个': 'you3 ge4', '那里': 'na4 li3', '算一算': 'suan4 yi5 suan4'})
+_cn = M.cn
+M.cn = lambda n: '一百' if int(n) == 100 else ('一百零' + _cn(int(n) - 100) if 100 < int(n) < 110 else _cn(n))   # 原来只到九十九；101 到 109 只在选项里出现
+M.KEYS = sorted(M.FIX, key=len, reverse=True)
+M.FIX.update({'点半': 'dian3 ban4', '两点': 'liang3 dian3', '两元': 'liang3 yuan2', '两角': 'liang3 jiao3', '硬币': 'ying4 bi4', '便宜': 'pian2 yi5', '最贵': 'zui4 gui4', '调到': 'tiao2 dao4', '调好': 'tiao2 hao3', '开车': 'kai1 che1', '还不对': 'hai2 bu2 dui4',
+              '放得': 'fang4 de5', '滚得': 'gun3 de5', '不多': 'bu4 duo1', '不少': 'bu4 shao3', '拿回': 'na2 hui2', '一些': 'yi4 xie1', '放一点': 'fang4 yi4 dian3', '早一点': 'zao3 yi4 dian3', '这一样': 'zhe4 yi2 yang4', '两样': 'liang3 yang4', '多少钱': 'duo1 shao5 qian2',
+              '这么多': 'zhe4 me5 duo1', '带了': 'dai4 le5', '买了': 'mai3 le5', '放了': 'fang4 le5', '修通了': 'xiu1 tong1 le5', '整条': 'zheng3 tiao2', '铁路': 'tie3 lu4', '探出头来': 'tan4 chu1 tou2 lai2', '他们': 'ta1 men5', '它们': 'ta1 men5', '切两下': 'qie1 liang3 xia4',
+              '大果子': 'da4 guo3 zi5', '一朵云': 'yi4 duo3 yun2', '挡在': 'dang3 zai4', '路上': 'lu4 shang4', '上面': 'shang4 mian4', '下面': 'xia4 mian4', '或者': 'huo4 zhe3', '打过去': 'da3 guo4 qu4', '小石子': 'xiao3 shi2 zi3', '特别快': 'te4 bie2 kuai4', '小石头': 'xiao3 shi2 tou5',
+              '飞过来了': 'fei1 guo4 lai2 le5', '躲开': 'duo3 kai1', '一种': 'yi4 zhong3', '图案': 'tu2 an4', '这一次': 'zhe4 yi2 ci4', '放不下了': 'fang4 bu2 xia4 le5', '时间': 'shi2 jian1', '几点': 'ji3 dian3', '钟上': 'zhong1 shang4', '角': 'jiao3', '元': 'yuan2', '分': 'fen1', '零': 'ling2', '钟': 'zhong1', '钱': 'qian2', '点': 'dian3', '别拍到': 'bie2 pai1 dao4'})
+M.FIX.update({'地走': 'de5 zou3', '东西': 'dong1 xi5', '车站': 'che1 zhan4', '几十几': 'ji3 shi2 ji3', '不够下': 'bu2 gou4 xia4', '有人下': 'you3 ren2 xia4', '数到': 'shu3 dao4', '上来': 'shang4 lai2', '下去': 'xia4 qu4', '小时': 'xiao3 shi2', '半个': 'ban4 ge4', '一个': 'yi2 ge4', '这里': 'zhe4 li3', '放好了': 'fang4 hao3 le5', '一下': 'yi2 xia4', '拨': 'bo1', '认': 'ren4', '纸币': 'zhi3 bi4', '前面': 'qian2 mian4', '后面': 'hou4 mian4', '谁大谁小': 'shui2 da4 shui2 xiao3', '座位表': 'zuo4 wei4 biao3', '坐满': 'zuo4 man3', '整节': 'zheng3 jie2', '大站': 'da4 zhan4', '几位': 'ji3 wei4', '十位': 'shi2 wei4', '一位': 'yi2 wei4'})
+M.FIX.update({'一年级': 'yi1 nian2 ji2', '下册': 'xia4 ce4', '线路图': 'xian4 lu4 tu2', '看一看': 'kan4 yi5 kan4', '哪里': 'na3 li3', '第一段': 'di4 yi1 duan4', '这一段': 'zhe4 yi2 duan4', '分组': 'fen1 zu3', '平分': 'ping2 fen1', '以内': 'yi3 nei4', '认识': 'ren4 shi5', '钟表': 'zhong1 biao3'})
+M.FIX.update({'彩带': 'cai3 dai4', '最长': 'zui4 chang2', '太长': 'tai4 chang2', '一样长': 'yi2 yang4 chang2', '那么长': 'na4 me5 chang2', '够长': 'gou4 chang2', '长的': 'chang2 de5', '长几个': 'chang2 ji3 ge4', '就长': 'jiu4 chang2', '带长': 'dai4 chang2', '个长': 'ge4 chang2', '到长': 'dao4 chang2', '从长': 'cong2 chang2', '长短': 'chang2 duan3', '长度': 'chang2 du4',
+              '量一量': 'liang2 yi5 liang2', '量': 'liang2', '长': 'chang2', '比一比': 'bi3 yi5 bi3', '绳子': 'sheng2 zi5', '方块': 'fang1 kuai4', '一块': 'yi2 kuai4', '一头': 'yi4 tou2', '一条': 'yi4 tiao2', '一对': 'yi2 dui4', '一起': 'yi4 qi3', '没办法': 'mei2 ban4 fa3', '搬不动': 'ban1 bu2 dong4',
+              '红队': 'hong2 dui4', '蓝队': 'lan2 dui4', '两队': 'liang3 dui4', '不一样多': 'bu4 yi2 yang4 duo1', '不够': 'bu2 gou4', '弄好了': 'nong4 hao3 le5', '对齐': 'dui4 qi2', '伸得': 'shen1 de5', '哪条': 'na3 tiao2', '补上': 'bu3 shang4', '正好': 'zheng4 hao3', '木板': 'mu4 ban3', '剩下': 'sheng4 xia4',
+              '比多少': 'bi3 duo1 shao3', '排队': 'pai2 dui4', '退回': 'tui4 hui2', '两种': 'liang3 zhong3', '最矮': 'zui4 ai3', '最少': 'zui4 shao3', '人少': 'ren2 shao3', '少几位': 'shao3 ji3 wei4', '多几位': 'duo1 ji3 wei4', '几个': 'ji3 ge4', '手拉手': 'shou3 la1 shou3', '乘客': 'cheng2 ke4', '排在': 'pai2 zai4', '摆到': 'bai3 dao4', '摆上': 'bai3 shang4', '摆好': 'bai3 hao3', '摆多了': 'bai3 duo1 le5', '请多了': 'qing3 duo1 le5', '排得': 'pai2 de5', '一样的': 'yi2 yang4 de5', '哪块': 'na3 kuai4', '这块': 'zhe4 kuai4', '这条': 'zhe4 tiao2', '另一头': 'ling4 yi4 tou2', '上面': 'shang4 mian4', '第二段': 'di4 er4 duan4'})
+M.KEYS = sorted(M.FIX, key=len, reverse=True)
+M.FIX.update({'这个数': 'zhe4 ge5 shu4', '的数': 'de5 shu4', '个数': 'ge4 shu4', '哪个数': 'na3 ge5 shu4', '两个数': 'liang3 ge5 shu4', '几个数': 'ji3 ge5 shu4', '数过去': 'shu3 guo4 qu4', '数轴': 'shu4 zhou2', '三位数': 'san1 wei4 shu4', '数字': 'shu4 zi4',
+              '一千': 'yi4 qian1', '一百一十': 'yi4 bai3 yi1 shi2', '百一十': 'bai3 yi1 shi2', '一共': 'yi2 gong4', '一条': 'yi4 tiao2', '一大块': 'yi2 da4 kuai4', '一小块': 'yi4 xiao3 kuai4', '块是一': 'kuai4 shi4 yi1', '一格一格': 'yi4 ge2 yi4 ge2', '一个一个': 'yi2 ge4 yi2 ge4',
+              '一截': 'yi4 jie2', '一位': 'yi2 wei4', '一格': 'yi4 ge2', '一段': 'yi2 duan4', '一下': 'yi2 xia4', '一题': 'yi4 ti2', '一样': 'yi2 yang4', '对一对': 'dui4 yi5 dui4', '拨一拨': 'bo1 yi5 bo1', '试一试': 'shi4 yi5 shi4', '想一想': 'xiang3 yi5 xiang3', '听一听': 'ting1 yi5 ting1', '点一点': 'dian3 yi5 dian3',
+              '长的': 'chang2 de5', '合起来': 'he2 qi3 lai2', '还多': 'hai2 duo1', '多少': 'duo1 shao3', '少一截': 'shao3 yi4 jie2', '多一截': 'duo1 yi4 jie2', '大小': 'da4 xiao3', '亮着': 'liang4 zhe5', '空格': 'kong4 ge2', '两头': 'liang3 tou2', '才对': 'cai2 dui4', '粉色': 'fen3 se4',
+              '减去': 'jian3 qu4', '正好': 'zheng4 hao3', '整十': 'zheng3 shi2', '凑成': 'cou4 cheng2', '退到': 'tui4 dao4', '巧算': 'qiao3 suan4', '认识': 'ren4 shi5', '几百': 'ji3 bai3', '去掉': 'qu4 diao4', '分不出': 'fen1 bu4 chu1', '分出': 'fen1 chu1', '二年级': 'er4 nian2 ji2', '上册': 'shang4 ce4',
+              '拆成': 'chai1 cheng2', '拆法': 'chai1 fa3', '拆开': 'chai1 kai1', '拆好了': 'chai1 hao3 le5', '拨好了': 'bo1 hao3 le5', '拨出': 'bo1 chu1', '按好了': 'an4 hao3 le5', '放大': 'fang4 da4', '圈起来': 'quan1 qi3 lai2', '圈出来': 'quan1 chu1 lai2', '小圆圈': 'xiao3 yuan2 quan1', '拿下来': 'na2 xia4 lai2', '放上去': 'fang4 shang4 qu4',
+              '加法': 'jia1 fa3', '减法': 'jian3 fa3', '百位': 'bai3 wei4', '比起': 'bi3 qi3', '知道了': 'zhi1 dao4 le5', '以内': 'yi3 nei4', '第十一': 'di4 shi2 yi1', '第十二': 'di4 shi2 er4', '那一位': 'na4 yi2 wei4', '那一段': 'na4 yi2 duan4', '那一格': 'na4 yi4 ge2', '这一位': 'zhe4 yi2 wei4', '这一格': 'zhe4 yi4 ge2', '看一位': 'kan4 yi2 wei4'})
+M.KEYS = sorted(M.FIX, key=len, reverse=True)
+def clockzh(m):
+    h, mi = int(m.group(1)), int(m.group(2)); hh = '两' if h == 2 else M.cn(h)
+    return hh + '点' + ('' if mi == 0 else '半' if mi == 30 else ('零' if mi < 10 else '') + M.cn(mi) + '分')
+def pre(t):
+    t = re.sub(r'(\d+):(\d\d)', clockzh, t.replace('1000', '一千'))
+    return re.sub(r'(?<!\d)2 (元|角)', r'两\1', t)
+_toks = M.toks
+def toks(t):
+    h, tk = _toks(pre(re.sub(r'(?<!\d)2 节', '两节', t.replace('\u3000', '，'))))   # 第一段　认识…：中间的空格念成一个停顿
+    for q in range(1, len(tk)):
+        if tk[q] in ('yi4', 'yi2') and tk[q - 1] == 'zhi1': tk[q] = 'yi1'   # 四分之一
+        if tk[q] in ('yi4', 'yi2') and tk[q - 1] == 'di4': tk[q] = 'yi1'   # 第一段
+    if tk[:3] == ['yi4', 'nian2', 'ji2']: tk[0] = 'yi1'   # 一年级
+    return h, tk
+M.toks = toks
+O = '/home/user/zw/dl/g2/'; os.makedirs(O, exist_ok=True)
+if sys.argv[1] == 'show':
+    print(len(LINES))
+    for t in LINES:
+        h, tk = M.toks(t); print(t, '→', ' '.join(tk), [q for q in tk if q not in M.TOK] or '')
+    sys.exit()
+if sys.argv[1] == 'merge':
+    d = {}
+    for f in sorted(glob.glob(O + 'part-*.json')): d.update(json.load(open(f)))
+    print('clips', len(d), 'missing', [t for t in LINES if t not in d])
+    open('/home/claude/homemap/site/voice/zh-g2a.js', 'w', encoding='utf-8').write('// 数字列车的中文整句语音，二年级上册第 1、2 章（1000 以内的数、巧算加减法）十一站的题目和提示、站名、段名、册名，还有“听一听”要念的四十二个三位数。合成和核对的办法同别的几份。\nexport default ' + json.dumps({t: d[t] for t in LINES if t in d}, ensure_ascii=False, separators=(',', ':')) + ';\n')
+    sys.exit()
+SR = M.SR
+only = sys.argv[1] == 'redo'
+k, n = (0, 1) if only else (int(sys.argv[1]), int(sys.argv[2]))
+def back(y):
+    b = M.enc(y, f'/tmp/c18t{k}{os.getpid()}'); raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', f'/tmp/c18t{k}{os.getpid()}.mp3', '-f', 's16le', '-ac', '1', '-ar', str(SR), '-'], capture_output=True, check=True).stdout
+    return b, np.frombuffer(raw, '<i2').astype(np.float32) / 32768
+d = {}; have = set()
+if not only:
+    for f in glob.glob(O + 'part-*.json'): have |= set(json.load(open(f)))
+todo = sys.argv[2:] if only else [t for i, t in enumerate(LINES) if i % n == k and t not in have]
+for t in todo:
+    h, tk = M.toks(t); want = M.py(h); ok = None; first = None
+    for sc in ((1.03, 1.09, 1.15, 0.97) if only else (1.06, 1.0, 1.12)):
+        for sd in (range(8, 30) if only else range(8)):
+            mel, mag, a, b, n_, cum, F = M.synth(tk, scale=sc, seed=sd, temp=.55 if sd % 2 else .7); y = M.norm(M.trim(M.istft(mag, a, b, 256, n_)))
+            if first is None: first = y
+            if M.dist(want, M.py(M.hear(y))): continue
+            b64, y2 = back(y)
+            if M.dist(want, M.py(M.hear(y2))) == 0: ok = b64; break
+        if ok: break
+    if not ok: print('NOT CLEAR', t, '→', M.hear(first), flush=True); ok = None if only else back(first)[0]
+    if ok: d[t] = ok
+json.dump(d, open(O + (f'part-9redo{os.getpid()}.json' if only else f'part-{k}{sys.argv[3] if len(sys.argv) > 3 else ""}.json'), 'w'), ensure_ascii=False); print(k, 'wrote', len(d))

@@ -1,11 +1,13 @@
 // 用真的出题代码，每一站、每一档各出很多题，看题目本身对不对
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { STATIONS, V1_IDS, setCur, fmt, breakup } from '../site/js/levels.js';
+import { STATIONS, V1_IDS, HEAR, numWord, setCur, fmt, breakup } from '../site/js/levels.js';
 
 const value = (label) => label.split(' ').reduce((acc, tok, i, all) => (i % 2 ? acc : acc + (i && all[i - 1] !== '+' ? -1 : 1) * +tok), 0);
-const KINDS = new Set(['count', 'build', 'hop', 'compare', 'board', 'alight', 'fact', 'three', 'ask', 'tunnel', 'fish', 'pad', 'fix', 'order', 'ticket', 'pair', 'eq', 'share', 'grp', 'figs', 'paint', 'join', 'adj', 'chart', 'clock', 'pay', 'len', 'rope', 'units', 'match', 'graph']);
+const KINDS = new Set(['count', 'build', 'hop', 'compare', 'board', 'alight', 'fact', 'three', 'ask', 'tunnel', 'fish', 'pad', 'fix', 'order', 'ticket', 'pair', 'eq', 'share', 'grp', 'figs', 'paint', 'join', 'adj', 'chart', 'clock', 'pay', 'len', 'rope', 'units', 'match', 'graph', 'dial', 'split', 'cmp3', 'zoom', 'bond', 'bar']);
 
+// 从这些牌子里挑 m 块，加起来正好是 n，有几种挑法
+const ways = (c, m, n) => (m === 0 ? +(n === 0) : c.reduce((a, v, i) => a + ways(c.slice(i + 1), m - 1, n - v), 0));
 function check(sp, where, hi = 40) {
   assert.ok(KINDS.has(sp.kind), `${where}: 没见过的题型 ${sp.kind}`);
   if (typeof sp.ans === 'number') assert.ok(Number.isInteger(sp.ans) && sp.ans >= 0 && sp.ans <= (sp.unit === 'time' ? 775 : hi), `${where}: 答案 ${sp.ans} 出了范围`);
@@ -97,12 +99,58 @@ function check(sp, where, hi = 40) {
     if (sp.ask === 'most') assert.equal(sp.c[sp.pickK], mx, where); if (sp.ask === 'least') assert.equal(sp.c[sp.pickK], mn, where);
     if (sp.ask === 'n') assert.equal(sp.c[sp.hl[0]], sp.ans, where); if (sp.ask === 'more') { assert.equal(Math.abs(sp.c[sp.hl[0]] - sp.c[sp.hl[1]]), sp.ans, where); assert.ok(sp.ans >= 1, where); }
   }
+  // 二年级：三位数
+  if (sp.kind === 'dial') {
+    assert.ok(Number.isInteger(sp.n) && sp.n >= 100 && sp.n <= 999, `${where}: 要拨的数 ${sp.n} 出了范围`);
+    if (sp.src === 'expand') assert.equal(sp.card.split(' + ').reduce((a, b) => a + +b, 0), sp.n, `${where}: ${sp.card} 加起来不是 ${sp.n}`);
+    if (sp.src === 'words') { const m = sp.card.match(/\d+/g).map(Number); assert.ok(m.length >= 1 && m.length <= 3, where); if (m.length === 1 && m[0] > 9) assert.equal(m[0] * 10, sp.n, where); }
+    if (sp.src === 'hear') { assert.ok(HEAR.flat().includes(sp.n), `${where}: ${sp.n} 没有录音`); assert.ok(sp.hear === numWord(sp.n, 'zh') || sp.hear === numWord(sp.n, 'en'), where); }
+    else assert.equal(sp.hear, null, where);
+    if (sp.src !== 'blocks') assert.ok(sp.src === 'hear' || sp.card, `${where}: 牌子上没有字`);
+  }
+  if (sp.kind === 'split') {
+    assert.equal(sp.parts.reduce((a, b) => a + b, 0), sp.n, where); assert.ok(sp.parts.length >= 2, `${where}: ${sp.n} 只拆得出一块`);
+    assert.equal(new Set(sp.cards).size, sp.cards.length, `${where}: 有两块一样的牌子 ${sp.cards}`);
+    for (const v of sp.parts) assert.ok(sp.cards.includes(v), `${where}: 牌子里没有 ${v}`);
+    assert.ok(sp.cards.length > sp.parts.length && sp.cards.length <= 7, `${where}: 牌子 ${sp.cards.length} 块`);
+    assert.equal(ways(sp.cards, sp.parts.length, sp.n), 1, `${where}: ${sp.n} 从 ${sp.cards} 里不止一种凑法`); assert.ok(sp.cards.length - sp.parts.length >= sp.parts.length, `${where}: 错的牌子太少 ${sp.cards}`);
+  }
+  if (sp.kind === 'cmp3') {
+    assert.notEqual(sp.a, sp.b, where); for (const v of [sp.a, sp.b]) assert.ok(v >= 100 && v <= 999, `${where}: ${v}`);
+    assert.equal(sp.ans, sp.ask === 'big' ? Math.max(sp.a, sp.b) : Math.min(sp.a, sp.b), where);
+    if (sp.direct) assert.notEqual(Math.floor(sp.a / 100), Math.floor(sp.b / 100), `${where}: 直接问的题，百位要不一样`);
+  }
+  if (sp.kind === 'zoom') { assert.ok(sp.n > 100 && sp.n < 990, where); assert.ok(sp.depth === 2 ? sp.n % 10 === 0 && sp.n % 100 !== 0 : sp.depth === 3 && sp.n % 10 !== 0, `${where}: ${sp.n} 放大 ${sp.depth} 次找不到`); }
+  if (sp.kind === 'bond') {
+    assert.equal(sp.ans, sp.op === '+' ? sp.a + sp.b : sp.a - sp.b, where); assert.equal(sp.pairs.length, 3, where);
+    for (const [x, y] of sp.pairs) { assert.equal(x + y, sp.b, `${where}: ${x} 和 ${y} 合起来不是 ${sp.b}`); assert.ok(x >= 1 && y >= 1, where); }
+    const ten = (x) => (sp.op === '+' ? sp.a + x : sp.a - x) % 10 === 0;
+    assert.deepEqual(sp.pairs.map((pr, k) => (ten(pr[0]) ? k : -1)).filter((k) => k >= 0), [sp.good], `${where}: 能凑成整十的拆法要正好一种`);
+    assert.equal(new Set(sp.pairs.map((pr) => pr[0])).size, 3, `${where}: 有两种一样的拆法`);
+    assert.ok(sp.op === '+' ? (sp.a % 10) + sp.b > 10 : sp.a % 10 < sp.b, `${where}: ${sp.show} 用不着凑整十`);
+  }
+  if (sp.pic && (sp.pic.t === 'pw' || sp.pic.t === 'cmpb')) {
+    assert.equal(sp.ans, sp.op === '+' ? sp.x + sp.y : sp.x - sp.y, `${where}: ${sp.show}`); assert.ok(sp.ans > 0, where);
+    const q = sp.pic;
+    if (q.t === 'pw') { const w = q.w ?? sp.ans, b = q.b ?? sp.ans; assert.equal(q.a + b, w, `${where}: 线段图的两段加起来不是一整条`); assert.ok((q.w == null) !== (q.b == null), `${where}: 要正好有一处是问号`); }
+    else { const big = q.big ?? sp.ans, small = q.small ?? sp.ans, diff = q.diff ?? sp.ans; assert.equal(small + diff, big, `${where}: 线段图的长短对不上`); assert.equal([q.big, q.small, q.diff].filter((v) => v == null).length, 1, `${where}: 要正好有一处是问号`); }
+    // 第 2 章还没学进位、退位：两段相加每一位都不超过 9
+    const [m, k] = sp.op === '+' ? [sp.x, sp.y] : [sp.y, sp.ans];
+    for (const d of [1, 10, 100]) assert.ok((Math.floor(m / d) % 10) + (Math.floor(k / d) % 10) <= 9, `${where}: ${sp.show} 要进位或退位`);
+  }
+  if (sp.pic && sp.pic.t === 'hto') assert.equal(sp.pic.n, sp.ans, where);
+  if (sp.pic && sp.pic.t === 'digit') { const ds = String(sp.pic.n); assert.equal(sp.ans, +ds[sp.pic.at] * [100, 10, 1][sp.pic.at], where); assert.ok(sp.ans > 0, where); }
   // 牌子上写着算式的题，算式和答案要对得上
-  if (sp.card && /^\d+ [+−] \d+$/.test(sp.card)) { const [a, op, b] = sp.card.split(' '); assert.equal(sp.ans, op === '+' ? +a + +b : +a - +b, `${where}: ${sp.card}`); }
+  if (sp.kind !== 'dial' && sp.card && /^\d+ [+−] \d+$/.test(sp.card)) { const [a, op, b] = sp.card.split(' '); assert.equal(sp.ans, op === '+' ? +a + +b : +a - +b, `${where}: ${sp.card}`); }
 }
 
-test('一共五十二站，每站六题，大站十题', () => {
-  assert.equal(STATIONS.length, 52);
+test('拆数：下面的牌子只有一种凑法', () => {
+  const st = STATIONS.find((x) => x.id === '2A1-3');
+  for (let k = 0; k < 12000; k++) for (const lvl of [1, 2, 3]) { const sp = st.gen(lvl, 0, false); assert.equal(sp.kind, 'split'); check(sp, `拆数 第 ${lvl} 档`, 999); }
+});
+
+test('一共六十三站，每站六题，大站十题', () => {
+  assert.equal(STATIONS.length, 63);
   for (const st of STATIONS) assert.equal(st.rounds, st.big ? 10 : 6);
 });
 
@@ -124,7 +172,7 @@ STATIONS.forEach((st, si) => {
     // 认钱的几站，中文出人民币，英文出美元，两种都查
     for (const cur of si >= 47 ? ['zh', 'en'] : ['zh']) for (let rep = 0; rep < 400; rep++) for (const lvl of [1, 2, 3]) for (const scaf of [false, true]) {
       setCur(cur);
-      const ri = rep % st.rounds, where = `第 ${si + 1} 站 第 ${lvl} 档 第 ${ri + 1} 题${cur === 'en' ? '（美元）' : ''}`, hi = si >= 28 ? 100 : 40;
+      const ri = rep % st.rounds, where = `第 ${si + 1} 站 第 ${lvl} 档 第 ${ri + 1} 题${cur === 'en' ? '（美元）' : ''}`, hi = si >= 52 ? 999 : si >= 28 ? 100 : 40;
       check(st.gen(lvl, ri, scaf), where, hi);
       if (st.quick) check(st.quick(lvl), where + '（热身）', hi);
     }
