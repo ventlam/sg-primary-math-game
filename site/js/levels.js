@@ -598,8 +598,8 @@ const noCarry = (lvl) => {
   return [R(2, 6) * 100 + R(0, 4) * 10 + R(1, 5), pick([R(1, 4) * 10 + R(1, 4), R(1, 3) * 100 + R(1, 5) * 10 + R(0, 4)])];
 };
 // 线段图。pw：一条分成红、蓝两段，求一整条或者蓝的一段。cmp：红的一条长、蓝的一条短，求差、求长的、求短的
-const barQ3 = (mode) => (lvl) => {
-  const [m, k] = noCarry(lvl), sum = m + k; let pic, key, op, x, y, ans;
+const barQ3 = (mode, nums = noCarry) => (lvl) => {
+  const [m, k] = nums(lvl), sum = m + k; let pic, key, op, x, y, ans;
   if (mode === 'pw') {
     if (lvl === 1 || Math.random() < 0.5) { pic = { t: 'pw', a: m, b: k, w: null }; key = 'barWhole'; op = '+'; x = m; y = k; ans = sum; }
     else { pic = { t: 'pw', a: m, b: null, w: sum }; key = 'barPart'; op = '-'; x = sum; y = m; ans = k; }
@@ -613,8 +613,54 @@ const barQ3 = (mode) => (lvl) => {
 };
 const BAR_LINES = [['barWhole'], ['barPart'], ['barGap'], ['barBig'], ['barSmall'], ['barOp'], ['barCalc'], ['barNoAdd'], ['barNoSub'], ['think'], ['seeAns']];
 // 看线段图：先选用加法还是减法，再算
-const barS = (mode) => (lvl) => { const { mk, ...q } = barQ3(mode)(lvl); return { kind: 'bar', ...q, opts: mk(3), lines: BAR_LINES }; };
-const barT = (mode) => (lvl) => tun3(barQ3(mode)(lvl)), barF = (mode) => (lvl) => fish3(barQ3(mode)(lvl)), barP = (mode) => (lvl) => fp3(barQ3(mode)(lvl), lvl);
+const barS = (mode, nums) => (lvl) => { const { mk, ...q } = barQ3(mode, nums)(lvl); return { kind: 'bar', ...q, opts: mk(3), lines: BAR_LINES }; };
+const barT = (mode, nums) => (lvl) => tun3(barQ3(mode, nums)(lvl)), barF = (mode, nums) => (lvl) => fish3(barQ3(mode, nums)(lvl)), barP = (mode, nums) => (lvl) => fp3(barQ3(mode, nums)(lvl), lvl);
+
+/* ───────── 二年级上册 第 3 章：加法和减法（二）：三位数，进位和退位 ───────── */
+// 按每一位的数字凑两个数。how：n 不进位（不退位），o 只有个位，t 只有十位，ot 两位都要，z 十位是 0、个位又不够减（只有减法）。
+// 第一档后面的数是两位数，第二、三档两个都是三位数。和不超过 999，差至少是 1
+const num3 = (d) => d[0] * 100 + d[1] * 10 + d[2];
+const addPair = (how, lvl) => {
+  for (;;) {
+    const a = [R(1, 8), R(0, 9), R(1, 9)], b = [lvl === 1 ? 0 : R(1, 8), R(lvl === 1 ? 1 : 0, 9), R(1, 9)];
+    const cu = a[2] + b[2] >= 10, ct = a[1] + b[1] + cu >= 10;
+    if (a[0] + b[0] + ct >= 10 || cu !== (how === 'o' || how === 'ot') || ct !== (how === 't' || how === 'ot')) continue;
+    return { a: num3(a), b: num3(b), op: '+' };
+  }
+};
+const subPair = (how, lvl) => {
+  for (;;) {
+    const a = [R(2, 9), how === 'z' ? 0 : R(0, 9), how === 'z' && lvl === 3 ? pick([0, R(0, 8)]) : R(0, 9)], b = [lvl === 1 ? 0 : R(1, 8), R(lvl === 1 ? 1 : 0, 9), R(1, 9)];
+    const bu = a[2] < b[2], bt = a[1] - bu < b[1];
+    if (a[0] - bt < b[0] || num3(a) - num3(b) < 1) continue;
+    if (how === 'z' ? !bu : bu !== (how === 'o' || how === 'ot') || bt !== (how === 't' || how === 'ot') || (how === 'ot' && a[1] === 0)) continue;
+    return { a: num3(a), b: num3(b), op: '-' };
+  }
+};
+const pair3 = (op, how) => (lvl) => (op === '+' ? addPair(how, lvl) : subPair(how, lvl));
+const COL_LINES = [['colAdd'], ['colSub'], ['colCarry1'], ['colCarry2'], ['colCarryTap1'], ['colCarryTap2'], ['colNoCarry'], ['colBor1'], ['colBor2'], ['colBorZ'], ['colBorTap1'], ['colBorTap2'], ['colZero'], ['colNoNeed'], ['colNo'], ['colCarryIn'], ['colBorrowed'], ['colHelp']];
+// 竖式：从个位起一位一位算。help：auto 进位、借位由游戏来做，tap 孩子自己点，none 不用点（点了也算）
+const colS = (op, how) => (lvl) => { const { a, b } = pair3(op, how)(lvl), ans = op === '+' ? a + b : a - b; return { kind: 'col', a, b, op, ans, help: ['auto', 'tap', 'none'][lvl - 1], show: `${a} ${SIGN(op)} ${b}`, big: true, lines: COL_LINES }; };
+// 找错：一道算完的竖式，有一位算错了（忘了进上来的一，或者忘了这一位被借走了一个）。先点出来，再改对
+const CF_LINES = [['cfFind'], ['cfNo'], ['cfFix'], ['colNo'], ['colHelp']];
+const cfS = (op, how) => (lvl) => {
+  for (;;) {
+    const { a, b } = pair3(op, how)(Math.max(2, lvl)), ans = op === '+' ? a + b : a - b, A = d3(a), B = d3(b), D = d3(ans);
+    // 哪几位是“从旁边进来、借走过”的：加法是有进位进来的那一位，减法是被借走过的那一位
+    const hot = op === '+' ? [1, 0].filter((k) => (k === 1 ? A[2] + B[2] >= 10 : A[1] + B[1] + (A[2] + B[2] >= 10) >= 10)) : [1, 0].filter((k) => (k === 1 ? A[2] < B[2] : A[1] - (A[2] < B[2]) < B[1]));
+    if (!hot.length) continue;
+    const k = pick(hot), bad = (D[k] + (op === '+' ? 9 : 1)) % 10, shown = D.slice(); shown[k] = bad;
+    if (ans < 100 || shown[0] === 0) continue;   // 答案要是三位数，改错以后最前面也不能是 0
+    return { kind: 'colfix', a, b, op, ans, shown, k, show: `${a} ${SIGN(op)} ${b}`, big: true, lines: CF_LINES };
+  }
+};
+// 方块：加法把两个数的方块放在一起，满十个就换成前面的一个；减法不够拿就把前面的一个拆开
+const RG_LINES = [['rgAdd'], ['rgAdd2'], ['rgSub'], ['rgSub2'], ['rgOnes'], ['rgTens'], ['rgBrkT'], ['rgBrkH'], ['rgMore'], ['rgNot'], ['rgLack'], ['rgNoNeed'], ['rgEmpty'], ['rgAskSum'], ['rgAskLeft'], ['think'], ['seeAns']];
+const rgS = (op, how) => (lvl) => { const { a, b } = pair3(op, how)(lvl), ans = op === '+' ? a + b : a - b; return { kind: 'regroup', a, b, op, ans, frame: lvl < 3, opts: optsN(ans, [ans + 10, ans - 10, ans + 100, ans - 100, ans + 1], 3, [], 999), show: `${a} ${SIGN(op)} ${b}`, big: true, lines: RG_LINES }; };
+const calcR = (op, how) => calc3(pair3(op, how));
+const cT = (op, how) => (l) => tun3(calcR(op, how)(l)), cF = (op, how) => (l) => fish3(calcR(op, how)(l)), cP = (op, how) => (l) => fp3(calcR(op, how)(l), l);
+// 线段图里的两个数，加起来要进位
+const carry2 = (lvl) => { const { a, b } = addPair(pick(['o', 't', 'ot']), Math.max(2, lvl)); return [a, b]; };
 
 export const V1_IDS = [[12, 5], [13, 8], [14, 4], [15, 3], [16, 5], [17, 10], [18, 4], [19, 5]].flatMap(([c, n]) => Array.from({ length: n }, (_, k) => `1B${c}-${k + 1}`));
 export const BOOKS = [1, 11];   // 每一册的第一段是第几段：一年级下册从第 1 段起，二年级上册从第 11 段起
@@ -696,4 +742,14 @@ export const STATIONS = [
   { id: '2A2-3', unit: 12, rounds: 6, gen: seqOf([barS('pw'), barT('pw'), barS('pw'), barF('pw'), barS('pw'), barP('pw')]), quick: barT('pw') },
   { id: '2A2-4', unit: 12, rounds: 6, gen: seqOf([barS('cmp'), barT('cmp'), barS('cmp'), barF('cmp'), barS('cmp'), barP('cmp')]), quick: barT('cmp') },
   { id: '2A2-5', unit: 12, rounds: 10, big: true, gen: seqOf([bondS('+'), barS('pw'), (l) => tun3(calc3(P3.subEasy)(l)), bondS('-'), barS('cmp'), (l) => fish3(calc3(P3.addEasy)(l)), barT('pw'), bondS('+'), barF('cmp'), (l) => fp3(calc3(P3.subCross)(l), l)]) },
+  // 第 3 章：加法和减法（二）：三位数的竖式，进位和退位
+  { id: '2A3-1', unit: 13, rounds: 6, gen: seqOf([colS('+', 'n'), cT('+', 'n'), colS('-', 'n'), cF('-', 'n'), colS('+', 'n'), cP('-', 'n')]), quick: cT('+', 'n') },
+  { id: '2A3-2', unit: 13, rounds: 6, gen: seqOf([rgS('+', 'o'), colS('+', 'o'), cT('+', 'o'), rgS('+', 'o'), colS('+', 'o'), cP('+', 'o')]), quick: cT('+', 'o') },
+  { id: '2A3-3', unit: 13, rounds: 6, gen: seqOf([rgS('+', 't'), colS('+', 't'), cF('+', 't'), cfS('+', 't'), colS('+', 't'), cP('+', 't')]), quick: cF('+', 't') },
+  { id: '2A3-4', unit: 13, rounds: 6, gen: seqOf([rgS('+', 'ot'), colS('+', 'ot'), cfS('+', 'ot'), cT('+', 'ot'), colS('+', 'ot'), cP('+', 'ot')]), quick: cT('+', 'ot') },
+  { id: '2A3-5', unit: 13, rounds: 6, gen: seqOf([rgS('-', 'o'), colS('-', 'o'), cT('-', 'o'), rgS('-', 'o'), colS('-', 'o'), cP('-', 'o')]), quick: cT('-', 'o') },
+  { id: '2A3-6', unit: 13, rounds: 6, gen: seqOf([rgS('-', 't'), colS('-', 't'), cF('-', 't'), cfS('-', 't'), colS('-', 't'), cP('-', 't')]), quick: cF('-', 't') },
+  { id: '2A3-7', unit: 13, rounds: 6, gen: seqOf([rgS('-', 'ot'), colS('-', 'ot'), cfS('-', 'ot'), cT('-', 'ot'), colS('-', 'ot'), cP('-', 'ot')]), quick: cT('-', 'ot') },
+  { id: '2A3-8', unit: 13, rounds: 6, gen: seqOf([rgS('-', 'z'), colS('-', 'z'), cF('-', 'z'), colS('-', 'z'), cfS('-', 'z'), cP('-', 'z')]), quick: cF('-', 'z') },
+  { id: '2A3-9', unit: 13, rounds: 10, big: true, gen: seqOf([colS('+', 'ot'), rgS('-', 'o'), barS('pw', carry2), cfS('+', 't'), colS('-', 'ot'), cT('+', 'o'), barS('cmp', carry2), colS('-', 'z'), cF('-', 't'), cP('+', 'ot')]) },
 ];

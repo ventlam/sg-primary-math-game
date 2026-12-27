@@ -4,11 +4,12 @@ import assert from 'node:assert/strict';
 import { STATIONS, V1_IDS, HEAR, numWord, setCur, fmt, breakup } from '../site/js/levels.js';
 
 const value = (label) => label.split(' ').reduce((acc, tok, i, all) => (i % 2 ? acc : acc + (i && all[i - 1] !== '+' ? -1 : 1) * +tok), 0);
-const KINDS = new Set(['count', 'build', 'hop', 'compare', 'board', 'alight', 'fact', 'three', 'ask', 'tunnel', 'fish', 'pad', 'fix', 'order', 'ticket', 'pair', 'eq', 'share', 'grp', 'figs', 'paint', 'join', 'adj', 'chart', 'clock', 'pay', 'len', 'rope', 'units', 'match', 'graph', 'dial', 'split', 'cmp3', 'zoom', 'bond', 'bar']);
+const KINDS = new Set(['count', 'build', 'hop', 'compare', 'board', 'alight', 'fact', 'three', 'ask', 'tunnel', 'fish', 'pad', 'fix', 'order', 'ticket', 'pair', 'eq', 'share', 'grp', 'figs', 'paint', 'join', 'adj', 'chart', 'clock', 'pay', 'len', 'rope', 'units', 'match', 'graph', 'dial', 'split', 'cmp3', 'zoom', 'bond', 'bar', 'col', 'colfix', 'regroup']);
 
 // 从这些牌子里挑 m 块，加起来正好是 n，有几种挑法
 const ways = (c, m, n) => (m === 0 ? +(n === 0) : c.reduce((a, v, i) => a + ways(c.slice(i + 1), m - 1, n - v), 0));
-function check(sp, where, hi = 40) {
+const dg3 = (n) => [Math.floor(n / 100), Math.floor(n / 10) % 10, n % 10];
+function check(sp, where, hi = 40, carry = false) {
   assert.ok(KINDS.has(sp.kind), `${where}: 没见过的题型 ${sp.kind}`);
   if (typeof sp.ans === 'number') assert.ok(Number.isInteger(sp.ans) && sp.ans >= 0 && sp.ans <= (sp.unit === 'time' ? 775 : hi), `${where}: 答案 ${sp.ans} 出了范围`);
   if (sp.opts && typeof sp.ans === 'number') {
@@ -129,14 +130,29 @@ function check(sp, where, hi = 40) {
     assert.equal(new Set(sp.pairs.map((pr) => pr[0])).size, 3, `${where}: 有两种一样的拆法`);
     assert.ok(sp.op === '+' ? (sp.a % 10) + sp.b > 10 : sp.a % 10 < sp.b, `${where}: ${sp.show} 用不着凑整十`);
   }
+  if (sp.kind === 'col' || sp.kind === 'colfix' || sp.kind === 'regroup') {
+    assert.equal(sp.ans, sp.op === '+' ? sp.a + sp.b : sp.a - sp.b, where); assert.ok(sp.a >= 100 && sp.b >= 10 && sp.ans >= 1 && sp.ans <= 999, `${where}: ${sp.show}`);
+    assert.equal(sp.show, `${sp.a} ${sp.op === '+' ? '+' : '−'} ${sp.b}`, where);
+  }
+  if (sp.kind === 'col') assert.ok(['auto', 'tap', 'none'].includes(sp.help), where);
+  if (sp.kind === 'colfix') {
+    const D = dg3(sp.ans); assert.ok(sp.ans >= 100 && sp.shown[0] >= 1, `${where}: 答案和写出来的都要是三位数`);
+    assert.deepEqual(sp.shown.map((v, k) => (v !== D[k] ? k : -1)).filter((k) => k >= 0), [sp.k], `${where}: 要正好有一位是错的`);
+    assert.ok(sp.shown.every((v) => Number.isInteger(v) && v >= 0 && v <= 9), where);
+  }
+  if (sp.kind === 'regroup') {
+    const A = dg3(sp.a), B = dg3(sp.b);
+    if (sp.op === '+') assert.ok(A[2] + B[2] >= 10 || A[1] + B[1] >= 10, `${where}: ${sp.show} 没有满十的，用不着换`);
+    else assert.ok(A[2] < B[2] || A[1] < B[1], `${where}: ${sp.show} 都够拿，用不着拆`);
+  }
   if (sp.pic && (sp.pic.t === 'pw' || sp.pic.t === 'cmpb')) {
     assert.equal(sp.ans, sp.op === '+' ? sp.x + sp.y : sp.x - sp.y, `${where}: ${sp.show}`); assert.ok(sp.ans > 0, where);
     const q = sp.pic;
     if (q.t === 'pw') { const w = q.w ?? sp.ans, b = q.b ?? sp.ans; assert.equal(q.a + b, w, `${where}: 线段图的两段加起来不是一整条`); assert.ok((q.w == null) !== (q.b == null), `${where}: 要正好有一处是问号`); }
     else { const big = q.big ?? sp.ans, small = q.small ?? sp.ans, diff = q.diff ?? sp.ans; assert.equal(small + diff, big, `${where}: 线段图的长短对不上`); assert.equal([q.big, q.small, q.diff].filter((v) => v == null).length, 1, `${where}: 要正好有一处是问号`); }
-    // 第 2 章还没学进位、退位：两段相加每一位都不超过 9
+    // 第 2 章还没学进位、退位：两段相加每一位都不超过 9。第 3 章起可以进位
     const [m, k] = sp.op === '+' ? [sp.x, sp.y] : [sp.y, sp.ans];
-    for (const d of [1, 10, 100]) assert.ok((Math.floor(m / d) % 10) + (Math.floor(k / d) % 10) <= 9, `${where}: ${sp.show} 要进位或退位`);
+    if (!carry) for (const d of [1, 10, 100]) assert.ok((Math.floor(m / d) % 10) + (Math.floor(k / d) % 10) <= 9, `${where}: ${sp.show} 要进位或退位`);
   }
   if (sp.pic && sp.pic.t === 'hto') assert.equal(sp.pic.n, sp.ans, where);
   if (sp.pic && sp.pic.t === 'digit') { const ds = String(sp.pic.n); assert.equal(sp.ans, +ds[sp.pic.at] * [100, 10, 1][sp.pic.at], where); assert.ok(sp.ans > 0, where); }
@@ -149,8 +165,8 @@ test('拆数：下面的牌子只有一种凑法', () => {
   for (let k = 0; k < 12000; k++) for (const lvl of [1, 2, 3]) { const sp = st.gen(lvl, 0, false); assert.equal(sp.kind, 'split'); check(sp, `拆数 第 ${lvl} 档`, 999); }
 });
 
-test('一共六十三站，每站六题，大站十题', () => {
-  assert.equal(STATIONS.length, 63);
+test('一共七十二站，每站六题，大站十题', () => {
+  assert.equal(STATIONS.length, 72);
   for (const st of STATIONS) assert.equal(st.rounds, st.big ? 10 : 6);
 });
 
@@ -173,8 +189,22 @@ STATIONS.forEach((st, si) => {
     for (const cur of si >= 47 ? ['zh', 'en'] : ['zh']) for (let rep = 0; rep < 400; rep++) for (const lvl of [1, 2, 3]) for (const scaf of [false, true]) {
       setCur(cur);
       const ri = rep % st.rounds, where = `第 ${si + 1} 站 第 ${lvl} 档 第 ${ri + 1} 题${cur === 'en' ? '（美元）' : ''}`, hi = si >= 52 ? 999 : si >= 28 ? 100 : 40;
-      check(st.gen(lvl, ri, scaf), where, hi);
-      if (st.quick) check(st.quick(lvl), where + '（热身）', hi);
+      check(st.gen(lvl, ri, scaf), where, hi, st.unit >= 13);
+      if (st.quick) check(st.quick(lvl), where + '（热身）', hi, st.unit >= 13);
     }
   });
+});
+
+test('第 3 章：每一站的进位、退位和站名对得上', () => {
+  const how = { '2A3-1': 'n', '2A3-2': 'o', '2A3-3': 't', '2A3-4': 'ot', '2A3-5': 'o', '2A3-6': 't', '2A3-7': 'ot', '2A3-8': 'z' };
+  for (const [id, h] of Object.entries(how)) {
+    const st = STATIONS.find((x) => x.id === id);
+    for (let rep = 0; rep < 3000; rep++) for (const lvl of [1, 2, 3]) {
+      const sp = st.gen(lvl, rep % st.rounds, false), [a, op, b] = sp.show.split(' '), A = dg3(+a), B = dg3(+b), where = `${id} 第 ${lvl} 档 ${sp.show}`;
+      if (op === '+') { const cu = A[2] + B[2] >= 10, ct = A[1] + B[1] + cu >= 10; assert.equal(cu, h === 'o' || h === 'ot', where); assert.equal(ct, h === 't' || h === 'ot', where); assert.ok(+a + +b <= 999, where); }
+      else { const bu = A[2] < B[2], bt = A[1] - bu < B[1]; if (h === 'z') assert.ok(A[1] === 0 && bu, where); else { assert.equal(bu, h === 'o' || h === 'ot', where); assert.equal(bt, h === 't' || h === 'ot', where); if (h === 'ot') assert.ok(A[1] > 0, where); } assert.ok(+a - +b >= 1, where); }
+      if (sp.kind === 'colfix') continue;   // 找错的题三档都用三位数
+      if (lvl === 1) assert.ok(+b < 100, `${where}: 第一档后面的数是两位数`); else assert.ok(+b >= 100, `${where}: 第二、三档两个都是三位数`);
+    }
+  }
 });
