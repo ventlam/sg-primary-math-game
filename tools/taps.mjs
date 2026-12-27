@@ -17,7 +17,7 @@ const tapAt = async (x, y) => { if (touch) await page.touchscreen.tap(x, y); els
 const centre = (act, k) => page.evaluate(([act, k]) => { const g = document.querySelector(`#world [data-act="${act}"][data-k="${k}"]`); if (!g) return null; const r = g.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, in: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }; }, [act, k]);
 const state = () => page.evaluate(() => { const { P } = window.__game.state(); const r = P.r; return { kind: r.spec.kind, spec: r.spec, done: !!r.done, phase: r.phase, aboard: r.aboard, val: r.val }; });
 const tally = {}; const note = (kind, ok, why) => { const t = tally[kind] ||= { tried: 0, ok: 0, bad: [] }; t.tried++; if (ok) t.ok++; else t.bad.push(why); };
-for (let i = +(process.env.FROM || 0); i < 44; i++) {   // FROM=35 只点后面新加的站
+for (let i = +(process.env.FROM || 0); i < +(process.env.TO || 52); i++) {   // FROM=43 只点后面的站，TO=8 只点最前面新补的八站
   for (const ri of [0, 1, 2, 3, 4]) {
     await page.evaluate(([i, ri]) => { window.__game.startStation(i); const { P } = window.__game.state(); if (ri) { P.ri = ri; window.__game.nextRound(); } }, [i, ri]);
     await page.waitForTimeout(750);
@@ -58,6 +58,19 @@ for (let i = +(process.env.FROM || 0); i < 44; i++) {   // FROM=35 只点后面�
       const c = await page.evaluate(() => { const e = document.querySelectorAll('#acts .act')[1]; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
       await tapAt(c.x, c.y); await page.waitForTimeout(250);
       note('pay', (await state()).done && !miss, `站${i + 1} ${sp.show} 点完钱没有付成${miss ? '，有的钱在窗口外' : ''}`);
+    } else if (['len', 'rope', 'units', 'match', 'graph'].includes(st.kind)) {
+      // 第 10、11 章：画面里的东西和下面的按钮，都按坐标真的点
+      const btn = (k) => page.evaluate((k) => { const e = document.querySelectorAll('#acts .act')[k]; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, in: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }; }, k);
+      const choice = (v) => page.evaluate((v) => { const e = document.querySelector(`#acts .choice[data-v="${v}"]`); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, in: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }; }, v);
+      let inside = true; const go = async (c) => { if (!c) { inside = false; return; } inside = inside && c.in; await tapAt(c.x, c.y); await page.waitForTimeout(170); };
+      const far = (L, ask) => L.indexOf((ask === 'long' ? Math.max : Math.min)(...L));
+      if (st.kind === 'len') { const L = sp.L, list = sp.mode === 'order' ? L.slice().sort((x, y) => (sp.desc ? y - x : x - y)).map((v) => L.indexOf(v)) : [sp.mode === 'gap' ? L.indexOf(sp.G) : far(L, sp.ask)]; for (const k of list) await go(await centre('rib', k)); }
+      else if (st.kind === 'rope') { for (let k = 0; k < sp.L.length; k++) await go(await centre('obj', k)); await go(await centre('obj', far(sp.L, sp.ask))); }
+      else if (st.kind === 'units' || sp.mode === 'fill') { for (let q = 0; q < sp.ans; q++) await go(await btn(0)); await go(await btn(3)); await page.waitForTimeout(200); await go(await choice(sp.ans)); }
+      else if (st.kind === 'match') { for (let k = 0; k < Math.min(sp.red, sp.blue); k++) await go(await centre('link', k)); await page.waitForTimeout(200); await go(await choice(sp.ans)); }
+      else { if (sp.build) for (let k = 0; k < sp.pile.length; k++) await go(await centre('ico', k)); await page.waitForTimeout(200); await go(sp.pickK != null ? await centre('col', sp.pickK) : await choice(sp.ans)); }
+      await page.waitForTimeout(150);
+      note(st.kind, (await state()).done && inside, `站${i + 1} 第${ri + 1}题 ${sp.mode || sp.ask || ''} ${sp.show} 点完没过${inside ? '' : '，有的在窗口外'}`);
     } else if (st.kind === 'count' && st.phase === 'load') {
       const c = await page.evaluate(() => { const g = document.querySelector('#world [data-act]'); const r = g.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
       await tapAt(c.x, c.y); await page.waitForTimeout(200);
@@ -66,14 +79,14 @@ for (let i = +(process.env.FROM || 0); i < 44; i++) {   // FROM=35 只点后面�
   }
 }
 // 页面上的答案按钮也真的点一下
-for (const i of [5, 6, 8]) {
+for (const i of [13, 14, 16]) {
   await page.evaluate((i) => { window.__game.startStation(i); const { P } = window.__game.state(); P.lvl = 3; P.ri = 5; window.__game.nextRound(); }, i); await page.waitForTimeout(750);
   const st = await state(); if (st.kind !== 'pad') continue;
   for (const d of String(st.spec.ans)) { const c = await centre('key', d); await tapAt(c.x, c.y); await page.waitForTimeout(120); }
   const mid = await state(); const c = await centre('key', -2); await tapAt(c.x, c.y); await page.waitForTimeout(250);
   note('pad', mid.val === String(st.spec.ans) && (await state()).done, `站${i + 1} 按出来的是 ${mid.val}，要的是 ${st.spec.ans}`);
 }
-for (const i of [1, 2, 6, 14, 15]) {
+for (const i of [2, 5, 9, 10, 14, 22, 23]) {
   await page.evaluate((i) => { window.__game.startStation(i); const { P } = window.__game.state(); P.ri = 1; window.__game.nextRound(); }, i); await page.waitForTimeout(750);
   const b = await page.evaluate(() => { const e = [...document.querySelectorAll('#acts button')].find((x) => !x.disabled); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, in: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }; });
   if (!b) continue; const before = JSON.stringify(await state()) + await page.evaluate(() => document.querySelector('#world').innerHTML.length + document.querySelector('#acts').innerHTML);

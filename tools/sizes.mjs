@@ -32,7 +32,7 @@ for (const i of [0, 1, 2, 3, 5, 6, 7, 8, 9, 11, 13, 14, 15, 17, 18]) {
   }
 }
 if (want('express')) { await page.evaluate(() => { window.__game.startStation(0); const { P } = window.__game.state(); P.combo = 5; window.__game.express(); }); await page.waitForTimeout(1300); await shot('express'); }
-if (want('pad')) { await page.evaluate(() => { window.__game.startStation(5); const { P } = window.__game.state(); P.lvl = 3; P.ri = 5; window.__game.nextRound(); }); await page.waitForTimeout(900); await shot('pad'); await outside('pad'); }
+if (want('pad')) { await page.evaluate(() => { window.__game.startStation(13); const { P } = window.__game.state(); P.lvl = 3; P.ri = 5; window.__game.nextRound(); }); await page.waitForTimeout(900); await shot('pad'); await outside('pad'); }
 for (const kind of ['whack', 'match', 'slice', 'sling', 'guard', 'stars']) {
   const name = 'ride-' + kind; if (!want(name)) continue;
   await page.evaluate((kind) => window.__game.startRide(7, kind), kind); await page.waitForTimeout(kind === 'guard' ? 9000 : 4500); await shot(name); await outside(name);

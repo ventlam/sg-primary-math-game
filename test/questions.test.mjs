@@ -1,10 +1,10 @@
 // 用真的出题代码，每一站、每一档各出很多题，看题目本身对不对
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { STATIONS, setCur, fmt, breakup } from '../site/js/levels.js';
+import { STATIONS, V1_IDS, setCur, fmt, breakup } from '../site/js/levels.js';
 
 const value = (label) => label.split(' ').reduce((acc, tok, i, all) => (i % 2 ? acc : acc + (i && all[i - 1] !== '+' ? -1 : 1) * +tok), 0);
-const KINDS = new Set(['count', 'build', 'hop', 'compare', 'board', 'alight', 'fact', 'three', 'ask', 'tunnel', 'fish', 'pad', 'fix', 'order', 'ticket', 'pair', 'eq', 'share', 'grp', 'figs', 'paint', 'join', 'adj', 'chart', 'clock', 'pay']);
+const KINDS = new Set(['count', 'build', 'hop', 'compare', 'board', 'alight', 'fact', 'three', 'ask', 'tunnel', 'fish', 'pad', 'fix', 'order', 'ticket', 'pair', 'eq', 'share', 'grp', 'figs', 'paint', 'join', 'adj', 'chart', 'clock', 'pay', 'len', 'rope', 'units', 'match', 'graph']);
 
 function check(sp, where, hi = 40) {
   assert.ok(KINDS.has(sp.kind), `${where}: 没见过的题型 ${sp.kind}`);
@@ -70,21 +70,57 @@ function check(sp, where, hi = 40) {
     assert.ok(shown(0, -1) || shown(0, 1) || shown(-1, 0) || shown(1, 0) || (shown(0, -sp.col) && shown(-sp.row, 0)), `${where}: 问号旁边一个数都没有，推不出来`);
     for (let i = 0; i < 50; i++) if (!sp.hide.includes(i) && i !== sp.row * 10 + sp.col) assert.ok(!sp.opts.includes(sp.r0 * 10 + i + 1), `${where}: 选项里有表上已经有的数`);
   }
+  // 第 10、11 章：长度、比多少、图表
+  if (sp.kind === 'len') {
+    assert.equal(new Set(sp.L).size, sp.L.length, `${where}: 有两条一样长`); for (const v of sp.L) assert.ok(v >= 60 && v <= 1180, `${where}: 长度 ${v} 画不下`);
+    if (sp.mode === 'gap') { assert.equal(sp.L.filter((v) => v === sp.G).length, 1, `${where}: 正好的木板要有一块`); for (const v of sp.L) if (v !== sp.G) assert.ok(Math.abs(v - sp.G) >= 60, `${where}: 木板 ${v} 和缺口 ${sp.G} 差得太少，看不出来`); }
+    else for (let i = 0; i < sp.L.length; i++) { assert.ok(sp.off[i] + sp.L[i] <= 1190, `${where}: 彩带伸到板子外面了`); for (let j = 0; j < i; j++) assert.ok(Math.abs(sp.L[i] - sp.L[j]) >= 70, `${where}: 两条只差 ${Math.abs(sp.L[i] - sp.L[j])}，看不出来`); }
+  }
+  if (sp.kind === 'rope') { assert.ok(sp.L.length === 2 || sp.L.length === 3, where); for (let i = 0; i < sp.L.length; i++) { assert.ok(sp.L[i] >= 260 && sp.L[i] <= 540, `${where}: ${sp.L[i]} 画不下`); for (let j = 0; j < i; j++) assert.ok(Math.abs(sp.L[i] - sp.L[j]) >= 50, `${where}: 两个只差 ${Math.abs(sp.L[i] - sp.L[j])}`); } }
+  if (sp.kind === 'units') { assert.equal(sp.ans, sp.n, where); assert.ok(sp.n >= 3 && sp.n <= 12, where); }
+  if (sp.pic && sp.pic.t === 'bar') assert.equal(sp.pic.n, sp.ans, `${where}: 画的方块数不是答案`);
+  if (sp.kind === 'ask' && sp.scene.type === 'bars2') { assert.equal(Math.abs(sp.scene.a - sp.scene.b), sp.ans, where); assert.ok(sp.ans >= 1 && Math.max(sp.scene.a, sp.scene.b) <= 10 && Math.min(sp.scene.a, sp.scene.b) >= 1, where); }
+  if (sp.kind === 'match' || (sp.kind === 'ask' && sp.scene.type === 'rows')) {
+    const red = sp.red ?? sp.scene.red, blue = sp.blue ?? sp.scene.blue, q = sp.q ?? sp.prompt[0];
+    assert.equal(Math.abs(red - blue), sp.ans, where); assert.ok(sp.ans >= 1 && Math.max(red, blue) <= 10 && Math.min(red, blue) >= 1, `${where}: 两队 ${red}、${blue} 排不下`);
+    assert.equal(q, sp.mode === 'fill' || /^few/.test(q) ? (red < blue ? 'fewRed' : 'fewBlue') : red > blue ? 'moreRed' : 'moreBlue', `${where}: 问的队和人数对不上`);
+    if (sp.mode === 'fill') assert.equal(sp.tell, red < blue ? 'fillRed' : 'fillBlue', where);
+  }
+  if (sp.pic && sp.pic.t === 'model') {
+    const { red, blue } = sp.pic, k = sp.sayk[0]; assert.equal(Math.abs(red - blue), sp.ans, where); assert.ok(sp.ans >= 1 && Math.max(red, blue) <= 20 && Math.min(red, blue) >= 2, where);
+    assert.deepEqual(sp.sayk[1], { a: red, b: blue }, where); assert.equal(k, { true: red > blue ? 'cmpMoreRed' : 'cmpMoreBlue', false: red < blue ? 'cmpFewRed' : 'cmpFewBlue' }[/More/.test(k)], `${where}: 问的队和人数对不上`);
+  }
+  if (sp.kind === 'graph') {
+    const mx = Math.max(...sp.c), mn = Math.min(...sp.c); assert.ok(sp.c.length >= 3 && sp.c.length <= 4 && mn >= 1 && mx <= 6, where); assert.equal(new Set(sp.ico).size, sp.c.length, where);
+    assert.equal(sp.c.filter((v) => v === mx).length, 1, `${where}: 最多的有两种`); assert.equal(sp.c.filter((v) => v === mn).length, 1, `${where}: 最少的有两种`);
+    if (sp.build) { assert.ok(sp.pile.length <= 20, `${where}: 要送 ${sp.pile.length} 个去排队，太多了`); sp.c.forEach((n, k) => assert.equal(sp.pile.filter((x) => x === k).length, n, where)); }
+    if (sp.ask === 'most') assert.equal(sp.c[sp.pickK], mx, where); if (sp.ask === 'least') assert.equal(sp.c[sp.pickK], mn, where);
+    if (sp.ask === 'n') assert.equal(sp.c[sp.hl[0]], sp.ans, where); if (sp.ask === 'more') { assert.equal(Math.abs(sp.c[sp.hl[0]] - sp.c[sp.hl[1]]), sp.ans, where); assert.ok(sp.ans >= 1, where); }
+  }
   // 牌子上写着算式的题，算式和答案要对得上
   if (sp.card && /^\d+ [+−] \d+$/.test(sp.card)) { const [a, op, b] = sp.card.split(' '); assert.equal(sp.ans, op === '+' ? +a + +b : +a - +b, `${where}: ${sp.card}`); }
 }
 
-test('一共四十四站，每站六题，大站十题', () => {
-  assert.equal(STATIONS.length, 44);
+test('一共五十二站，每站六题，大站十题', () => {
+  assert.equal(STATIONS.length, 52);
   for (const st of STATIONS) assert.equal(st.rounds, st.big ? 10 : 6);
+});
+
+test('每一站有一个不重样的 id，最早的四十四站的 id 都还在、先后没变', () => {
+  const ids = STATIONS.map((st) => st.id);
+  for (const id of ids) assert.match(String(id), /^\d[AB]\d+-\d+$/, `id 要写成“册 章-第几站”，比如 1B12-3：${id}`);
+  assert.equal(new Set(ids).size, ids.length, '有两站的 id 一样');
+  assert.equal(V1_IDS.length, 44); assert.equal(new Set(V1_IDS).size, 44);
+  const at = V1_IDS.map((id) => ids.indexOf(id));
+  for (let k = 0; k < at.length; k++) { assert.ok(at[k] >= 0, `旧存档里的 ${V1_IDS[k]} 找不到了`); if (k) assert.ok(at[k] > at[k - 1], `${V1_IDS[k]} 排到 ${V1_IDS[k - 1]} 前面去了`); }
 });
 
 STATIONS.forEach((st, si) => {
   test(`第 ${si + 1} 站：三档难度出的题都对`, () => {
     // 认钱的几站，中文出人民币，英文出美元，两种都查
-    for (const cur of si >= 39 ? ['zh', 'en'] : ['zh']) for (let rep = 0; rep < 400; rep++) for (const lvl of [1, 2, 3]) for (const scaf of [false, true]) {
+    for (const cur of si >= 47 ? ['zh', 'en'] : ['zh']) for (let rep = 0; rep < 400; rep++) for (const lvl of [1, 2, 3]) for (const scaf of [false, true]) {
       setCur(cur);
-      const ri = rep % st.rounds, where = `第 ${si + 1} 站 第 ${lvl} 档 第 ${ri + 1} 题${cur === 'en' ? '（美元）' : ''}`, hi = si >= 20 ? 100 : 40;
+      const ri = rep % st.rounds, where = `第 ${si + 1} 站 第 ${lvl} 档 第 ${ri + 1} 题${cur === 'en' ? '（美元）' : ''}`, hi = si >= 28 ? 100 : 40;
       check(st.gen(lvl, ri, scaf), where, hi);
       if (st.quick) check(st.quick(lvl), where + '（热身）', hi);
     }
