@@ -2,6 +2,8 @@
 // 用法：node tools/buddy.mjs [touch]　touch 是竖着拿的手机，画面转了四分之一圈
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
 import chromium from '@sparticuz/chromium'; import { chromium as pw } from 'playwright-core';
+import { STATIONS } from '../site/js/levels.js';
+const ix = (id) => { const i = STATIONS.findIndex((x) => x.id === id); if (i < 0) throw new Error('没有这一站：' + id); return i; };   // 按 id 找站，前面再补站也不用改这里
 const here = path.dirname(new URL(import.meta.url).pathname), root = path.join(here, '..', 'site'), touch = process.argv[2] === 'touch';
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
 const server = http.createServer((req, res) => { const f = path.join(root, req.url === '/' ? 'index.html' : req.url.split('?')[0]); if (!f.startsWith(root) || !fs.existsSync(f)) { res.writeHead(404); res.end(); return; } res.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' }); res.end(fs.readFileSync(f)); }).listen(0);
@@ -25,16 +27,16 @@ const go = (i, kind, lvl = 1) => page.evaluate(([i, kind, lvl]) => { for (let q 
 const base = { lang: 'zh', music: false, voice: false };
 
 // 第一站：十位一组的会摇，有小手
-await open(base); await go(0, 'count', 2); await page.waitForTimeout(800);
+await open(base); await go(ix('1B12-1'), 'count', 2); await page.waitForTimeout(800);
 check('十位一组的会摇', await page.evaluate(() => { const g = document.querySelector('#world [data-act="pod"] .nudge'); return !!g && getComputedStyle(g).animationName === 'nudge'; }));
 check('小手点着它，话里也说了', await page.evaluate(() => !!document.querySelector('#world .tapme')) && /十位坐在一起/.test(await text()), await text());
 { const before = await r('aboard'); await tap('#world [data-act="pod"] rect[fill-opacity]'); check('点一下上十位，小手收起来', await r('aboard') === before + 10 && await page.evaluate(() => !document.querySelector('#world .tapme'))); }
-await open({ ...base, podTaps: 9 }); await go(0, 'count', 2); await page.waitForTimeout(400); check('点过几次以后，一开始不再出小手', await page.evaluate(() => !document.querySelector('#world .tapme')));
+await open({ ...base, podTaps: 9 }); await go(ix('1B12-1'), 'count', 2); await page.waitForTimeout(400); check('点过几次以后，一开始不再出小手', await page.evaluate(() => !document.querySelector('#world .tapme')));
 for (let k = 0; k < 9 && await page.evaluate(() => !!document.querySelector('#world [data-act="one"]')); k++) await tap('#world [data-act="one"] rect[fill-opacity]');
 check('只剩它们没点，小手再出来', await page.evaluate(() => !!document.querySelector('#world .tapme')) || (await r('phase')) === 'ask');
 
 // 第二站：点下来、拖下来、一次十位、退回、重来
-await go(1, 'build'); await page.waitForTimeout(800);
+await go(ix('1B12-2'), 'build'); await page.waitForTimeout(800);
 const total = () => r('total'), dis = (k) => page.evaluate((k) => document.querySelectorAll('#acts [data-tool]')[k].disabled, k);
 check('一步没走，退回和重来是灰的', await dis(0) && await dis(1));
 await tap('.act.ten'); await tap('.act.ten'); await tap('.act.one'); await tap('.act.one'); await tap('.act.one'); check('按钮加人', await total() === 23, await total());
@@ -47,11 +49,11 @@ await tap('#acts [data-tool]:nth-of-type(2)'); check('重来，车空了，按�
 { const n = (await r('spec')).n; for (let k = 0; k <= Math.floor(n / 10); k++) await tap('.act.ten'); await tap('.act.go'); check('坐多了，教他把人请下来', /请他下来/.test(await text()) && await page.evaluate(() => !!document.querySelector('#world .tapme')), await text());
   await tap('#acts [data-tool]:nth-of-type(2)'); for (let k = 0; k < Math.floor(n / 10); k++) await tap('.act.ten'); for (let k = 0; k < n % 10; k++) await tap('.act.one'); await tap('.act.go'); check('改对了能发车', await r('done')); }
 // 第三站、第十五站的退回
-await go(2, 'hop', 2); await page.waitForTimeout(500); { const a = await r('pos'); await tap('#acts .act.one'); await page.waitForTimeout(150); const b = await r('pos'); await tap('#acts [data-tool]'); check('大步小步能退回', b !== a && await r('pos') === a, `${a} ${b}`); }
-if (await go(14, 'share')) { await page.waitForTimeout(700); await tap('#world [data-act="car"][data-k="0"] rect[fill-opacity]'); await tap('#world [data-act="car"][data-k="1"] rect[fill-opacity]'); await tap('#acts [data-tool]'); const c = await r('cars'); check('分座位能退回', c[0] === 1 && c[1] === 0, JSON.stringify(c)); await tap('#acts [data-tool]:nth-of-type(2)'); check('分座位能重来', (await r('cars')).every((x) => !x)); }
+await go(ix('1B12-3'), 'hop', 2); await page.waitForTimeout(500); { const a = await r('pos'); await tap('#acts .act.one'); await page.waitForTimeout(150); const b = await r('pos'); await tap('#acts [data-tool]'); check('大步小步能退回', b !== a && await r('pos') === a, `${a} ${b}`); }
+if (await go(ix('1B14-2'), 'share')) { await page.waitForTimeout(700); await tap('#world [data-act="car"][data-k="0"] rect[fill-opacity]'); await tap('#world [data-act="car"][data-k="1"] rect[fill-opacity]'); await tap('#acts [data-tool]'); const c = await r('cars'); check('分座位能退回', c[0] === 1 && c[1] === 0, JSON.stringify(c)); await tap('#acts [data-tool]:nth-of-type(2)'); check('分座位能重来', (await r('cars')).every((x) => !x)); }
 
 // 到站页，再到小伙伴的家
-await page.evaluate(() => { window.__game.startStation(0); const { P, S } = window.__game.state(); S.stars += 12; P.first = P.n; P.marks = Array(P.n).fill(true); P.ri = P.n; window.__game.nextRound(); }); await page.waitForTimeout(900);
+await page.evaluate((i) => { window.__game.startStation(i); const { P, S } = window.__game.state(); S.stars += 12; P.first = P.n; P.marks = Array(P.n).fill(true); P.ri = P.n; window.__game.nextRound(); }, 0); await page.waitForTimeout(900);   // 全线第一站：没有复习题，正好六题
 check('到站页：下一站是黄色的，有小手', await page.evaluate(() => { const b = document.querySelector('#r-next'); return b.classList.contains('go') && !!b.querySelector('.hand') && document.querySelectorAll('.marks svg').length === 6; }));
 await tap('#r-pet'); await page.waitForTimeout(300); const stars0 = (await S()).stars; await tap('.item[data-id="whale"]'); check('挑一颗蛋', (await S()).pet === 'whale');
 await tap('#g-feed'); await page.waitForTimeout(900); { const s = await S(); check('喂一次花 5 颗', s.stars === stars0 - 5 && s.pets.whale === 1, JSON.stringify([stars0, s.stars, s.pets])); }
