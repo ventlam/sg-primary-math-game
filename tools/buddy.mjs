@@ -73,6 +73,16 @@ await tap('.tab[data-t="train"]'); await tap('.item[data-id="starry"]'); check('
 // 旧存档（没有小伙伴这几项）照样能用；清空进度真的清空
 await open({ lang: 'zh', skin: 'city', music: false, voice: false, stars: 88, train: 'coral', owned: ['mint', 'coral'], open: 7, unlockAll: false, st: { 0: { plays: 2, first: 6, total: 6, lvl: 2, best: 3 } }, mist: [] });
 { const s = await S(); check('旧存档接着用', s.stars === 88 && s.train === 'coral' && s.at === '1B13-2' && s.st['1B12-1'].best === 3 && s.open === undefined && s.pet === '' && await page.evaluate(() => document.querySelector('.stn.cur').dataset.i + ' ' + document.querySelectorAll('.stn:not(.lock)').length) === '14 2'); }   // 旧存档没有 v，是按第几站记的：换成按每一站的 id 记。最前面后来补了八站，首页只放原来第 7 站（现在第 15 站）在的那一段，这一段里开了两站
+// 开到哪一站要记进存档。以后在中间加了站，原来开着的那一站不能重新锁上：把车站表临时改成在它前面多一站，再打开看
+const finish = (i) => page.evaluate((i) => { window.__game.startStation(i); const { P } = window.__game.state(); P.first = P.n; P.marks = Array(P.n).fill(true); P.ri = P.n; window.__game.nextRound(); }, i);
+const more = async (on) => { if (!on) return page.unroute('**/js/levels.js*'); await page.route('**/js/levels.js*', (rt) => { const src = fs.readFileSync(path.join(root, 'js', 'levels.js'), 'utf8'), k = src.indexOf("  { id: '1B12-3'"), e = src.indexOf('\n', k) + 1; rt.fulfill({ contentType: 'text/javascript; charset=utf-8', body: src.slice(0, k) + src.slice(k, e).replace('1B12-3', '1B12-99') + src.slice(k) }); }); };
+const cur = () => page.evaluate(() => [+document.querySelector('#h-go').dataset.i, document.querySelectorAll('.stn:not(.lock)').length]);
+await open({ ...base, v: 2 }); check('一站没玩，不记开到哪', !(await S()).at);
+await finish(ix('1B12-2')); check('玩完一站，记下开到了下一站', (await S()).at === '1B12-3', (await S()).at);
+await finish(0); check('回头再玩前面的站，不往回记', (await S()).at === '1B12-3', (await S()).at);
+await more(true); await page.reload(); await page.waitForTimeout(700); check('中间加了一站，原来开着的站还开着', (await S()).at === '1B12-3' && (await cur())[0] === ix('1B12-3') + 1, JSON.stringify(await cur())); await more(false);
+await open({ ...base, v: 2, at: '', st: { '1B12-2': { plays: 1, first: 6, total: 6, lvl: 2, best: 3 } } }); check('以前没记的存档，打开时补上', (await S()).at === '1B12-3' && await page.evaluate(() => JSON.parse(localStorage.getItem('number-train-v1')).at) === '1B12-3');
+await finish(STATIONS.length - 1); check('玩完最后一站，记的是最后一站', (await S()).at === STATIONS[STATIONS.length - 1].id, (await S()).at);
 await open(null); await page.evaluate(() => window.__game.startStation(0)); await page.waitForTimeout(200); await page.evaluate(() => document.querySelector('#b-home').click()); await tap('#h-parents'); await page.evaluate(() => document.querySelector('#p-reset').click()); { const s = await S(); check('清空进度', !Object.keys(s.st).length && !s.at && !s.pet, JSON.stringify(s.st)); }
 console.log(touch ? '手指' : '鼠标', '\n   ' + res.join('\n   ')); console.log('errors', errors);
 await browser.close(); server.close(); process.exit(errors.length || res.some((x) => x.startsWith('不对')) ? 1 : 0);
