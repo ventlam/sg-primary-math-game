@@ -3,6 +3,7 @@
 // 用法：node tools/taps.mjs 2560x1190 | 1024x768 touch | 390x844 touch
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
 import chromium from '@sparticuz/chromium'; import { chromium as pw } from 'playwright-core';
+import { STATIONS } from '../site/js/levels.js';
 const here = path.dirname(new URL(import.meta.url).pathname), root = path.join(here, '..', 'site');
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
 const server = http.createServer((req, res) => { const f = path.join(root, req.url === '/' ? 'index.html' : req.url.split('?')[0]); if (!f.startsWith(root) || !fs.existsSync(f)) { res.writeHead(404); res.end(); return; } res.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' }); res.end(fs.readFileSync(f)); }).listen(0);
@@ -65,10 +66,10 @@ for (let i = +(process.env.FROM || 0); i < +(process.env.TO || 52); i++) {   // 
       let inside = true; const go = async (c) => { if (!c) { inside = false; return; } inside = inside && c.in; await tapAt(c.x, c.y); await page.waitForTimeout(170); };
       const far = (L, ask) => L.indexOf((ask === 'long' ? Math.max : Math.min)(...L));
       if (st.kind === 'len') { const L = sp.L, list = sp.mode === 'order' ? L.slice().sort((x, y) => (sp.desc ? y - x : x - y)).map((v) => L.indexOf(v)) : [sp.mode === 'gap' ? L.indexOf(sp.G) : far(L, sp.ask)]; for (const k of list) await go(await centre('rib', k)); }
-      else if (st.kind === 'rope') { for (let k = 0; k < sp.L.length; k++) await go(await centre('obj', k)); await go(await centre('obj', far(sp.L, sp.ask))); }
-      else if (st.kind === 'units' || sp.mode === 'fill') { for (let q = 0; q < sp.ans; q++) await go(await btn(0)); await go(await btn(3)); await page.waitForTimeout(200); await go(await choice(sp.ans)); }
-      else if (st.kind === 'match') { for (let k = 0; k < Math.min(sp.red, sp.blue); k++) await go(await centre('link', k)); await page.waitForTimeout(200); await go(await choice(sp.ans)); }
-      else { if (sp.build) for (let k = 0; k < sp.pile.length; k++) await go(await centre('ico', k)); await page.waitForTimeout(200); await go(sp.pickK != null ? await centre('col', sp.pickK) : await choice(sp.ans)); }
+      else if (st.kind === 'rope') { for (let k = 0; k < sp.L.length; k++) await go(await centre('obj', k)); await page.waitForTimeout(450); await go(await centre('obj', far(sp.L, sp.ask))); }
+      else if (st.kind === 'units' || sp.mode === 'fill') { for (let q = 0; q < sp.ans; q++) await go(await btn(0)); await go(await btn(3)); await page.waitForTimeout(450); await go(await choice(sp.ans)); }
+      else if (st.kind === 'match') { for (let k = 0; k < Math.min(sp.red, sp.blue); k++) await go(await centre('link', k)); await page.waitForTimeout(450); await go(await choice(sp.ans)); }
+      else { if (sp.build) for (let k = 0; k < sp.pile.length; k++) await go(await centre('ico', k)); await page.waitForTimeout(450); await go(sp.pickK != null ? await centre('col', sp.pickK) : await choice(sp.ans)); }
       await page.waitForTimeout(150);
       note(st.kind, (await state()).done && inside, `站${i + 1} 第${ri + 1}题 ${sp.mode || sp.ask || ''} ${sp.show} 点完没过${inside ? '' : '，有的在窗口外'}`);
     } else if (st.kind === 'count' && st.phase === 'load') {
@@ -93,6 +94,17 @@ for (const i of [2, 5, 9, 10, 14, 22, 23]) {
   await tapAt(b.x, b.y); await page.waitForTimeout(250);
   const after = JSON.stringify(await state()) + await page.evaluate(() => document.querySelector('#world').innerHTML.length + document.querySelector('#acts').innerHTML);
   note('下面的按钮', after !== before && b.in, `站${i + 1} 按钮点了没变化 ${Math.round(b.x)},${Math.round(b.y)}${b.in ? '' : ' 在窗口外'}`);
+}
+// 连点两下：前一下做完动手的一步，后一下不能算成答案；停一停再点，要算
+for (const [id, ri, kind] of [['1B10-2', 0, 'rope'], ['1B10-3', 1, 'units'], ['1B11-2', 1, 'match'], ['1B17-2', 1, 'adj']]) for (const gap of [80, 180, 300]) {
+  await page.evaluate(([i, ri]) => { window.__game.startStation(i); const { P } = window.__game.state(); P.lvl = 2; P.ri = ri; window.__game.nextRound(); }, [STATIONS.findIndex((x) => x.id === id), ri]); await page.waitForTimeout(500);
+  const { spec: sp } = await state(), last = async () => (kind === 'rope' ? centre('obj', sp.L.length - 1) : page.evaluate(() => { const r = document.querySelector('#acts .act.go').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }));
+  if (kind === 'rope') for (let k = 0; k < sp.L.length - 1; k++) { const c = await centre('obj', k); await tapAt(c.x, c.y); await page.waitForTimeout(120); }
+  else await page.evaluate(([n, adj]) => { const b = (k) => document.querySelectorAll('#acts .act')[k].click(); for (let q = 0; q < (adj ? Math.floor(n / 10) : n); q++) b(0); if (adj) for (let q = 0; q < n % 10; q++) b(1); }, [kind === 'adj' ? sp.b : sp.ans, kind === 'adj']);
+  const c = await last(); await tapAt(c.x, c.y); await page.waitForTimeout(gap); await tapAt(c.x, c.y); await page.waitForTimeout(60);
+  const got = await page.evaluate(() => { const r = window.__game.state().P.r; return { kind: r.spec.kind, phase: r.phase, tries: r.tries, done: !!r.done }; }); let ok = got.kind === kind && got.phase === 'ask' && !got.tries && !got.done;
+  if (ok) { await page.waitForTimeout(450); const a = kind === 'rope' ? await centre('obj', sp.L.indexOf((sp.ask === 'long' ? Math.max : Math.min)(...sp.L))) : await page.evaluate((v) => { const r = document.querySelector(`#acts .choice[data-v="${v}"]`).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, sp.ans); await tapAt(a.x, a.y); await page.waitForTimeout(100); ok = (await state()).done; }
+  note('连点两下', ok, `${kind} 隔 ${gap} 毫秒 ${JSON.stringify(got)}`);
 }
 // 首页和线路图：换一段、打开线路图、点一个大站回首页、点站牌、关上线路图
 { await page.evaluate(() => document.querySelector('#b-home').click()); await page.waitForTimeout(500);

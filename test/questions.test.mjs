@@ -115,6 +115,10 @@ test('每一站有一个不重样的 id，最早的四十四站的 id 都还在�
   for (let k = 0; k < at.length; k++) { assert.ok(at[k] >= 0, `旧存档里的 ${V1_IDS[k]} 找不到了`); if (k) assert.ok(at[k] > at[k - 1], `${V1_IDS[k]} 排到 ${V1_IDS[k - 1]} 前面去了`); }
 });
 
+test('到了第三档，“比多少”的三站也还有动手的题', () => {
+  for (const [id, n] of [['1B11-1', 2], ['1B11-2', 2], ['1B11-4', 2]]) { const st = STATIONS.find((x) => x.id === id), k = Array.from({ length: st.rounds }, (_, ri) => st.gen(3, ri, false).kind); assert.equal(k.filter((x) => x === 'match').length, n, `${id} 第三档：${k}`); }
+});
+
 STATIONS.forEach((st, si) => {
   test(`第 ${si + 1} 站：三档难度出的题都对`, () => {
     // 认钱的几站，中文出人民币，英文出美元，两种都查

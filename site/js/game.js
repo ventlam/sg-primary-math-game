@@ -88,9 +88,12 @@ const seatXY = (i, small) => (small ? { x: Math.floor(i / 10) * PITCH_C + 67 + M
 const HAND = `<path d="M26 34V12a6 6 0 0 1 12 0v16l12 3a8 8 0 0 1 6 9l-2 12a10 10 0 0 1-10 8H32a10 10 0 0 1-8-4L12 42a5.5 5.5 0 0 1 8-7.5z" fill="#fff" stroke="#232A7A" stroke-width="4" stroke-linejoin="round"/>`;
 const handAt = (x, y, z = 1.6) => `<g transform="translate(${x - 32 * z} ${y - 6 * z}) scale(${z})" pointer-events="none"><g class="tapme">${HAND}</g></g>`;
 const hit = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="30" fill="#fff" fill-opacity="0"/>`;
+// 孩子常常连点两下：前一下做完了动手的一步，后一下就落在刚出来的答案上。所以刚开始问的这一小会儿（毫秒），点了不算
+const HOLD = 450;
 function choiceButtons(opts, onPick, lab) {
+  const t0 = performance.now();
   el.acts.innerHTML = opts.map((v) => { const x = lab ? lab(v) : v; return `<button class="choice ${String(x).length > 3 ? 'long' : ''}" data-v="${v}">${x}</button>`; }).join('');
-  el.acts.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => onPick(+b.dataset.v, b)));
+  el.acts.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { if (performance.now() - t0 >= HOLD) onPick(+b.dataset.v, b); }));
 }
 const ICO = (d) => `<svg class="ico" viewBox="0 0 24 24"><path d="${d}" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const I_UNDO = ICO('M9 4.5 4 9.5l5 5M4.5 9.5H14a5 5 0 0 1 0 10h-4'), I_REDO = ICO('M19.5 12.5a7.5 7.5 0 1 1-2.3-5.9M19.8 2.8v4.6h-4.6'), I_GO = ICO('M4 12h15M13 5.5 19.5 12 13 18.5'), I_HOME = ICO('M3 11.5 12 4l9 7.5M6 10v9.5h12V10');
@@ -886,6 +889,7 @@ const K = {
     act(r, a, k) {
       const sp = r.spec, L = sp.L; if (r.done || a !== 'obj') return;
       if (r.phase === 'measure') { if (r.got.includes(k)) return; r.got.push(k); r.last = k; A.sfx('board'); if (r.got.length === L.length) { r.phase = 'ask'; r.t0 = performance.now(); say(this.askKey(sp)); } return draw(); }
+      if (performance.now() - r.t0 < HOLD) return;   // 量完最后一样时连点的第二下
       r.last = null; if (k === L.indexOf(sp.ask === 'long' ? Math.max(...L) : Math.min(...L))) return win();
       r.bad = k; miss(); if (r.tries >= 2) r.reveal = true; say(r.tries >= 2 ? 'ropeNo' : 'think'); draw();
     },

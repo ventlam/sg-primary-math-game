@@ -437,10 +437,12 @@ const teamQ = (red, blue, ask) => (ask === 'more' ? (red > blue ? 'moreRed' : 'm
 const twoTeams = (lvl) => { const big = lvl === 1 ? R(5, 8) : R(7, 10), small = big - (lvl === 1 ? R(1, 3) : R(2, 5)); return Math.random() < 0.5 ? [big, small] : [small, big]; };
 const teams = (lvl, ask) => { const [red, blue] = twoTeams(Math.min(lvl, 2)), ans = Math.abs(red - blue); return { red, blue, q: teamQ(red, blue, ask), ans, opts: options(ans, [Math.min(red, blue), ans + 1], 0, 12), show: Math.max(red, blue) + '−' + Math.min(red, blue) }; };
 const rowsAsk = (b) => ({ kind: 'ask', soft: true, scene: { type: 'rows', red: b.red, blue: b.blue }, prompt: [b.q], ans: b.ans, opts: b.opts, show: b.show });
-// 一对一对手拉手，剩下没有伴的就是多出来的。最难一档不拉手，直接问
-const matchS = (lvl, scaf) => { const b = teams(lvl, 'more'); return lvl === 3 ? rowsAsk(b) : { kind: 'match', mode: 'pair', tag: lvl === 1 || !!scaf, lines: [['matchTell'], [b.q], ['think']], ...b }; };
+// 一对一对手拉手，剩下没有伴的就是多出来的
+const matchS = (lvl, scaf) => { const b = teams(lvl, 'more'); return { kind: 'match', mode: 'pair', tag: lvl === 1 || !!scaf, lines: [['matchTell'], [b.q], ['think']], ...b }; };
 // 人少的那一队再请几位，请到两队一样多。请了几位，就是少几位
-const fillS = (lvl, scaf) => { const b = teams(lvl, 'few'), tell = b.red < b.blue ? 'fillRed' : 'fillBlue'; return lvl === 3 ? rowsAsk(b) : { kind: 'match', mode: 'fill', tell, tag: lvl === 1 || !!scaf, lines: [[tell], [b.q], ['fillLess'], ['fillMore'], ['adjHelp'], ['think']], ...b }; };
+const fillS = (lvl, scaf) => { const b = teams(lvl, 'few'), tell = b.red < b.blue ? 'fillRed' : 'fillBlue'; return { kind: 'match', mode: 'fill', tell, tag: lvl === 1 || !!scaf, lines: [[tell], [b.q], ['fillLess'], ['fillMore'], ['adjHelp'], ['think']], ...b }; };
+// 一站三道动手的题，最难一档里有一道不动手，看着两队直接算。不能三道都换掉：上一站到了第三档的孩子，会一次也玩不到
+const matchQ = (lvl, scaf) => (lvl === 3 ? rowsAsk(teams(lvl, 'more')) : matchS(lvl, scaf)), fillQ = (lvl, scaf) => (lvl === 3 ? rowsAsk(teams(lvl, 'few')) : fillS(lvl, scaf));
 // 两条一长一短的条，写着两队各有几位：比多少的故事，20 以内
 const CMPK = { moreRed: 'cmpMoreRed', moreBlue: 'cmpMoreBlue', fewRed: 'cmpFewRed', fewBlue: 'cmpFewBlue' };
 const model = (ask) => (lvl) => {
@@ -472,8 +474,8 @@ export const STATIONS = [
   { id: '1B10-3', unit: 1, rounds: 6, gen: seqOf([unitsS, (l) => tunnel(barQ(l)), unitsS, (l) => fish(barQ(l)), barDiff, (l) => fp(barQ(l), l)]), quick: (l) => tunnel(barQ(l)) },
   { id: '1B10-4', unit: 1, rounds: 10, big: true, gen: seqOf([lenPick, (l) => tunnel(barQ(l)), rope, lenOrder, unitsS, lenGap, (l) => fish(barQ(l)), rope, barDiff, (l) => fp(barQ(l), l)]) },
   // 第 11 章：比多少、看图表
-  { id: '1B11-1', unit: 2, rounds: 6, gen: seqOf([matchS, matchS, (l) => tunnel(model('more')(l)), matchS, (l) => fish(model('more')(l)), (l) => fp(model('more')(l), l)]), quick: (l) => tunnel(model('more')(l)) },
-  { id: '1B11-2', unit: 2, rounds: 6, gen: seqOf([fillS, (l) => tunnel(model('few')(l)), fillS, (l) => fish(model('few')(l)), fillS, (l) => fp(model('mix')(l), l)]), quick: (l) => fish(model('few')(l)) },
+  { id: '1B11-1', unit: 2, rounds: 6, gen: seqOf([matchS, matchS, (l) => tunnel(model('more')(l)), matchQ, (l) => fish(model('more')(l)), (l) => fp(model('more')(l), l)]), quick: (l) => tunnel(model('more')(l)) },
+  { id: '1B11-2', unit: 2, rounds: 6, gen: seqOf([fillS, (l) => tunnel(model('few')(l)), fillS, (l) => fish(model('few')(l)), fillQ, (l) => fp(model('mix')(l), l)]), quick: (l) => fish(model('few')(l)) },
   { id: '1B11-3', unit: 2, rounds: 6, gen: seqOf([graphS('n', true), graphS('most'), graphS('more', true), graphS('least'), graphS('n'), graphS('more')]), quick: graphS('n') },
   { id: '1B11-4', unit: 2, rounds: 10, big: true, gen: seqOf([matchS, (l) => tunnel(model('more')(l)), graphS('most'), fillS, (l) => fish(model('few')(l)), graphS('more', true), lenPick, (l) => fp(model('mix')(l), l), (l) => tunnel(barQ(l)), graphS('least')]) },
   // 第 12 章：40 以内的数
