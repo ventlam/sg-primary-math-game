@@ -1,10 +1,10 @@
 // 用真的出题代码，每一站、每一档各出很多题，看题目本身对不对
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { STATIONS, V1_IDS, HEAR, numWord, setCur, fmt, breakup } from '../site/js/levels.js';
+import { STATIONS, V1_IDS, HEAR, numWord, setCur, fmt, breakup, SENSE } from '../site/js/levels.js';
 
 const value = (label) => label.split(' ').reduce((acc, tok, i, all) => (i % 2 ? acc : acc + (i && all[i - 1] !== '+' ? -1 : 1) * +tok), 0);
-const KINDS = new Set(['count', 'build', 'hop', 'compare', 'board', 'alight', 'fact', 'three', 'ask', 'tunnel', 'fish', 'pad', 'fix', 'order', 'ticket', 'pair', 'eq', 'share', 'grp', 'figs', 'paint', 'join', 'adj', 'chart', 'clock', 'pay', 'len', 'rope', 'units', 'match', 'graph', 'dial', 'split', 'cmp3', 'zoom', 'bond', 'bar', 'col', 'colfix', 'regroup']);
+const KINDS = new Set(['count', 'build', 'hop', 'compare', 'board', 'alight', 'fact', 'three', 'ask', 'tunnel', 'fish', 'pad', 'fix', 'order', 'ticket', 'pair', 'eq', 'share', 'grp', 'figs', 'paint', 'join', 'adj', 'chart', 'clock', 'pay', 'len', 'rope', 'units', 'match', 'graph', 'ruler', 'sense', 'scale', 'bal', 'heavy', 'dial', 'split', 'cmp3', 'zoom', 'bond', 'bar', 'col', 'colfix', 'regroup']);
 
 // 从这些牌子里挑 m 块，加起来正好是 n，有几种挑法
 const ways = (c, m, n) => (m === 0 ? +(n === 0) : c.reduce((a, v, i) => a + ways(c.slice(i + 1), m - 1, n - v), 0));
@@ -165,8 +165,8 @@ test('拆数：下面的牌子只有一种凑法', () => {
   for (let k = 0; k < 12000; k++) for (const lvl of [1, 2, 3]) { const sp = st.gen(lvl, 0, false); assert.equal(sp.kind, 'split'); check(sp, `拆数 第 ${lvl} 档`, 999); }
 });
 
-test('一共七十二站，每站六题，大站十题', () => {
-  assert.equal(STATIONS.length, 72);
+test('一共八十一站，每站六题，大站十题', () => {
+  assert.equal(STATIONS.length, 81);
   for (const st of STATIONS) assert.equal(st.rounds, st.big ? 10 : 6);
 });
 
@@ -207,4 +207,32 @@ test('第 3 章：每一站的进位、退位和站名对得上', () => {
       if (lvl === 1) assert.ok(+b < 100, `${where}: 第一档后面的数是两位数`); else assert.ok(+b >= 100, `${where}: 第二、三档两个都是三位数`);
     }
   }
+});
+
+test('第 4、5 章：尺子、估一估、秤、天平出的题都对，答案只有一个', () => {
+  const perms = [[1, 2, 3], [1, 3, 2], [2, 1, 3], [2, 3, 1], [3, 1, 2], [3, 2, 1]], seen = new Set();
+  for (const st of STATIONS.filter((x) => x.unit === 14 || x.unit === 15)) for (let rep = 0; rep < 3000; rep++) for (const lvl of [1, 2, 3]) {
+    const sp = st.gen(lvl, rep % st.rounds, false), where = `${st.id} 第 ${lvl} 档 ${sp.kind} ${sp.show}`, p = sp.pic; seen.add(sp.kind + (p ? ':' + p.t : ''));
+    if (typeof sp.ans === 'number') assert.equal(!!sp.big, sp.ans > 109, `${where}: 大过 109 的答案才不念出来`);
+    if (sp.kind === 'ruler') { assert.ok(sp.off !== 0 && sp.off >= -4 && sp.off <= 3, `${where}: 尺子一开始要歪着，也要挪得回来`); assert.ok(sp.len >= 1 && sp.len <= 13 && sp.ans === sp.len, where); }
+    else if (sp.kind === 'units') { assert.ok(sp.m && sp.ans === sp.n && sp.n <= 10, where); }
+    else if (sp.kind === 'sense') { assert.ok(sp.us.includes(sp.u) && sp.us.length === 2, where); assert.ok(SENSE[sp.us[0] === 'cm' ? 'len' : 'wt'].some(([it, u, num]) => it === sp.it && u === sp.u && num === sp.num), where); assert.equal(sp.ans, undefined, where); }
+    else if (sp.kind === 'scale') { assert.ok(sp.v > 0 && sp.v < sp.max && sp.ans === sp.v, where); assert.equal(sp.v % sp.adds[sp.adds.length - 1], 0, `${where}: 用下面的按钮加不到`); for (const o of sp.opts) assert.ok(o > 0 && o < sp.max, `${where}: 选项 ${o} 秤上指不出来`); }
+    else if (sp.kind === 'bal') { let left = sp.v, n = 0; for (const w of sp.ws) while (left >= w) { left -= w; n++; } assert.equal(left, 0, `${where}: 用这几种砝码放不出来`); assert.ok(n <= 9, `${where}: 要放 ${n} 个砝码，太多了`); assert.equal(sp.ans, sp.v, where); }
+    else if (sp.kind === 'heavy') {
+      // 把三个包裹的轻重所有排法都试一遍：和画面上天平的高低对得上的排法里，最重（最轻）的都得是同一个
+      const n = sp.cs.length, fit = (n === 2 ? [[1, 2], [2, 1]] : perms).filter((w) => sp.pairs.every(([a, b]) => (w[a] > w[b]) === (sp.w[a] > sp.w[b])));
+      const keys = new Set(fit.map((w) => w.indexOf(sp.most ? Math.max(...w) : Math.min(...w))));
+      assert.deepEqual([...keys], [sp.key], `${where}: 看天平定不下来是哪一个`);
+      assert.equal(sp.pairs.length, n - 1, where); for (const [a, b] of sp.pairs) assert.notEqual(a, b, where);
+      assert.equal(new Set(sp.cs).size, n, `${where}: 包裹的颜色有重复`);
+    }
+    else if (p && p.t === 'ruler') { assert.ok(p.from + p.len <= 15 && sp.ans === p.len, where); if (lvl === 3) assert.ok(p.from > 0, where); else assert.equal(p.from, 0, where); }
+    else if (p && p.t === 'rcmp') { assert.ok(p.a > p.b && p.a <= 15 && sp.ans === p.a - p.b, where); }
+    else if (p && p.t === 'est') { const ref = p.u === 'cm' ? 10 : 1; assert.equal(sp.ans, p.k * ref, where); if (sp.opts) for (const o of sp.opts) if (o !== sp.ans) assert.ok(o > 0 && Math.abs(o - sp.ans) >= ref / 2, `${where}: 选项 ${o} 和答案离得太近`); }
+    else if (p && p.t === 'scale') { assert.ok(p.v > 0 && p.v < p.max && sp.ans === p.v, where); assert.equal(p.v % (p.u === 'g' ? (p.half ? 50 : 100) : 1), 0, `${where}: 指针指在两格中间`); if (sp.opts) for (const o of sp.opts) assert.ok(o > 0 && o < p.max, `${where}: 选项 ${o} 秤上指不出来`); }
+    else if (p && p.t === 'two') { const sum = sp.show.includes('+'); assert.ok(p.a >= p.b && p.b > 0, where); if (!sum) assert.ok(p.a > p.b, where); assert.equal(sp.ans, sum ? p.a + p.b : p.a - p.b, where); assert.ok(sp.ans <= (p.u === 'g' ? 950 : 99), where); }
+    else assert.fail(`${where}: 这两章不该出这种题`);
+  }
+  for (const k of ['ruler', 'units', 'sense', 'scale', 'bal', 'heavy', 'tunnel:ruler', 'fish:rcmp', 'pad:ruler', 'tunnel:est', 'fish:est', 'tunnel:scale', 'fish:scale', 'tunnel:two', 'fish:two', 'pad:two']) assert.ok(seen.has(k), `这两章里没出过 ${k}`);
 });

@@ -35,6 +35,9 @@ if (await round(page, at('2A2-3'), 'bar')) await shot(page, 'bar');
 // 竖式：先从十位借一个十，再写上个位；方块：个位满了十个，还没换
 if (await round(page, at('2A3-5'), 'col', 2)) { await tap(page, 'bor', 1); await page.waitForTimeout(600); await tap(page, 'key', await page.evaluate(() => window.__game.state().P.r.exp[2])); await page.waitForTimeout(900); await shot(page, 'col'); }
 if (await round(page, at('2A3-2'), 'regroup', 2)) await shot(page, 'regroup');
+// 尺子：歪着两三格，还没挪；天平：放上两个砝码，右边还高着
+if (await round(page, at('2A4-1'), 'ruler', 2)) await shot(page, 'ruler');
+if (await round(page, at('2A5-1'), 'bal', 2)) { for (const k of [0, 0]) { await page.evaluate((k) => document.querySelectorAll('#acts .act')[k].click(), k); await page.waitForTimeout(250); } await page.waitForTimeout(500); await shot(page, 'bal'); }
 for (const [kind, n, wait] of [['sling', 4, 3500], ['match', 2, 3000]]) { await page.evaluate(([n, kind]) => window.__game.startRide(n, kind), [n, kind]); await page.waitForTimeout(wait); await shot(page, kind); }
 // 守车道：请两位乘客上场，等小石头滚到跟前
 await page.evaluate(() => window.__game.startRide(5, 'guard')); await page.waitForTimeout(1500);

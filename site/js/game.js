@@ -145,7 +145,7 @@ function win() {
   rec.total++;
   if (first) { rec.first++; P.first++; P.combo = Math.min(5, P.combo + 1); S.stars++; } else P.combo = Math.max(0, P.combo - 1);
   if (!r.spec.warm) {
-    const fast = { col: 45000, colfix: 25000, regroup: 40000, dial: 25000, split: 22000, cmp3: 16000, zoom: 25000, bond: 25000, bar: 25000, len: 16000, rope: 20000, units: 20000, match: 20000, graph: 20000, clock: 30000, pay: 40000, adj: 30000, chart: 15000, count: 30000, board: 30000, alight: 30000, three: 30000, build: 25000, hop: 25000, ticket: 30000, order: 25000, pair: 30000, fix: 15000, pad: 20000, eq: 30000, share: 40000, grp: 30000, figs: 15000, paint: 20000, join: 15000 }[r.spec.kind] || 12000;
+    const fast = { ruler: 25000, sense: 15000, scale: 25000, bal: 40000, heavy: 15000, col: 45000, colfix: 25000, regroup: 40000, dial: 25000, split: 22000, cmp3: 16000, zoom: 25000, bond: 25000, bar: 25000, len: 16000, rope: 20000, units: 20000, match: 20000, graph: 20000, clock: 30000, pay: 40000, adj: 30000, chart: 15000, count: 30000, board: 30000, alight: 30000, three: 30000, build: 25000, hop: 25000, ticket: 30000, order: 25000, pair: 30000, fix: 15000, pad: 20000, eq: 30000, share: 40000, grp: 30000, figs: 15000, paint: 20000, join: 15000 }[r.spec.kind] || 12000;
     if (first && dt < fast) { P.streak++; P.miss = 0; if (P.streak >= 2) { P.lvl = Math.min(3, P.lvl + 1); P.streak = 0; P.scaf = false; } }
     else if (!first) { P.miss++; P.streak = 0; if (P.miss >= 2) { P.lvl = Math.max(1, P.lvl - 1); P.miss = 0; P.scaf = true; } }
     else P.streak = 0;
@@ -244,12 +244,78 @@ function barModel(p, cx, cy) {
   return seg(x0, cy - 70, Lb, 58, p.big, 0) + seg(x0, cy + 12, Ls, 58, p.small, 3)
     + (p.diff == null ? seg(x0 + Ls + 6, cy + 12, Lb - Ls - 6, 58, null, 0) : `<rect x="${x0 + Ls + 6}" y="${cy + 12}" width="${Lb - Ls - 6}" height="58" rx="16" fill="#fff" stroke="#232A7A" stroke-width="4" stroke-dasharray="10 8"/>${txt(x0 + (Ls + Lb) / 2 + 3, cy + 59, p.diff, Math.min(50, Math.round((Lb - Ls - 20) / (String(p.diff).length * 0.68))))}`);
 }
+/* ───────── 二年级上册第 4、5 章的画：尺子、包裹、砝码、秤、天平 ───────── */
+const uw = (u) => t({ cm: 'uCm', m: 'uM', g: 'uG', kg: 'uKg' }[u]);
+// 一把尺子：0 刻度在 x0，一厘米宽 U，一共 n 厘米；hi 是要圈出来的那个数
+const rulerSvg = (x0, y, U, n, hi) => {
+  let s = `<rect x="${x0 - 26}" y="${y + 7}" width="${n * U + 136}" height="84" rx="14" fill="#B8791A" opacity=".4"/><rect x="${x0 - 26}" y="${y}" width="${n * U + 136}" height="84" rx="14" fill="#FFE9A8" stroke="#D99A1C" stroke-width="5"/>`;
+  for (let i = 0; i <= n; i++) s += `<path d="M${x0 + i * U} ${y + 3}v26" stroke="#7A5200" stroke-width="5" stroke-linecap="round"/>${i < n ? `<path d="M${x0 + i * U + U / 2} ${y + 3}v13" stroke="#7A5200" stroke-width="3" stroke-linecap="round"/>` : ''}${hi === i ? `<circle cx="${x0 + i * U}" cy="${y + 56}" r="${Math.round(U * 0.42)}" fill="#fff" stroke="#FF5AAB" stroke-width="6"/>` : ''}<text x="${x0 + i * U}" y="${y + 68}" text-anchor="middle" font-family="${NUM}" font-size="${Math.round(U * 0.56)}" font-weight="800" fill="#5B3D00">${i}</text>`;
+  return s + `<text x="${x0 + n * U + 70}" y="${y + 66}" text-anchor="middle" font-family="${NUM}" font-size="${Math.round(U * 0.46)}" font-weight="800" fill="#9A6A0A">${uw('cm')}</text>`;
+};
+// 包裹：ci 是颜色，底边的中点在 (x, y)。dim 是点错了的，hi 是圈出来的
+const parcel = (x, y, ci, z = 1, o = {}) => `<g transform="translate(${x} ${y}) scale(${z})"${o.dim ? ' opacity=".38"' : ''}>${o.hi ? `<rect x="-68" y="-124" width="136" height="136" rx="30" fill="#FFF6D8" stroke="#FF5AAB" stroke-width="9"/>` : ''}<rect x="-52" y="-84" width="104" height="90" rx="14" fill="${BLOB_D[ci]}" opacity=".4"/><rect x="-52" y="-90" width="104" height="90" rx="14" fill="${BLOB[ci]}" stroke="${BLOB_D[ci]}" stroke-width="5"/><path d="M0 -88V-2M-50 -46H50" stroke="#fff" stroke-width="13" opacity=".8"/><path d="M0 -90C-24 -118 -42 -96 0 -90C42 -96 24 -118 0 -90z" fill="#fff" stroke="${BLOB_D[ci]}" stroke-width="4" stroke-linejoin="round"/></g>`;
+// 一卷绳子
+const coil = (x, y, ci, z = 1) => `<g transform="translate(${x} ${y}) scale(${z})">${[0, -22, -44].map((d) => `<ellipse cy="${d - 14}" rx="60" ry="17" fill="${BLOB[ci]}" stroke="${BLOB_D[ci]}" stroke-width="5"/>`).join('')}<ellipse cy="-58" rx="30" ry="7" fill="${BLOB_D[ci]}" opacity=".5"/><path d="M58 -8C84 -4 92 -22 80 -34" fill="none" stroke="${BLOB_D[ci]}" stroke-width="9" stroke-linecap="round"/></g>`;
+// 砝码：大、中、小三种个头，上面写着多重
+const WCOL = [['#C9B5FF', '#7F52E4'], ['#9BEBD8', '#14A98B'], ['#FFD3A1', '#D8621A']];
+const rankOf = (u, v) => (u === 'g' ? [100, 50, 10] : [10, 5, 1]).indexOf(v);
+const weightSvg = (x, y, v, k, pop) => { const w = [72, 62, 52][k], h = [62, 54, 46][k], [c, d] = WCOL[k]; return `<g${pop ? ' class="pop"' : ''}><g transform="translate(${x} ${y})"><rect x="-11" y="${-h - 13}" width="22" height="16" rx="7" fill="${d}"/><path d="M${-w / 2 + 9} ${-h}H${w / 2 - 9}L${w / 2} 0H${-w / 2}z" fill="${c}" stroke="${d}" stroke-width="5" stroke-linejoin="round"/><text y="${-h / 2 + 10}" text-anchor="middle" font-family="${NUM}" font-size="${[27, 25, 23][k]}" font-weight="800" fill="#232A7A">${v}</text></g></g>`; };
+// 一台秤：指针转一圈是 max。half 画 50 克的小格。上面放一个包裹（ci），或者一堆沙子（sand，0 到 1）。hint 是该指到哪里
+function scaleSvg(cx, cy, p, z = 1, o = {}) {
+  const fy = 48, R0 = 122, g = p.u === 'g', n = g ? 10 : p.max, fs = g ? 28 : p.max === 20 ? 30 : 32, text = (i) => (g ? (i % 2 ? '' : i * 100) : p.max === 20 ? (i % 2 ? '' : i) : i), at = (f, r) => [(Math.sin(f * 2 * Math.PI) * r).toFixed(1), (fy - Math.cos(f * 2 * Math.PI) * r).toFixed(1)];
+  let s = `<rect x="-160" y="-92" width="320" height="264" rx="44" fill="${T.frame}" opacity=".4" transform="translate(0 10)"/><rect x="-160" y="-92" width="320" height="264" rx="44" fill="#8FD3FF" stroke="#2C8FD0" stroke-width="6"/><rect x="-26" y="-100" width="52" height="10" fill="#2C8FD0"/><rect x="-140" y="-114" width="280" height="18" rx="9" fill="#EAF6FF" stroke="#2C8FD0" stroke-width="5"/><circle cy="${fy}" r="${R0}" fill="#fff" stroke="#2C8FD0" stroke-width="6"/>`;
+  for (let i = 0; i < n; i++) {
+    const [x1, y1] = at(i / n, R0 - 6), [x2, y2] = at(i / n, R0 - 24), [tx, ty] = at(i / n, R0 - 52), lb = text(i);
+    s += `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="#232A7A" stroke-width="${lb === '' ? 4 : 6}" stroke-linecap="round"/>` + (lb === '' ? '' : `<text x="${tx}" y="${(+ty + fs * 0.36).toFixed(1)}" text-anchor="middle" font-family="${NUM}" font-size="${fs}" font-weight="800" fill="#232A7A">${lb}</text>`);
+    if (p.half) { const [a1, b1] = at((i + 0.5) / n, R0 - 6), [a2, b2] = at((i + 0.5) / n, R0 - 16); s += `<path d="M${a1} ${b1}L${a2} ${b2}" stroke="#232A7A" stroke-width="3" stroke-linecap="round" opacity=".7"/>`; }
+  }
+  if (o.hint != null) { const [hx, hy] = at(o.hint / p.max, R0 - 15); s += `<circle class="tw" cx="${hx}" cy="${hy}" r="14" fill="#FF5AAB" stroke="#fff" stroke-width="4"/>`; }
+  s += `<text y="${fy + 40}" text-anchor="middle" font-family="${NUM}" font-size="${g ? 26 : 22}" font-weight="800" fill="#2C8FD0">${uw(p.u)}</text><g transform="translate(0 ${fy}) rotate(${(p.v / p.max * 360).toFixed(1)})"><path d="M0 18L-8 0L0 ${-(R0 - 30)}L8 0z" fill="#FF5A5A" stroke="#D83A3A" stroke-width="2" stroke-linejoin="round"/></g><circle cy="${fy}" r="10" fill="#232A7A"/>`;
+  if (p.sand != null) { if (p.sand > 0) { const w = 40 + 70 * p.sand, h = 14 + 36 * p.sand; s += `<path d="M${-w} -114Q${-w * 0.5} ${-114 - h * 1.5} 0 ${-114 - h}Q${w * 0.5} ${-114 - h * 1.5} ${w} -114z" fill="#F2C879" stroke="#C99A3A" stroke-width="5" stroke-linejoin="round"/>`; } }
+  else s += parcel(0, -114, p.ci || 0, 0.62);
+  return `<g transform="translate(${cx} ${cy}) scale(${z})">${s}</g>`;
+}
+// 天平：支点在 (cx, py)，横梁半长 L，th 是右边比左边低几度；盘子挂在两头下面 S 远，宽 PW。返回画和两个盘面的中点
+function balance(cx, py, L, th, PW, S, baseY) {
+  const a = th * Math.PI / 180, dx = Math.round(L * Math.cos(a)), dy = Math.round(L * Math.sin(a)), lx = cx - dx, ly = py - dy, rx = cx + dx, ry = py + dy;
+  const pan = (x, y) => `<path d="M${x} ${y}L${x - PW / 2 + 12} ${y + S}M${x} ${y}L${x + PW / 2 - 12} ${y + S}" stroke="#6C74B8" stroke-width="5" stroke-linecap="round"/><rect x="${x - PW / 2}" y="${y + S + 6}" width="${PW}" height="16" rx="8" fill="#232A7A" opacity=".25"/><rect x="${x - PW / 2}" y="${y + S}" width="${PW}" height="16" rx="8" fill="#EAF6FF" stroke="#6C74B8" stroke-width="5"/>`;
+  const svg = `<path d="M${cx - 80} ${baseY}H${cx + 80}L${cx + 50} ${baseY - 30}H${cx - 50}z" fill="#6C74B8"/><rect x="${cx - 11}" y="${py}" width="22" height="${baseY - py - 24}" rx="8" fill="#6C74B8"/>` + pan(lx, ly) + pan(rx, ry) + `<path d="M${lx} ${ly}L${rx} ${ry}" stroke="#232A7A" stroke-width="14" stroke-linecap="round"/><circle cx="${cx}" cy="${py}" r="17" fill="#FFC233" stroke="#232A7A" stroke-width="6"/>`;
+  return { svg, L: [lx, ly + S], R: [rx, ry + S] };
+}
+// 选单位的题里的东西：书、车票、气球、皮球、书包用小卖部里现成的，别的在这里画
+const THING = {
+  pencil: `<g transform="rotate(-24)"><rect x="-86" y="-13" width="130" height="26" rx="4" fill="#FFC233" stroke="#D99A1C" stroke-width="5"/><path d="M44 -13L84 0L44 13z" fill="#FFE2B8" stroke="#D99A1C" stroke-width="5" stroke-linejoin="round"/><path d="M70 -5L84 0L70 5z" fill="#232A7A"/><rect x="-100" y="-13" width="20" height="26" rx="6" fill="#FF8FB8" stroke="#E0569A" stroke-width="5"/></g>`,
+  door: `<rect x="-46" y="-100" width="92" height="170" rx="10" fill="#C98A4B" stroke="#8A5A22" stroke-width="6"/><rect x="-30" y="-84" width="60" height="62" rx="6" fill="#E0A868"/><rect x="-30" y="-10" width="60" height="64" rx="6" fill="#E0A868"/><circle cx="28" cy="-12" r="7" fill="#FFE08A" stroke="#8A5A22" stroke-width="3"/>`,
+  car: `<rect x="-110" y="-52" width="220" height="92" rx="22" fill="#7FD6FF" stroke="#2C8FD0" stroke-width="6"/><rect x="-90" y="-36" width="46" height="36" rx="8" fill="#fff"/><rect x="-23" y="-36" width="46" height="36" rx="8" fill="#fff"/><rect x="44" y="-36" width="46" height="36" rx="8" fill="#fff"/><path d="M-107 16H107" stroke="#FF6BB5" stroke-width="8"/><path d="M-110 4H-128M110 4H128" stroke="#2C8FD0" stroke-width="9" stroke-linecap="round"/>${[-78, -44, 44, 78].map((q) => `<circle cx="${q}" cy="50" r="13" fill="#232A7A"/><circle cx="${q}" cy="50" r="5" fill="#fff"/>`).join('')}<path d="M-140 65H140" stroke="#8088C0" stroke-width="6" stroke-linecap="round"/>`,
+  tree: `<rect x="-13" y="-10" width="26" height="80" rx="8" fill="#B8792F" stroke="#8A5A22" stroke-width="5"/><circle cy="-46" r="62" fill="#5FD08A" stroke="#2E9E5B" stroke-width="6"/><circle cx="-22" cy="-62" r="14" fill="#fff" opacity=".35"/>`,
+  apple: `<path d="M0 -40C-60 -70 -84 30 -34 62C-14 74 -6 62 0 62C6 62 14 74 34 62C84 30 60 -70 0 -40z" fill="#FF6B6B" stroke="#D83A3A" stroke-width="6" stroke-linejoin="round"/><path d="M0 -40C0 -58 6 -66 14 -72" fill="none" stroke="#8A5A22" stroke-width="6" stroke-linecap="round"/><path d="M12 -62C30 -80 50 -70 50 -58C36 -50 22 -52 12 -62z" fill="#5FD08A" stroke="#2E9E5B" stroke-width="4"/><path d="M-40 -14C-36 -30 -26 -38 -14 -40" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".6"/>`,
+  melon: `<ellipse rx="96" ry="70" fill="#4FC07A" stroke="#2E8E55" stroke-width="6"/><path d="M-60 -54C-76 -20 -76 20 -60 54M-22 -68C-34 -24 -34 24 -22 68M22 -68C34 -24 34 24 22 68M60 -54C76 -20 76 20 60 54" fill="none" stroke="#2E8E55" stroke-width="9" stroke-linecap="round"/><path d="M-70 -30C-62 -46 -48 -54 -34 -58" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".5"/>`,
+  rice: `<path d="M-60 70C-78 20 -70 -30 -30 -44L-40 -66C-20 -76 20 -76 40 -66L30 -44C70 -30 78 20 60 70z" fill="#F4E3BE" stroke="#C9A566" stroke-width="6" stroke-linejoin="round"/><path d="M-32 -46H32" stroke="#C0563A" stroke-width="9" stroke-linecap="round"/><ellipse cx="-12" cy="18" rx="7" ry="13" fill="#fff" stroke="#C9A566" stroke-width="3" transform="rotate(-20 -12 18)"/><ellipse cx="12" cy="24" rx="7" ry="13" fill="#fff" stroke="#C9A566" stroke-width="3" transform="rotate(24 12 24)"/>`,
+};
+const thing = (it, x, y) => { const g = { book: 4, ticket: 6, balloon: 5, ballw: 3, bag: 1 }[it]; return g != null ? good(g, x, y, 1.9) : `<g transform="translate(${x} ${y}) scale(1.9)"><ellipse cy="74" rx="70" ry="10" fill="#232A7A" opacity=".12"/>${THING[it === 'pencilw' ? 'pencil' : it]}</g>`; };
+const I_STICK = `<svg class="pic" viewBox="-44 -44 88 88"><rect x="-40" y="-13" width="80" height="26" rx="8" fill="#FFE9A8" stroke="#D99A1C" stroke-width="6"/></svg>`;
 // 题目不是算式、是一幅图的时候：一个钟、一块写着时间的牌子、一排钱、两样东西的价钱、带的钱和要买的东西
 function picSvg(spec, cx, cy) {
   const p = spec.pic, u = spec.unit;
   if (p.t === 'clock') return clock(cx, cy, 148, p.m);
   if (p.t === 'sign') return board(cx, cy, timeText(S.lang, p.m, p.words));
   const card = (w) => `<rect x="${cx - w / 2}" y="${cy - 92}" width="${w}" height="184" rx="56" fill="${T.frame}" opacity=".35" transform="translate(0 10)"/><rect x="${cx - w / 2}" y="${cy - 92}" width="${w}" height="184" rx="56" fill="url(#gcard)" stroke="${T.frame}" stroke-width="8"/>`;
+  if (p.t === 'ruler' || p.t === 'rcmp') {   // 尺子上的彩带：一条（第三档不从 0 起），或者红蓝两条比长短
+    const U = 62, x0 = cx - 15 * U / 2 - 42, rib = (from, len, y, ci, k) => `<g transform="translate(0 ${y}) scale(1 ${k}) translate(0 ${-y})">${ribbon(x0 + from * U, y, len * U, ci)}</g>`;
+    return card(1180) + (p.t === 'rcmp' ? rib(0, p.a, cy - 68, 0, 0.5) + rib(0, p.b, cy - 30, 3, 0.5) : rib(p.from, p.len, cy - 46, 0, 0.72)) + rulerSvg(x0, cy - 6, U, 15, null);
+  }
+  if (p.t === 'est') {   // 上面一条是 10 厘米（一根 1 米），下面的东西大约是它的几倍；答完了把它一段一段画出来
+    const W = p.u === 'cm' ? 190 : 140, x0 = cx - 520, w = Math.round(p.k * W), yb = cy + 42, shown = P && P.r && (P.r.done || P.r.reveal);
+    let e = card(1180) + `<rect x="${x0}" y="${cy - 76}" width="${W}" height="38" rx="8" fill="#FFE9A8" stroke="#D99A1C" stroke-width="5"/><text x="${x0 + W + 24}" y="${cy - 42}" font-family="${NUM}" font-size="42" font-weight="800" fill="#232A7A">${(p.u === 'cm' ? 10 : 1) + ' ' + uw(p.u)}</text>`
+      + (p.u === 'cm' ? `<g transform="translate(0 ${yb}) scale(1 0.8) translate(0 ${-yb})">${ribbon(x0, yb, w, 0)}</g>` : plank(x0, yb, w));
+    if (shown) for (let i = 0; i * W <= w + 1; i++) e += `<path d="M${x0 + i * W} ${yb - 40}V${yb + 40}" stroke="#232A7A" stroke-width="5" stroke-dasharray="9 9" stroke-linecap="round"/>`;
+    return e;
+  }
+  if (p.t === 'scale') return scaleSvg(cx, cy - 10, p, 0.94);
+  if (p.t === 'two') {   // 两样东西各挂一块牌子：米是两卷绳子，克和千克是两个包裹；红的长、重
+    const X = [cx - 290, cx + 300];
+    return card(1180) + [p.a, p.b].map((v, i) => (p.u === 'm' ? coil(X[i] - 170, cy + 52, i ? 3 : 0, i ? 0.8 : 1) : parcel(X[i] - 170, cy + 50, i ? 3 : 0, i ? 0.82 : 1)) + tag(X[i] + 30, cy, v + ' ' + uw(p.u), 0.9)).join('');
+  }
   if (p.t === 'bar') { const U = Math.min(84, Math.floor(1000 / p.n)), w = p.n * U, x0 = cx - w / 2; return card(Math.max(420, w + 150)) + `<g transform="translate(0 ${cy - 46}) scale(1 0.62) translate(0 ${-(cy - 46)})">${ribbon(x0, cy - 46, w, 0)}</g>` + blocks(x0, cy - 18, p.n, U); }
   if (p.t === 'hto') { const m = hto(p.n, 0, 0), z = Math.min(1.2, 150 / m.H, 1000 / m.W); return card(Math.max(360, m.W * z + 120)) + hto(p.n, cx, cy, z).svg; }
   if (p.t === 'digit') { const ds = String(p.n), x0 = cx - (ds.length - 1) * 54; return card(500) + [...ds].map((c, i) => (i === p.at ? `<circle cx="${x0 + i * 108}" cy="${cy}" r="60" fill="#FFF6D8" stroke="#FF6BB5" stroke-width="8"/>` : '') + txt(x0 + i * 108, cy + 42, c, 120)).join(''); }
@@ -659,6 +725,125 @@ const K = {
       el.world.innerHTML = s;
     },
   },
+  /* 挪尺子：尺子歪了，挪到 0 对准彩带的左头，再读彩带有几厘米 */
+  ruler: {
+    intro: () => [['rulerTell']],
+    start(r) { r.off = r.spec.off; r.hist = []; r.phase = 'move'; say(this.intro(r.spec)); this.ui(r); },
+    ui(r) {
+      if (r.phase !== 'move') return;
+      const go = (d) => () => { if (r.done) return; const o = r.off + d; if (o < -4 || o > 3) { A.sfx('wrong'); return; } r.hist.push(r.off); r.off = o; A.sfx('board'); draw(); };
+      zoneButtons([{ big: '◀', label: t('rulerL'), tip: 'rulerL', cls: 'one', fn: go(-1) }, { big: '▶', label: t('rulerR'), tip: 'rulerR', cls: 'one', fn: go(1) }], [
+        ...undoTools(() => { if (r.done || !r.hist.length) return; r.off = r.hist.pop(); A.sfx('tap'); draw(); }, () => { if (r.done) return; r.off = r.spec.off; r.hist = []; A.sfx('tap'); draw(); }),
+        { label: t('okBtn'), tip: 'okDone', icon: I_GO, cls: 'go', fn: () => {
+          if (r.done) return;
+          if (r.off === 0) { A.sfx('right'); return this.toAsk(r); }
+          miss(r.spec.len - r.off); if (r.tries >= 2) r.reveal = true;
+          // 错到第三次，替孩子对好，直接问有几厘米
+          if (r.tries >= 3) { r.off = 0; return this.toAsk(r, true); }
+          say('rulerNo'); draw();
+        } },
+      ]);
+      syncTools(r);
+    },
+    toAsk(r, helped) { r.phase = 'ask'; r.t0 = performance.now(); say(helped ? [['rulerHelp'], ['rulerAsk']] : 'rulerAsk'); choiceButtons(r.spec.opts, pickAns); draw(); },
+    draw(r) {
+      const U = 60, RX = 350, y = 300, len = r.spec.len, ok = r.phase === 'ask' || r.done, hint = r.reveal && !ok;
+      // 彩带左头有一条虚线；对好以后右头也画一条，指着尺子上的数
+      el.world.innerHTML = ground(560) + ribbon(RX, y, len * U, 0) + rulerSvg(RX + r.off * U, y + 48, U, 15, ok && r.reveal ? len : hint ? 0 : null)
+        + `<path d="M${RX} ${y - 62}V${y + 150}${ok ? `M${RX + len * U} ${y - 62}V${y + 150}` : ''}" stroke="${hint ? '#FF5AAB' : '#232A7A'}" stroke-width="${hint ? 7 : 5}" stroke-dasharray="12 12" stroke-linecap="round" opacity=".8"/>`
+        + [0, 1, 2].map((k) => `<g class="bob" style="animation-delay:${k * 0.2}s">${blob(1250 + k * 92, 556, 40, k + 2, { feet: true, mood: r.mood })}</g>`).join('');
+      if (r.phase === 'move') syncTools(r);
+    },
+  },
+  /* 选单位：一样东西配一个数，厘米还是米、克还是千克 */
+  sense: {
+    intro: (sp) => [['sense_' + sp.it]],
+    start(r) { r.out = []; say(this.intro(r.spec)); this.ui(r); },
+    ui(r) {
+      const sp = r.spec;
+      choiceButtons(sp.us.map((_, k) => k), (k, btn) => {
+        if (r.done) return; if (sp.us[k] === sp.u) return win();
+        btn.classList.add('no'); btn.disabled = true; r.out.push(k); miss(sp.us[k]); r.reveal = true; say('senseIs_' + sp.u);
+        el.acts.querySelectorAll('button').forEach((b) => { if (sp.us[+b.dataset.v] === sp.u) b.classList.add('hint'); }); draw();
+      }, (k) => uw(sp.us[k]));
+      el.acts.querySelectorAll('button').forEach((b) => { if (r.out.includes(+b.dataset.v)) { b.classList.add('no'); b.disabled = true; } else if (r.reveal && sp.us[+b.dataset.v] === sp.u) b.classList.add('hint'); });
+    },
+    draw(r) { const sp = r.spec; el.world.innerHTML = ground(560) + thing(sp.it, 800, 380) + numCard(sp.num + ' ' + (r.done ? uw(sp.u) : '?'), 660); },
+  },
+  /* 往秤上加：加到牌子上写的那么重 */
+  scale: {
+    intro: () => [['fillTell']],
+    start(r) { r.cur = 0; r.hist = []; r.phase = 'move'; say(this.intro(r.spec)); this.ui(r); },
+    ui(r) {
+      if (r.phase !== 'move') return; const sp = r.spec;
+      const go = (d) => () => { if (r.done) return; if (r.cur + d >= sp.max) { A.sfx('wrong'); if (r.cur > sp.v) say('fillMore'); return; } r.hist.push(r.cur); r.cur += d; A.sfx('board'); draw(); };
+      zoneButtons(sp.adds.map((d) => ({ big: '+' + d, label: uw(sp.u), tip: 'add' + d + sp.u, cls: 'one', fn: go(d) })), [
+        ...undoTools(() => { if (r.done || !r.hist.length) return; r.cur = r.hist.pop(); A.sfx('tap'); draw(); }, () => { if (r.done) return; r.cur = 0; r.hist = []; A.sfx('tap'); draw(); }),
+        { label: t('okBtn'), tip: 'okDone', icon: I_GO, cls: 'go', fn: () => {
+          if (r.done) return;
+          if (r.cur === sp.v) return win();
+          miss(r.cur); if (r.tries >= 2) r.reveal = true;
+          // 错到第三次，替孩子加好，改成问秤上有多重，免得卡在这里
+          if (r.tries >= 3) { r.cur = sp.v; r.phase = 'ask'; r.t0 = performance.now(); say([['fillHelp'], [sp.u === 'g' ? 'scaleG' : 'scaleKg']]); choiceButtons(sp.opts, pickAns); draw(); return; }
+          say(r.cur < sp.v ? 'fillLess' : 'fillMore'); draw();
+        } },
+      ]);
+      syncTools(r);
+    },
+    draw(r) {
+      const sp = r.spec;
+      el.world.innerHTML = station(600) + scaleSvg(520, 376, { ...sp, v: r.cur, sand: r.cur / sp.max }, 1.3, { hint: r.reveal && r.phase === 'move' && !r.done ? sp.v : null })
+        + `<rect x="1120" y="470" width="20" height="130" fill="${T.frame}"/>` + board(1130, 380, sp.v + ' ' + uw(sp.u), 1.02)
+        + [0, 1].map((k) => `<g class="bob" style="animation-delay:${k * 0.2}s">${blob(1330 + k * 92, 596, 40, k + 3, { feet: true, mood: r.mood })}</g>`).join('');
+      if (r.phase === 'move') syncTools(r);
+    },
+  },
+  /* 天平：左边一个包裹，往右边放砝码，放到两边一样平，再算包裹有多重 */
+  bal: {
+    intro: () => [['balTell']],
+    start(r) { r.on = []; r.hist = r.on; r.phase = 'move'; say(this.intro(r.spec)); this.ui(r); },
+    sum: (r) => r.on.reduce((a, b) => a + b, 0),
+    ui(r) {
+      if (r.phase !== 'move') return; const sp = r.spec;
+      const put = (w) => () => { if (r.done) return; if (this.sum(r) > sp.v) { A.sfx('wrong'); say('balMore'); return; } if (r.on.length >= 12) { A.sfx('wrong'); say('balBig'); return; } r.on.push(w); r.pop = r.on.length - 1; A.sfx('board'); draw(); };
+      zoneButtons(sp.ws.map((w) => ({ big: '+' + w, label: uw(sp.u), tip: 'w' + w + sp.u, cls: 'one', fn: put(w) })), [
+        ...undoTools(() => { if (r.done || !r.on.length) return; r.on.pop(); r.pop = -1; A.sfx('tap'); draw(); }, () => { if (r.done) return; r.on.length = 0; r.pop = -1; A.sfx('tap'); draw(); }),
+        { label: t('okBtn'), tip: 'okDone', icon: I_GO, cls: 'go', fn: () => {
+          if (r.done) return; const sum = this.sum(r);
+          if (sum === sp.v) { A.sfx('right'); return this.toAsk(r); }
+          miss(sum); if (r.tries >= 2) r.reveal = true;
+          // 错到第三次，替孩子放好（先放大的），直接问包裹有多重
+          if (r.tries >= 3) { r.on.length = 0; let left = sp.v; for (const w of sp.ws) while (left >= w) { r.on.push(w); left -= w; } r.pop = -1; return this.toAsk(r, true); }
+          say(sum < sp.v ? 'balLess' : 'balMore'); draw();
+        } },
+      ]);
+      syncTools(r);
+    },
+    toAsk(r, helped) { const q = r.spec.u === 'g' ? 'balG' : 'balKg'; r.phase = 'ask'; r.pop = -1; r.t0 = performance.now(); say(helped ? [['balHelp'], [q]] : q); choiceButtons(r.spec.opts, pickAns); draw(); },
+    draw(r) {
+      const sp = r.spec, sum = this.sum(r), th = sum === sp.v ? 0 : Math.sign(sum - sp.v) * Math.max(3, Math.min(9, Math.abs(sum - sp.v) / sp.v * 25)), b = balance(800, 290, 400, th, 440, 180, 640);
+      let s = ground(640) + b.svg + parcel(b.L[0], b.L[1], sp.ci, 1.35);
+      r.on.forEach((v, i) => { const row = Math.floor(i / 6), k = Math.min(6, r.on.length - row * 6); s += weightSvg(b.R[0] + ((i % 6) - (k - 1) / 2) * 70, b.R[1] - row * 72, v, rankOf(sp.u, v), r.pop === i); });
+      el.world.innerHTML = s; if (r.phase === 'move') syncTools(r);
+    },
+  },
+  /* 比轻重：看天平哪边低，点重的（轻的）那个包裹；两架天平的时候要连起来想 */
+  heavy: {
+    intro: (sp) => (sp.pairs.length === 1 ? [['heavyTell'], [sp.most ? 'heavyTap' : 'lightTap']] : [[sp.most ? 'heaviest' : 'lightest']]),
+    start(r) { r.out = []; say(this.intro(r.spec)); el.acts.innerHTML = ''; },
+    draw(r) {
+      const sp = r.spec, one = sp.pairs.length === 1; let s = ground(640);
+      sp.pairs.forEach(([a, c], i) => {
+        const b = balance(one ? 800 : 420 + i * 760, one ? 300 : 320, one ? 300 : 230, sp.w[c] > sp.w[a] ? 9 : -9, one ? 250 : 210, 170, 640);
+        s += b.svg + [[a, b.L], [c, b.R]].map(([k, at]) => `<g class="tap ${r.bad === k ? 'shake' : ''}" data-act="hv" data-k="${k}">${parcel(at[0], at[1], sp.cs[k], one ? 1.5 : 1.25, { dim: r.out.includes(k), hi: (r.reveal || r.done) && k === sp.key })}${hit(at[0] - 105, at[1] - 195, 210, 215)}</g>`).join('');
+      });
+      el.world.innerHTML = s;
+    },
+    act(r, a, k) {
+      if (r.done || a !== 'hv' || twice(r, k)) return; if (k === r.spec.key) return win(); if (r.out.includes(k)) return;
+      r.out.push(k); r.bad = k; miss(k + 1); if (r.tries >= 2) { r.reveal = true; say('seeAns'); } else say('think'); draw();
+    },
+  },
   /* 自己按答案：最难的一档不给选项，用数字键把答案按出来 */
   pad: {
     intro: (sp) => [sp.sayk, ['padGo']],
@@ -976,11 +1161,11 @@ const K = {
   },
   /* 用方块量：一块接一块摆，摆到和彩带一样长，按好了，再数有几块 */
   units: {
-    intro: () => [['unitsTell']],
+    intro: (sp) => [[sp.m ? 'mTell' : 'unitsTell']],
     start(r) { r.cnt = 0; r.hist = []; r.pop = -1; r.phase = 'move'; say(this.intro(r.spec)); this.ui(r); },
     ui(r) {
-      if (r.phase !== 'move') return; const n = r.spec.n;
-      zoneButtons([{ big: '+1', label: t('unitsAdd'), tip: 'unitsAdd', icon: I_BLOCK, cls: 'one', fn: () => { if (r.done) return; if (r.cnt >= n + 2) { A.sfx('wrong'); say('unitsMore'); return; } r.cnt++; r.hist.push(1); r.pop = r.cnt - 1; A.sfx('board'); draw(); } }], [
+      if (r.phase !== 'move') return; const n = r.spec.n, m = r.spec.m;   // m：摆的是一米的尺子，量的是木板
+      zoneButtons([{ big: '+1', label: t(m ? 'mAdd' : 'unitsAdd'), tip: m ? 'mAdd' : 'unitsAdd', icon: m ? I_STICK : I_BLOCK, cls: 'one', fn: () => { if (r.done) return; if (r.cnt >= n + 2) { A.sfx('wrong'); say(m ? 'mMore' : 'unitsMore'); return; } r.cnt++; r.hist.push(1); r.pop = r.cnt - 1; A.sfx('board'); draw(); } }], [
         ...undoTools(() => { if (r.done || !r.hist.length) return; r.hist.pop(); r.cnt--; r.pop = -1; A.sfx('tap'); draw(); }, () => { if (r.done) return; r.cnt = 0; r.hist = []; r.pop = -1; A.sfx('tap'); draw(); }),
         { label: t('okBtn'), tip: 'okDone', icon: I_GO, cls: 'go', fn: () => {
           if (r.done) return;
@@ -988,13 +1173,19 @@ const K = {
           miss(r.cnt); if (r.tries >= 2) r.reveal = true;
           // 错到第三次，替孩子摆好，直接问有几块
           if (r.tries >= 3) { r.cnt = n; r.pop = -1; return this.toAsk(r, true); }
-          say(r.cnt < n ? 'unitsLess' : 'unitsMore'); draw();
+          say(r.cnt < n ? (m ? 'mLess' : 'unitsLess') : m ? 'mMore' : 'unitsMore'); draw();
         } },
       ]);
       syncTools(r);
     },
-    toAsk(r, helped) { r.phase = 'ask'; r.t0 = performance.now(); say(helped ? [['unitsHelp'], ['unitsAsk']] : 'unitsAsk'); choiceButtons(r.spec.opts, pickAns); draw(); },
+    toAsk(r, helped) { const q = r.spec.m ? 'mAsk' : 'unitsAsk'; r.phase = 'ask'; r.t0 = performance.now(); say(helped ? [['unitsHelp'], [q]] : q); choiceButtons(r.spec.opts, pickAns); draw(); },
     draw(r) {
+      if (r.spec.m) {   // 一米的尺子一根接一根摆在木板下面
+        const n = r.spec.n, U = Math.min(150, Math.floor(1240 / (n + 2))), X0 = Math.round(800 - (n + 1) * U / 2), fs = Math.min(32, Math.round(U * 0.27));
+        let s = ground(566) + `<path d="M${X0} 330V556M${X0 + n * U} 330V556" stroke="${T.frame}" stroke-width="5" stroke-dasharray="12 12" stroke-linecap="round" opacity=".8"/>` + plank(X0, 404, n * U);
+        for (let j = 0; j < r.cnt; j++) s += `<g${r.pop === j ? ' class="pop"' : ''}><rect x="${X0 + j * U + 3}" y="${481}" width="${U - 6}" height="50" rx="10" fill="#B8791A" opacity=".4"/><rect x="${X0 + j * U + 3}" y="474" width="${U - 6}" height="50" rx="10" fill="#FFE9A8" stroke="#D99A1C" stroke-width="5"/><text x="${X0 + j * U + U / 2}" y="${499 + fs * 0.36}" text-anchor="middle" font-family="${NUM}" font-size="${fs}" font-weight="800" fill="#5B3D00">1 ${uw('m')}</text></g>`;
+        el.world.innerHTML = s; if (r.phase === 'move') syncTools(r); return;
+      }
       const n = r.spec.n, U = Math.min(110, Math.floor(1240 / (n + 2))), X0 = Math.round(800 - (n + 1) * U / 2), by = 560 - U;
       let s = ground(566) + `<path d="M${X0} ${by - 110}V556M${X0 + n * U} ${by - 110}V556" stroke="${T.frame}" stroke-width="5" stroke-dasharray="12 12" stroke-linecap="round" opacity=".8"/>` + ribbon(X0, by - 58, n * U, 0);
       s += blocks(X0, by, r.cnt, U, { tag: r.spec.tag || r.reveal, pop: r.pop });
@@ -1393,10 +1584,11 @@ function specAt(ri) {
 }
 // 孩子还在做这一题，先把接下来会念的话取来：这一题里还要问的、答完以后说的、下一题开头说的
 const THEN = { count: ['countAsk'], board: ['boardAsk'], alight: ['alightAsk'], three: ['threeNo', 'threeLast', 'threeAsk'], eq: ['eqAsk'], share: ['shareAsk'], grp: ['grpAsk'], adj: ['boardAsk', 'alightAsk'], rope: ['ropeLong', 'ropeShort', 'ropeLong2', 'ropeShort2'], units: ['unitsAsk'], graph: ['graphN', 'graphMore', 'graphMost', 'graphLeast'], dial: ['dialNo'], cmp3: ['cmp3Big', 'cmp3Small'], zoom: ['zoomMore', 'zoomTick'], bond: ['bondAsk'], bar: ['barCalc'] };
+const LATER = ['ruler', 'sense', 'scale', 'bal', 'heavy'];   // 这几种玩法后面要说的话都列在题目的 lines 里，先取回来
 function ahead() {
   if (!S.voice) return;
   const sp = P.r.spec, last = P.ri + 1 >= P.n, next = last ? null : specAt(P.ri + 1);
-  A.soon(S.lang, [...(THEN[sp.kind] || []).map((k) => t(k)), ...(sp.q ? [t(sp.q)] : []), ...STR[S.lang].right, ...(sp.ans == null ? [] : [sp.unit ? t('isV', { v: lab(P.r, sp.ans) }) : sp.big ? t('seeAns') : t('isN', { n: sp.ans })]), t('think'), t('wrong1'),
+  A.soon(S.lang, [...(THEN[sp.kind] || []).map((k) => t(k)), ...(LATER.includes(sp.kind) || sp.m ? sp.lines.map(([k]) => t(k)) : []), ...(sp.q ? [t(sp.q)] : []), ...STR[S.lang].right, ...(sp.ans == null ? [] : [sp.unit ? t('isV', { v: lab(P.r, sp.ans) }) : sp.big ? t('seeAns') : t('isN', { n: sp.ans })]), t('think'), t('wrong1'),
     ...(last ? ['resTitle', 'resGreen', 'resAgain'].map((k) => t(k)) : K[next.kind].intro(next).map(([k, v]) => t(k, v)))]);
 }
 function nextRound() {
@@ -1557,7 +1749,7 @@ function goHome(pg) {
   el.home.innerHTML = `<h1>${t('title')}</h1>
     <button id="h-go" class="act go huge" data-i="${cur}"><span>${t('goTo', { name: names[cur] })}</span></button>
     <div class="chapnav"><button class="pg prev" data-tip="pgPrev" aria-label="${t('pgPrev')}" ${ci === 0 ? 'disabled' : ''}>‹</button>
-      <div class="chap"><div class="chead"><b class="cnum">${c.no}</b><em>${c.name}</em>${STR[S.lang].books.length > 1 ? `<span class="cbook">${STR[S.lang].books[c.book]}</span>` : ''}<span class="cprog">★ ${c.stars}/${c.tot}</span></div><div class="tiles${c.idx.length > 8 ? ' many' : ''}">${c.idx.map(btn).join('')}</div></div>
+      <div class="chap"><div class="chead"><b class="cnum">${c.no}</b><em style="font-size:calc(${Math.min(2.7, 32 / [...c.name].reduce((w, ch) => w + (ch >= '\u2e80' ? 1 : 0.52), 0)).toFixed(2)} * var(--cq))">${c.name}</em>${STR[S.lang].books.length > 1 ? `<span class="cbook">${STR[S.lang].books[c.book]}</span>` : ''}<span class="cprog">★ ${c.stars}/${c.tot}</span></div><div class="tiles${c.idx.length > 8 ? ' many' : ''}">${c.idx.map(btn).join('')}</div></div>
       <button class="pg next" data-tip="pgNext" aria-label="${t('pgNext')}" ${ci === ch.length - 1 ? 'disabled' : ''}>›</button></div>
     <button id="h-map" class="act soft" data-tip="map">${I_MAP}<span>${t('map')}</span></button>
     <div class="homebtns"><button id="h-garage" class="act soft withpet" data-tip="house">${petSvg()}<span>${t('garage')}</span></button><button id="h-parents" class="act soft small" data-tip="parents"><span>${t('parents')}</span></button></div>`;
@@ -1688,7 +1880,7 @@ const ACT_TIP = {
   tun: ofSpec('opts'), fish: ofSpec('opts'), plank: ofSpec('opts'), ord: ofSpec('nums'), pair: ofSpec('nums'), grp: ofSpec('g'),
   tick: (r, k) => joinTips(r.spec.tix[k].label.split(' ').map((x) => (x === '+' ? TIP('plus') : /^\d+$/.test(x) ? dot(x) : TIP('minus')))),
   key: (r, k) => (k === -1 ? TIP('erase') : k === -2 ? TIP('enter') : dot(k)), box: () => TIP('box'), fig: () => TIP('fig'),
-  coin: () => TIP('coin'),
+  coin: () => TIP('coin'), hv: () => TIP('fig'),
   rib: () => TIP('fig'), col: () => TIP('fig'), obj: (r) => TIP(r.phase === 'measure' ? 'ropeTap' : 'fig'), link: () => TIP('linkTap'), ico: () => TIP('icoTap'),
   up: () => TIP('dialUp'), dn: () => TIP('dialDn'), card: (r, k) => numTip(r.spec.cards[k]), slot: () => TIP('slotOut'), colp: () => TIP('cmp3Col'), bor: () => TIP('colBor'), cry: () => TIP('colCarry'), ad: () => TIP('fig'), rg: (r, k) => (r.spec.op === '+' ? TIP('rgSwap') : k === 2 ? t('rgSub') : TIP('rgBrk')), rowp: () => TIP('fig'), seg: () => TIP('zoomSeg'), dotp: () => TIP('zoomDot'), sp: () => TIP('bondPick'), opc: (r, k) => TIP(k ? 'opSub' : 'opAdd'),
   car: (r, k) => TIP(!r.left || r.cars[k] >= 10 ? 'carOff' : 'car'), part: (r, k) => TIP(r.on.includes(k) ? 'unpaint' : 'paint'),
@@ -1700,6 +1892,7 @@ function tipOf(node) {
   if (d.num) return dot(d.num);
   if (d.act === 'buddy') return TIP('house');
   if (d.act) return P && P.r && !P.r.done && ACT_TIP[d.act] ? ACT_TIP[d.act](P.r, +d.k) : null;
+  if (x.matches('.choice') && P && P.r && P.r.spec.kind === 'sense') return TIP({ cm: 'uCm', m: 'uM', g: 'uG', kg: 'uKg' }[P.r.spec.us[+d.v]]);   // 选单位：念这个单位
   if (x.matches('.choice')) return P && P.r && P.r.spec.unit ? dot(lab(P.r, +d.v)) : numTip(d.v);
   if (x.id === 'h-go') return joinTips([TIP('go'), dot(names[+d.i])]);
   if (x.matches('.stn')) return joinTips([TIP('stop', { n: numIn(+d.i) }), x.matches('.lock') ? TIP('lock') : dot(names[+d.i])]);
@@ -1764,7 +1957,7 @@ $('#b-lang').onclick = () => {
   S.lang = S.lang === 'zh' ? 'en' : 'zh'; save(); wantVoice(); document.documentElement.lang = S.lang === 'zh' ? 'zh-CN' : 'en';
   if (screen === 'home') goHome('keep');
   else if (screen === 'play' && P && P.r && (P.r.spec.set || (P.r.spec.pic && P.r.spec.pic.set) || P.r.spec.kind === 'dial') && !P.r.done) nextRound();   // 钱、拨数的题里带着语言：换一题
-  else if (screen === 'play' && P && P.r) { if (lastSay) say(lastSay[0], lastSay[1], true); const k = K[P.r.spec.kind]; if (k.ui && !P.r.done && P.r.phase !== 'ask') k.ui(P.r); if (['cmp3', 'col', 'colfix', 'regroup'].includes(P.r.spec.kind)) draw(); refreshTop(); }
+  else if (screen === 'play' && P && P.r) { if (lastSay) say(lastSay[0], lastSay[1], true); const k = K[P.r.spec.kind]; if (k.ui && !P.r.done && P.r.phase !== 'ask') k.ui(P.r); if (['cmp3', 'col', 'colfix', 'regroup', 'ruler', 'sense', 'scale', 'bal', 'units'].includes(P.r.spec.kind) || (P.r.spec.pic && ['ruler', 'rcmp', 'est', 'scale', 'two'].includes(P.r.spec.pic.t))) draw(); refreshTop(); }
   else if (lastSay) say(lastSay[0], lastSay[1], true);
   refreshTop();
 };

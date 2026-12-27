@@ -94,7 +94,8 @@ button:focus-visible { outline: calc(.4 * var(--cq)) solid #FF6BB5; outline-offs
 .chapnav { position: absolute; left: calc(2 * var(--cq) + var(--il, 0px)); bottom: calc(2.4 * var(--cq) + var(--ib)); display: flex; align-items: flex-end; gap: calc(1.6 * var(--cq)); }
 .chead { display: flex; align-items: center; gap: calc(1 * var(--cq)); margin-bottom: calc(1.1 * var(--cq)); color: var(--onplat); }
 .cnum { display: inline-flex; align-items: center; justify-content: center; min-width: calc(4 * var(--cq)); height: calc(4 * var(--cq)); padding: 0 calc(.8 * var(--cq)); border-radius: calc(2 * var(--cq)); background: var(--navy); color: #fff; font: 800 calc(2.4 * var(--cq)) var(--num); box-shadow: 0 0 0 calc(.3 * var(--cq)) #fff; }
-.chead em { font-style: normal; font-weight: 800; font-size: calc(2.7 * var(--cq)); white-space: nowrap; }
+.chead em { font-style: normal; font-weight: 800; font-size: calc(2.7 * var(--cq)); white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }   /* 段名长了字就小一号（在 js 里算），再长也不把右边的箭头顶到线路图按钮底下 */
+.chap { min-width: 0; max-width: calc(64 * var(--cq)); } .cbook, .cprog { flex: none; }
 .cbook { font-weight: 800; font-size: calc(1.7 * var(--cq)); color: var(--navy); background: #fff; border-radius: calc(2 * var(--cq)); padding: calc(.25 * var(--cq)) calc(1 * var(--cq)); white-space: nowrap; opacity: .85; }
 .cprog { font: 800 calc(1.7 * var(--cq)) var(--num); color: #B77A00; background: #FFF1C4; border-radius: calc(2 * var(--cq)); padding: calc(.25 * var(--cq)) calc(1 * var(--cq)); }
 .tiles { display: flex; flex-wrap: wrap; gap: calc(1 * var(--cq)); max-width: calc(72 * var(--cq)); }
