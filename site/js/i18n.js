@@ -2,8 +2,8 @@
 export const STR = {
   zh: {
     title: '数字列车', go: '出发', goTo: '出发：{name}',
-    unit1: '第一段　认识 40 以内的数', unit2: '第二段　40 以内的加法和减法', unit3: '第三段　分组和平分', unit4: '第四段　一半和四分之一', unit5: '第五段　认识 100 以内的数', unit6: '第六段　100 以内的加法和减法', unit7: '第七段　认钟表', unit8: '第八段　认钱',
-    names: ['数一数', '十个和一个', '大步和小步', '比一比', '第一大站', '又来几位', '到站下车', '先坐满这节', '加法好帮手', '坐满的车厢有人下', '减法好帮手', '三队乘客', '第二大站', '一样多的小车', '分得一样多', '要几节小车', '第三大站', '一半', '四分之一', '第四大站', '数到一百', '几十几', '座位表', '谁大谁小', '第五大站', '再上几位', '又来几十位', '坐满再上', '几十几加几十几', '下去几位', '整节车厢有人下', '这节不够下', '下去几十位', '几十几减几十几', '第六大站', '几点钟', '几点半', '五分五分地走', '第七大站', '认硬币', '数一数钱', '认纸币', '买东西', '第八大站'],
+    unit1: '第一段　长度', unit2: '第二段　比多少', unit3: '第三段　认识 40 以内的数', unit4: '第四段　40 以内的加法和减法', unit5: '第五段　分组和平分', unit6: '第六段　一半和四分之一', unit7: '第七段　认识 100 以内的数', unit8: '第八段　100 以内的加法和减法', unit9: '第九段　认钟表', unit10: '第十段　认钱',
+    names: ['比长短', '用绳子量', '用方块量', '第一大站', '多几位', '少几位', '排队比多少', '第二大站', '数一数', '十个和一个', '大步和小步', '比一比', '第三大站', '又来几位', '到站下车', '先坐满这节', '加法好帮手', '坐满的车厢有人下', '减法好帮手', '三队乘客', '第四大站', '一样多的小车', '分得一样多', '要几节小车', '第五大站', '一半', '四分之一', '第六大站', '数到一百', '几十几', '座位表', '谁大谁小', '第七大站', '再上几位', '又来几十位', '坐满再上', '几十几加几十几', '下去几位', '整节车厢有人下', '这节不够下', '下去几十位', '几十几减几十几', '第八大站', '几点钟', '几点半', '五分五分地走', '第九大站', '认硬币', '数一数钱', '认纸币', '买东西', '第十大站'],
     garage: '小伙伴', parents: '家长', pgPrev: '前面的站', pgNext: '后面的站', map: '线路图', lockedPart: '先开到前面的站，这一段就开了', books: ['一年级下册'], back: '回车站', locked: '先开到前面的站，这一站就开了',
     countLoad: '点一点，让乘客上车。', countAsk: '车上一共有多少位乘客？', tenTip: '十位坐在一起的，点一下，就一起上车。',
     build: '这趟车要坐 {n} 位乘客。你来安排，好了就按发车。',
@@ -50,6 +50,18 @@ export const STR = {
     express: '特快', expressTip: '蒸汽满了，按特快！',
     petPick: '挑一颗你喜欢的星星蛋。', petEgg: '点一点大按钮，喂它吃星星，它就会孵出来。', petFeed: '喂它吃星星，它会慢慢长大。', petHatch: '孵出来了！', petGrow: '它长大了！', petMax: '它变得闪闪发光了！', petNeed: '星星不够了。再开一站，就有新的星星。', petWait: '先把现在的小伙伴养大，再来挑新的蛋。',
     feed: '喂星星', petTop: '长成了', tabPet: '伙伴', tabWear: '打扮', tabTrain: '列车', petNames: { bunny: '跳跳', fox: '火火', dragon: '豆豆', whale: '泡泡', unicorn: '亮亮' },
+    // 第 10 章：长度
+    lenLong: '哪一条彩带最长？点一点它。', lenShort: '哪一条彩带最短？点一点它。', lenLong2: '哪一条彩带长？点一点它。', lenShort2: '哪一条彩带短？点一点它。',
+    lineUp: '排整齐', lenLined: '一头对齐了。再看一看另一头。', lenNo: '对齐了以后，哪条伸得远，哪条就长。',
+    ordLen: '从短到长，一条一条点。', ordLenDown: '从长到短，一条一条点。', ordLenNo: '再看一看，剩下的哪一条最短？', ordLenDownNo: '再看一看，剩下的哪一条最长？',
+    gapAsk: '哪块木板正好能补上？点一点它。', gapNoLong: '这块太长了。', gapNoShort: '这块太短了。',
+    ropeTell: '它们搬不动，没办法放在一起比。点一点它们，用绳子量一量。', ropeLong: '哪一个最长？点一点它。', ropeShort: '哪一个最短？点一点它。', ropeLong2: '哪一个长？点一点它。', ropeShort2: '哪一个短？点一点它。', ropeNo: '看一看绳子上面，比一比哪条伸得远。',
+    unitsTell: '用方块量一量这条彩带。一块接一块摆。摆到和彩带一样长，再按好了。', unitsAdd: '摆一块', unitsLess: '还不够长，再摆几块。', unitsMore: '摆多了，退回一块。', unitsHelp: '我来帮你摆好。', unitsAsk: '这条彩带有几个方块那么长？', barDiff: '长的那条比短的那条长几个方块？',
+    // 第 11 章：比多少、看图表
+    matchTell: '红队和蓝队比一比。点一点，让他们一对一对手拉手。', moreRed: '红队比蓝队多几位？', moreBlue: '蓝队比红队多几位？', fewRed: '红队比蓝队少几位？', fewBlue: '蓝队比红队少几位？',
+    fillRed: '红队的人少。再请几位来，让两队一样多，再按好了。', fillBlue: '蓝队的人少。再请几位来，让两队一样多，再按好了。', fillLess: '两队还不一样多，再请几位。', fillMore: '请多了，退回一位。',
+    cmpMoreRed: '红队有 {a} 位。蓝队有 {b} 位。红队比蓝队多几位？', cmpMoreBlue: '红队有 {a} 位。蓝队有 {b} 位。蓝队比红队多几位？', cmpFewRed: '红队有 {a} 位。蓝队有 {b} 位。红队比蓝队少几位？', cmpFewBlue: '红队有 {a} 位。蓝队有 {b} 位。蓝队比红队少几位？',
+    graphTell: '一样的排在一起。点一点，送它们去排队。', graphMost: '哪一种最多？点一点它。', graphLeast: '哪一种最少？点一点它。', graphN: '亮起来的这一种有几个？', graphMore: '亮起来的这两种，多的比少的多几个？', graphNo: '再看一看，排得最高的那一种最多。', graphNoLeast: '再看一看，排得最矮的那一种最少。',
     // 鼠标停在一样东西上念的话
     tips: {
       go: '出发。', stop: '{n} 号车站。', lock: '先开到前面的站，这一站就开了。', house: '小伙伴的家。来喂它，打扮它。', parents: '这一页给爸爸妈妈看。',
@@ -59,6 +71,7 @@ export const STR = {
       next: '开去下一站。', replay: '这一站再玩一次。', got1: '你拿到了一颗大星星。', got2: '你拿到了两颗大星星。', got3: '你拿到了三颗大星星。', won: '这是刚刚拿到的星星。', mark: '这一题，第一次就答对了。', markOff: '这一题，多试了几次。', green: '绿灯，可以往前开。', yellow: '黄灯，再练一练。',
       named: '{n}。', close: '关上。', pat: '点一点，跟它玩。', egg: '里面住着一个小伙伴。', slots: '星星放满了，它就会长大。', feed: '喂它吃星星。', tabPet: '挑伙伴。', tabWear: '挑打扮。', tabTrain: '挑列车。', cost: '{n} 颗星星。', using: '正在用。',
       bow: '蝴蝶结。', cap: '列车长的帽子。', scarf: '红围巾。', party: '派对帽。', glass: '星星眼镜。', flower: '花环。', balloon: '气球。', cape: '披风。', mint: '绿色列车。', coral: '红色列车。', violet: '紫色列车。', orange: '橙色列车。', rainbow: '彩虹列车。', starry: '星空列车。',
+      lineUp: '把彩带的一头对齐，再比一比。', ropeTap: '点一下，用绳子量一量它。', unitsAdd: '再摆上一个方块。', okDone: '弄好了，就按这里。', linkTap: '点一下，让他们手拉手。', fillAdd: '再请一位乘客来。', icoTap: '点一下，送它去排队。',
       pSay: '读题的声音，开和关。', pUnlock: '打开所有的车站。', pReset: '清空进度，从头开始。',
       pgPrev: '看前面的车站。', pgNext: '看后面的车站。', map: '打开线路图，看一看列车开到哪里了。', lockPart: '先开到前面的站，这一段就开了。', adjOn10: '再上来十位乘客。', adjOn1: '再上来一位乘客。', adjOff10: '下去十位乘客。', adjOff1: '下去一位乘客。',
       clk60: '往前拨一个小时。', clk30: '往前拨半个小时。', clk5: '往前拨五分钟。', coin: '点一下，放一个上去。', payBack: '拿回一个。', payGo: '钱放好了，就按这里。',
@@ -71,8 +84,8 @@ export const STR = {
   },
   en: {
     title: 'Number Train', go: 'Go', goTo: 'Go: {name}',
-    unit1: 'Part 1 · Numbers to 40', unit2: 'Part 2 · Adding and taking away within 40', unit3: 'Part 3 · Grouping and sharing', unit4: 'Part 4 · Halves and fourths', unit5: 'Part 5 · Numbers to 100', unit6: 'Part 6 · Adding and taking away within 100', unit7: 'Part 7 · Telling time', unit8: 'Part 8 · Money',
-    names: ['Count them', 'Tens and ones', 'Big hops, small hops', 'Which is more', 'Big Station One', 'A few more', 'Getting off', 'Fill it up first', 'Adding helpers', 'Off a full carriage', 'Taking-away helpers', 'Three groups', 'Big Station Two', 'Equal groups', 'Sharing equally', 'How many cars', 'Big Station Three', 'Halves', 'Fourths', 'Big Station Four', 'Count to 100', 'Tens and ones to 100', 'The seat chart', 'Bigger or smaller', 'Big Station Five', 'A few more get on', 'Whole tens get on', 'Fill up, then more', 'Adding two big numbers', 'A few get off', 'Off a full carriage', 'Not enough in this one', 'Whole tens get off', 'Taking away two big numbers', 'Big Station Six', 'On the hour', 'Half past', 'Five minutes at a time', 'Big Station Seven', 'Coins', 'Counting money', 'Bills', 'Shopping', 'Big Station Eight'],
+    unit1: 'Part 1 · Length', unit2: 'Part 2 · Comparing', unit3: 'Part 3 · Numbers to 40', unit4: 'Part 4 · Adding and taking away within 40', unit5: 'Part 5 · Grouping and sharing', unit6: 'Part 6 · Halves and fourths', unit7: 'Part 7 · Numbers to 100', unit8: 'Part 8 · Adding and taking away within 100', unit9: 'Part 9 · Telling time', unit10: 'Part 10 · Money',
+    names: ['Longer or shorter', 'Measure with a rope', 'Measure with blocks', 'Big Station One', 'How many more', 'How many fewer', 'Picture graphs', 'Big Station Two', 'Count them', 'Tens and ones', 'Big hops, small hops', 'Which is more', 'Big Station Three', 'A few more', 'Getting off', 'Fill it up first', 'Adding helpers', 'Off a full carriage', 'Taking-away helpers', 'Three groups', 'Big Station Four', 'Equal groups', 'Sharing equally', 'How many cars', 'Big Station Five', 'Halves', 'Fourths', 'Big Station Six', 'Count to 100', 'Tens and ones to 100', 'The seat chart', 'Bigger or smaller', 'Big Station Seven', 'A few more get on', 'Whole tens get on', 'Fill up, then more', 'Adding two big numbers', 'A few get off', 'Off a full carriage', 'Not enough in this one', 'Whole tens get off', 'Taking away two big numbers', 'Big Station Eight', 'On the hour', 'Half past', 'Five minutes at a time', 'Big Station Nine', 'Coins', 'Counting money', 'Bills', 'Shopping', 'Big Station Ten'],
     garage: 'My buddy', parents: 'Parents', pgPrev: 'Earlier stations', pgNext: 'Later stations', map: 'Route map', lockedPart: 'Reach the stations before this part to open it', books: ['Grade 1 · Book B'], back: 'Home', locked: 'Reach the stations before this one to open it',
     countLoad: 'Tap the passengers to get them on.', countAsk: 'How many passengers are on the train?', tenTip: 'Tap a group of ten, and they all get on together.',
     build: 'This train needs {n} passengers. Set it up, then press Go.',
@@ -119,6 +132,18 @@ export const STR = {
     express: 'Express', expressTip: 'Steam is full. Hit Express!',
     petPick: 'Pick a star egg you like.', petEgg: 'Tap the big button to give it stars, and it will hatch.', petFeed: 'Give it stars, and it will grow.', petHatch: 'It hatched!', petGrow: 'It grew bigger!', petMax: 'Look how it shines!', petNeed: 'Not enough stars. Ride to one more station to get new ones.', petWait: 'Help your buddy grow up first, then pick a new egg.',
     feed: 'Feed', petTop: 'All grown up', tabPet: 'Buddies', tabWear: 'Dress up', tabTrain: 'Trains', petNames: { bunny: 'Honey', fox: 'Rusty', dragon: 'Bean', whale: 'Bubbles', unicorn: 'Twinkle' },
+    // Chapter 10: Length
+    lenLong: 'Which ribbon is the longest? Tap it.', lenShort: 'Which ribbon is the shortest? Tap it.', lenLong2: 'Which ribbon is longer? Tap it.', lenShort2: 'Which ribbon is shorter? Tap it.',
+    lineUp: 'Line up', lenLined: 'Now they start at the same line. Look at the other end.', lenNo: 'When they start at the same line, the one that reaches farther is longer.',
+    ordLen: 'Tap them from shortest to longest.', ordLenDown: 'Tap them from longest to shortest.', ordLenNo: 'Look again. Which one that is left is the shortest?', ordLenDownNo: 'Look again. Which one that is left is the longest?',
+    gapAsk: 'Which plank fits just right? Tap it.', gapNoLong: 'That one is too long.', gapNoShort: 'That one is too short.',
+    ropeTell: 'These are too big to move, so we cannot put them side by side. Tap each one to measure it with a rope.', ropeLong: 'Which one is the longest? Tap it.', ropeShort: 'Which one is the shortest? Tap it.', ropeLong2: 'Which one is longer? Tap it.', ropeShort2: 'Which one is shorter? Tap it.', ropeNo: 'Look at the strips above the rope. See which one reaches farther.',
+    unitsTell: 'Measure the ribbon with blocks. Put them end to end until they are as long as the ribbon, then press Done.', unitsAdd: 'Add a block', unitsLess: 'Not long enough yet. Add more blocks.', unitsMore: 'Too many. Go back one block.', unitsHelp: 'Let me line them up for you.', unitsAsk: 'How many blocks long is the ribbon?', barDiff: 'How many blocks longer is the long ribbon?',
+    // Chapter 11: Comparing, picture graphs
+    matchTell: 'Let us compare the red team and the blue team. Tap them so they hold hands, two by two.', moreRed: 'How many more are on the red team?', moreBlue: 'How many more are on the blue team?', fewRed: 'How many fewer are on the red team?', fewBlue: 'How many fewer are on the blue team?',
+    fillRed: 'The red team has fewer. Call more passengers until both teams are the same, then press Done.', fillBlue: 'The blue team has fewer. Call more passengers until both teams are the same, then press Done.', fillLess: 'The teams are not the same yet. Call more.', fillMore: 'Too many. Go back one.',
+    cmpMoreRed: 'The red team has {a}. The blue team has {b}. How many more are on the red team?', cmpMoreBlue: 'The red team has {a}. The blue team has {b}. How many more are on the blue team?', cmpFewRed: 'The red team has {a}. The blue team has {b}. How many fewer are on the red team?', cmpFewBlue: 'The red team has {a}. The blue team has {b}. How many fewer are on the blue team?',
+    graphTell: 'The same kind lines up together. Tap each one to send it to its line.', graphMost: 'Which kind has the most? Tap it.', graphLeast: 'Which kind has the fewest? Tap it.', graphN: 'How many are there of the kind that is lit up?', graphMore: 'Look at the two kinds that are lit up. How many more does the bigger one have?', graphNo: 'Look again. The tallest line has the most.', graphNoLeast: 'Look again. The shortest line has the fewest.',
     tips: {
       go: 'Go.', stop: 'Station {n}.', lock: 'Play the stations before this one first.', house: 'This is where your buddy lives. Feed it and dress it up.', parents: 'This page is for mom and dad.',
       stars: 'These are your stars.', skin: 'Change the picture.', lang: 'Change to Chinese.', music: 'Music, on and off.', home: 'Go back to the first page.', say: 'Hear it again.', dots: 'Each dot is one question.', steam: 'Get it right the first time to add more steam.', express: 'Steam is full. Hit Express!',
@@ -127,6 +152,7 @@ export const STR = {
       next: 'Go to the next station.', replay: 'Play this one again.', got1: 'You got one big star.', got2: 'You got two big stars.', got3: 'You got three big stars.', won: 'These are the stars you just won.', mark: 'You got this one right the first time.', markOff: 'You worked it out in the end.', green: 'Green light. You can go on.', yellow: 'Yellow light. Try it once more.',
       named: 'This is {n}.', close: 'Close.', pat: 'Tap to play with it.', egg: 'A little buddy lives inside.', slots: 'Fill up the stars to help it grow.', feed: 'Give it some stars.', tabPet: 'Choose a buddy.', tabWear: 'Choose something to wear.', tabTrain: 'Choose a train.', cost: 'It costs {n} stars.', using: 'You are using this one.',
       bow: 'A pink bow.', cap: 'A train driver hat.', scarf: 'A red scarf.', party: 'A party hat.', glass: 'Star glasses.', flower: 'A ring of flowers.', balloon: 'A red balloon.', cape: 'A red cape.', mint: 'The green train.', coral: 'The red train.', violet: 'The purple train.', orange: 'The orange train.', rainbow: 'The rainbow train.', starry: 'The night sky train.',
+      lineUp: 'Line the ribbons up at one end, then compare.', ropeTap: 'Tap to measure it with a rope.', unitsAdd: 'Put down one more block.', okDone: 'When you are done, press here.', linkTap: 'Tap so they hold hands.', fillAdd: 'Call one more passenger.', icoTap: 'Tap to send it to its line.',
       pSay: 'Reading voice, on and off.', pUnlock: 'Open all the stations.', pReset: 'Clear everything and start over.',
       pgPrev: 'See the stations before these.', pgNext: 'See the stations after these.', map: 'Open the route map. See how far your train has gone.', lockPart: 'Play the stations before this part first.', adjOn10: 'Ten more passengers get on.', adjOn1: 'One more passenger gets on.', adjOff10: 'Ten passengers get off.', adjOff1: 'One passenger gets off.',
       clk60: 'Move the clock one hour ahead.', clk30: 'Move the clock half an hour ahead.', clk5: 'Move the clock five minutes ahead.', coin: 'Tap to put one in.', payBack: 'Take one back.', payGo: 'When the money is right, press here.',

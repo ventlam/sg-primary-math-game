@@ -13,7 +13,7 @@ const chk = (key, vars) => { const v = STR[LANG][key]; for (let rep = 0; rep < (
 const kinds = {}; setCur(LANG);   // 钱跟着语言走
 STATIONS.forEach((st, si) => {
   now = used[si];
-  for (let rep = 0; rep < (si > 12 ? 4000 : 600) * scale; rep++) for (const lvl of [1, 2, 3]) for (const scaf of [true, false]) {
+  for (let rep = 0; rep < (si > 20 ? 4000 : 600) * scale; rep++) for (const lvl of [1, 2, 3]) for (const scaf of [true, false]) {
     const ri = rep % st.rounds;
     for (const sp of [st.gen(lvl, ri, scaf), st.quick ? st.quick(lvl) : null]) {
       if (sp && sp.kind === 'fact') { chk(sp.op === '+' ? 'factAdd' : 'factSub', { a: sp.a, b: sp.b }); }
@@ -31,10 +31,10 @@ STATIONS.forEach((st, si) => {
       else if (sp.kind === 'board') { chk('board', { a: sp.a, b: sp.b }); if (sp.fillAsk) { chk('fillAsk', { a: sp.a }); chk('fillGo', { k: 10 - sp.a % 10, b: sp.b }); } }
       else if (sp.kind === 'alight') { chk('alight', { a: sp.a, b: sp.b }); chk('alightNone', { b: sp.b }); for (let m = 1; m <= 9; m++) chk('alightWrong', { b: sp.b, m }); }
       else if (sp.kind === 'fact') chk(sp.op === '+' ? 'factAdd' : 'factSub', { a: sp.a, b: sp.b });
-      else if (sp.kind === 'ask') chk(sp.prompt[0], sp.prompt[1]);
+      else if (sp.kind === 'ask') { chk(sp.prompt[0], sp.prompt[1]); if (sp.soft) { chk('think'); isA(); } }
       else if (sp.kind === 'tunnel') { chk(sp.sayk[0], sp.sayk[1]); chk('tunnelGo'); chk('think'); isA(); }
       else if (sp.kind === 'fish') { chk(sp.sayk[0], sp.sayk[1]); chk('fishGo'); chk('think'); isA(); }
-      else if (sp.lines) { for (const [k, v] of sp.lines) chk(k, v); }
+      else if (sp.lines) { for (const [k, v] of sp.lines) chk(k, v); if (sp.ans != null) isA(); }
       else if (sp.kind === 'pad') { chk(sp.sayk[0], sp.sayk[1]); chk('padGo'); chk('think'); isA(); }
       else if (sp.kind === 'fix') { chk('fixTell'); chk('fixAsk'); chk('isN', { n: sp.ans }); }
       else if (sp.kind === 'order') { chk('orderUp'); chk('orderDown'); chk('orderUpNo'); chk('orderDownNo'); }

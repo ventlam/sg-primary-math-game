@@ -2,11 +2,14 @@
 // 用法：node tools/docshots.mjs　需要 Python 的 Pillow 来转成 jpg（没有的话留下 png）
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { execFileSync } from 'node:child_process';
 import chromium from '@sparticuz/chromium'; import { chromium as pw } from 'playwright-core';
+import { STATIONS } from '../site/js/levels.js';
+const at = (id) => { const i = STATIONS.findIndex((x) => x.id === id); if (i < 0) throw new Error('没有这一站：' + id); return i; };   // 按 id 找站，前面再补站也不用改这里
 const here = path.dirname(new URL(import.meta.url).pathname), root = path.join(here, '..', 'site'), docs = path.join(here, '..', 'docs');
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
 const server = http.createServer((req, res) => { const f = path.join(root, req.url === '/' ? 'index.html' : req.url.split('?')[0]); if (!f.startsWith(root) || !fs.existsSync(f)) { res.writeHead(404); res.end(); return; } res.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' }); res.end(fs.readFileSync(f)); }).listen(0);
 const browser = await pw.launch({ args: chromium.args, executablePath: await chromium.executablePath(), headless: true });
 const open = async (w, h, save) => { const page = await (await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1 })).newPage(); await page.goto(`http://localhost:${server.address().port}/`); await page.waitForTimeout(600); await page.evaluate((save) => localStorage.setItem('number-train-v1', JSON.stringify(save)), save); await page.reload(); await page.waitForTimeout(700); return page; };
+// 这份存档是最早的记法（按第几站记，没有 v），游戏打开时会自己换成按 id 记
 const st = {}; [[0, 3, 6, 6, 3, 3], [1, 2, 5, 6, 2, 3], [2, 2, 4, 6, 2, 2], [3, 1, 6, 6, 3, 3], [4, 1, 8, 10, 2, 2], [5, 2, 5, 6, 2, 3], [6, 1, 4, 6, 2, 2]].forEach(([i, plays, first, total, lvl, best]) => { st[i] = { plays, first, total, lvl, best }; });
 const base = { music: false, voice: false, podTaps: 5, pet: 'dragon', pets: { dragon: 12 }, items: ['cap'], wear: ['cap'], stars: 46, open: 8, st, mist: [{ s: 6, q: '27 − 4', a: '24', d: 1 }, { s: 5, q: '26 + 3', a: '28', d: 1 }, { s: 2, q: '8 → 28', a: '26', d: 1 }] };
 const page = await open(1280, 800, { ...base, unlockAll: true });
@@ -17,26 +20,26 @@ const tap = (p, act, k) => p.evaluate(([act, k]) => { const g = document.querySe
 { const p0 = await open(1280, 800, base); await shot(p0, 'home'); await p0.evaluate(() => document.querySelector('#h-map').click()); await p0.waitForTimeout(400); await shot(p0, 'map'); await p0.close(); }   // 首页和线路图用没有全部打开的进度截，首页停在正要去的那一段
 // 小伙伴的家、到站页
 await page.evaluate(() => document.querySelector('#h-garage').click()); await page.waitForTimeout(600); await shot(page, 'buddy'); await page.evaluate(() => document.querySelector('#g-close').click());
-await page.evaluate(() => { window.__game.startStation(7); const { P, S } = window.__game.state(); S.stars += 9; P.first = P.n - 1; P.marks = Array.from({ length: P.n }, (_, k) => k !== 3); P.ri = P.n; window.__game.nextRound(); }); await page.waitForTimeout(1700); await shot(page, 'result');
-if (await round(page, 14, 'share')) { for (const k of [0, 1, 2, 0, 1]) { await tap(page, 'car', k); await page.waitForTimeout(250); } await page.waitForTimeout(500); await shot(page, 'share'); }
-if (await round(page, 17, 'paint')) { await tap(page, 'part', 0); await page.waitForTimeout(500); await shot(page, 'paint'); }
-if (await round(page, 5, 'pad', 3)) await shot(page, 'pad');
-if (await round(page, 17, 'figs')) await shot(page, 'figs');
-if (await round(page, 22, 'chart')) await shot(page, 'chart');
-if (await round(page, 28, 'adj')) { for (const k of [0, 0, 1, 1, 1]) { await page.evaluate((k) => document.querySelectorAll('#acts .act')[k].click(), k); await page.waitForTimeout(200); } await page.waitForTimeout(500); await shot(page, 'adj'); }
+await page.evaluate((i) => { window.__game.startStation(i); const { P, S } = window.__game.state(); S.stars += 9; P.first = P.n - 1; P.marks = Array.from({ length: P.n }, (_, k) => k !== 3); P.ri = P.n; window.__game.nextRound(); }, at('1B13-3')); await page.waitForTimeout(1700); await shot(page, 'result');
+if (await round(page, at('1B14-2'), 'share')) { for (const k of [0, 1, 2, 0, 1]) { await tap(page, 'car', k); await page.waitForTimeout(250); } await page.waitForTimeout(500); await shot(page, 'share'); }
+if (await round(page, at('1B15-1'), 'paint')) { await tap(page, 'part', 0); await page.waitForTimeout(500); await shot(page, 'paint'); }
+if (await round(page, at('1B13-1'), 'pad', 3)) await shot(page, 'pad');
+if (await round(page, at('1B15-1'), 'figs')) await shot(page, 'figs');
+if (await round(page, at('1B16-3'), 'chart')) await shot(page, 'chart');
+if (await round(page, at('1B17-4'), 'adj')) { for (const k of [0, 0, 1, 1, 1]) { await page.evaluate((k) => document.querySelectorAll('#acts .act')[k].click(), k); await page.waitForTimeout(200); } await page.waitForTimeout(500); await shot(page, 'adj'); }
 // 拨钟：往前拨一小时又十分钟；付钱：放上两样钱
-if (await round(page, 37, 'clock')) { for (const k of [0, 2, 2]) { await page.evaluate((k) => document.querySelectorAll('#acts .act')[k].click(), k); await page.waitForTimeout(200); } await page.waitForTimeout(500); await shot(page, 'clock'); }
-if (await round(page, 42, 'pay')) { for (const k of [0, 1]) { await tap(page, 'coin', k); await page.waitForTimeout(250); } await page.waitForTimeout(500); await shot(page, 'pay'); }
+if (await round(page, at('1B18-3'), 'clock')) { for (const k of [0, 2, 2]) { await page.evaluate((k) => document.querySelectorAll('#acts .act')[k].click(), k); await page.waitForTimeout(200); } await page.waitForTimeout(500); await shot(page, 'clock'); }
+if (await round(page, at('1B19-4'), 'pay')) { for (const k of [0, 1]) { await tap(page, 'coin', k); await page.waitForTimeout(250); } await page.waitForTimeout(500); await shot(page, 'pay'); }
 for (const [kind, n, wait] of [['sling', 4, 3500], ['match', 2, 3000]]) { await page.evaluate(([n, kind]) => window.__game.startRide(n, kind), [n, kind]); await page.waitForTimeout(wait); await shot(page, kind); }
 // 守车道：请两位乘客上场，等小石头滚到跟前
 await page.evaluate(() => window.__game.startRide(5, 'guard')); await page.waitForTimeout(1500);
-const at = (x, y) => page.evaluate(([x, y]) => { const s = document.querySelector('#stage'), W = s.clientWidth, H = s.clientHeight, u = Math.min(W / 1600, H / 1000); return { x: (W - 1600 * u) / 2 + x * u, y: H - (1000 - y) * u }; }, [x, y]);
-for (const [x, y] of [[570, 330], [570, 540], [750, 750]]) { const c = await at(x, y); await page.mouse.click(c.x, c.y); await page.waitForTimeout(2600); }
+const xy = (x, y) => page.evaluate(([x, y]) => { const s = document.querySelector('#stage'), W = s.clientWidth, H = s.clientHeight, u = Math.min(W / 1600, H / 1000); return { x: (W - 1600 * u) / 2 + x * u, y: H - (1000 - y) * u }; }, [x, y]);
+for (const [x, y] of [[570, 330], [570, 540], [750, 750]]) { const c = await xy(x, y); await page.mouse.click(c.x, c.y); await page.waitForTimeout(2600); }
 await page.waitForTimeout(5000); await shot(page, 'guard');
 // 星际夜空
 await page.evaluate(() => document.querySelector('#b-home').click()); await page.waitForTimeout(400);
 for (let k = 0; k < 3; k++) { await page.click('#b-skin'); await page.waitForTimeout(150); }
-await page.evaluate(() => { window.__game.startStation(0); const { P } = window.__game.state(); P.ri = 1; window.__game.nextRound(); }); await page.waitForTimeout(1900); await shot(page, 'night');
+await page.evaluate((i) => { window.__game.startStation(i); const { P } = window.__game.state(); P.ri = 1; window.__game.nextRound(); }, at('1B12-1')); await page.waitForTimeout(1900); await shot(page, 'night');
 // 家长页
 const p2 = await open(1024, 768, base); await p2.click('#h-parents'); await p2.waitForTimeout(400); await shot(p2, 'parents');
 await browser.close(); server.close();

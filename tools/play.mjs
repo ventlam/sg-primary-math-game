@@ -5,7 +5,7 @@ import path from 'node:path';
 import chromium from '@sparticuz/chromium';
 import { chromium as pw } from 'playwright-core';
 import { handler } from '../serve.mjs';
-import { fmt } from '../site/js/levels.js';
+import { fmt, STATIONS } from '../site/js/levels.js';
 const here = path.dirname(new URL(import.meta.url).pathname), root = path.join(here, '..', 'site');
 const server = http.createServer(handler(root)).listen(0);
 const port = server.address().port;
@@ -88,6 +88,23 @@ async function solve(page, wrongFirst) {
     } else if (info.kind === 'ticket') {
       if (wrongFirst) { await tap('tick', sp.tix.findIndex((x) => !x.ok)); await page.waitForTimeout(120); }
       for (let k = 0; k < sp.tix.length; k++) if (sp.tix[k].ok) { await tap('tick', k); await page.waitForTimeout(60); }
+    } else if (info.kind === 'len') {
+      const L = sp.L;
+      if (sp.mode === 'order') { const sorted = L.slice().sort((x, y) => (sp.desc ? y - x : x - y)); if (wrongFirst) { await tap('rib', L.indexOf(sorted[sorted.length - 1])); await page.waitForTimeout(120); } for (const v of sorted) { await tap('rib', L.indexOf(v)); await page.waitForTimeout(60); } }
+      else { const k = sp.mode === 'gap' ? L.indexOf(sp.G) : L.indexOf((sp.ask === 'long' ? Math.max : Math.min)(...L)); if (wrongFirst) { await tap('rib', (k + 1) % L.length); await page.waitForTimeout(120); } await tap('rib', k); }
+    } else if (info.kind === 'rope') {
+      if (info.phase === 'measure') for (let k = 0; k < sp.L.length; k++) { await tap('obj', k); await page.waitForTimeout(60); }
+      else { const k = sp.L.indexOf((sp.ask === 'long' ? Math.max : Math.min)(...sp.L)); if (wrongFirst) { await tap('obj', (k + 1) % sp.L.length); await page.waitForTimeout(120); } await tap('obj', k); }
+    } else if (info.kind === 'units' || (info.kind === 'match' && sp.mode === 'fill')) {   // 下面的按钮：加一个、退回、重来、好了
+      if (info.phase === 'move') { const bs = (k) => page.evaluate((k) => { const b = document.querySelectorAll('#acts .act')[k]; if (b && !b.disabled) b.click(); }, k); if (wrongFirst) { await bs(3); await page.waitForTimeout(120); } for (let k = 0; k < sp.ans; k++) { await bs(0); await page.waitForTimeout(40); } await bs(3); }
+      else { if (wrongFirst) { await choose(sp.opts.find((x) => x !== sp.ans)); await page.waitForTimeout(100); } await choose(sp.ans); }
+    } else if (info.kind === 'match') {
+      if (info.phase === 'move') for (let k = 0; k < Math.min(sp.red, sp.blue); k++) { await tap('link', k); await page.waitForTimeout(50); }
+      else { if (wrongFirst) { await choose(sp.opts.find((x) => x !== sp.ans)); await page.waitForTimeout(100); } await choose(sp.ans); }
+    } else if (info.kind === 'graph') {
+      if (info.phase === 'build') for (let k = 0; k < sp.pile.length; k++) { await tap('ico', k); await page.waitForTimeout(40); }
+      else if (sp.pickK != null) { if (wrongFirst) { await tap('col', (sp.pickK + 1) % sp.c.length); await page.waitForTimeout(120); } await tap('col', sp.pickK); }
+      else { if (wrongFirst) { await choose(sp.opts.find((x) => x !== sp.ans)); await page.waitForTimeout(100); } await choose(sp.ans); }
     } else if (info.kind === 'pair') {
       const left = sp.nums.map((v, k) => k);
       if (wrongFirst) { const i = 0, j = left.find((k) => k !== 0 && sp.nums[k] + sp.nums[0] !== sp.sum); if (j != null) { await tap('pair', i); await tap('pair', j); await page.waitForTimeout(120); } }
@@ -116,7 +133,7 @@ if (mode === 'games') {
 if (mode === 'shots') {
   const page = await mk({ width: 1280, height: 800 }, false);
   await page.screenshot({ path: out('home') });
-  const from = +(process.argv[4] || 0), to = +(process.argv[5] || 44);
+  const from = +(process.argv[4] || 0), to = +(process.argv[5] || 52);
   for (let i = from; i < to; i++) {
     await page.evaluate((i) => window.__game.startStation(i), i);
     await page.waitForTimeout(900);
@@ -130,7 +147,7 @@ if (mode === 'shots') {
 } else if (mode === 'full') {
   const page = await mk({ width: 1024, height: 768 }, true);
   if (process.argv[3] === 'en') { await page.click('#b-lang'); await page.waitForTimeout(1500); }
-  const from = +(process.argv[4] || 0), to = +(process.argv[5] || 44);
+  const from = +(process.argv[4] || 0), to = +(process.argv[5] || 52);
   for (let i = from; i < to; i++) {
     await page.evaluate((i) => window.__game.startStation(i), i);
     await page.waitForTimeout(700);
@@ -142,7 +159,7 @@ if (mode === 'shots') {
       if (info) kinds.add(info.kind);
       await page.waitForTimeout(info && info.done ? 400 : 250);
     }
-    const res = await page.evaluate(() => { const { S, screen } = window.__game.state(); return { screen, stars: S.stars, open: S.open }; });
+    const res = await page.evaluate(() => { const { S, screen } = window.__game.state(); return { screen, stars: S.stars, at: S.at }; });
     console.log('station', i + 1, [...kinds].join(','), JSON.stringify(res), 'steps', guard);
     if (i === 0) await page.screenshot({ path: out('result') });
   }
@@ -155,7 +172,7 @@ if (mode === 'shots') {
 if (mode === 'kids') {   // 两种孩子：每题都先错好几次的，和每题都想很久的。看会不会卡住、错题本记得对不对
   // 用法：node tools/play.mjs kids [从第几站] [到第几站]　　SLOW=3000 是想很久的孩子（不故意选错）
   const page = await mk({ width: 1024, height: 768 }, true);
-  const from = +(process.argv[3] || 36) - 1, to = +(process.argv[4] || 44), slow = +(process.env.SLOW || 0);
+  const from = +(process.argv[3] || 36) - 1, to = +(process.argv[4] || 52), slow = +(process.env.SLOW || 0);
   const st = () => page.evaluate(() => { const { P, S, screen } = window.__game.state(); const r = P && P.r; return r && screen !== 'result' ? { kind: r.spec.kind, spec: r.spec, phase: r.phase || '', done: !!r.done, reveal: !!r.reveal, total: r.total, i: P.i, ri: P.ri, lvl: P.lvl, now: Date.now(), mist: S.mist, clk: r.now } : null; });
   const tapW = (act, k) => page.evaluate(([act, k]) => { const g = document.querySelector(`#world [data-act="${act}"][data-k="${k}"]`); if (g) g.dispatchEvent(new MouseEvent('click', { bubbles: true })); return !!g; }, [act, k]);
   const btn = (k) => page.evaluate((k) => { const b = document.querySelectorAll('#acts .act')[k]; if (b && !b.disabled) b.click(); }, k);
@@ -185,21 +202,26 @@ if (mode === 'kids') {   // 两种孩子：每题都先错好几次的，和每�
         else if (s.kind === 'build') { for (let q = 0; q < 3; q++) { await btn(await last()); wrong.push(0); await page.waitForTimeout(60); } }
         else if (s.kind === 'adj' && s.phase === 'move') { for (let q = 0; q < 3; q++) { await btn(await last()); wrong.push(sp.a); await page.waitForTimeout(60); } }
         else if (s.kind === 'alight' && s.phase === 'bell') { for (let q = 0; q < 3; q++) { await btn(2); wrong.push(null); await page.waitForTimeout(60); } logs = false; }
-        else if (await page.evaluate(() => !!document.querySelector('#acts .choice'))) { const opts = await page.evaluate(() => [...document.querySelectorAll('#acts .choice')].map((b) => +b.dataset.v)); const right = s.kind === 'board' && s.phase === 'fill' ? 10 - (sp.a % 10) : sp.ans; for (const v of opts) if (v !== right) { if (await pickBtn(v)) wrong.push(s.phase === 'fill' ? null : L(v)); await page.waitForTimeout(60); } if (s.phase === 'fill') logs = false; }
+        else if (s.kind === 'len') { const Ls = sp.L, want = sp.mode === 'gap' ? Ls.indexOf(sp.G) : sp.mode === 'order' ? Ls.indexOf((sp.desc ? Math.max : Math.min)(...Ls)) : Ls.indexOf((sp.ask === 'long' ? Math.max : Math.min)(...Ls)); for (let k = 0; k < Ls.length; k++) if (k !== want) { await tapW('rib', k); wrong.push(null); await page.waitForTimeout(60); } logs = false; }
+        else if (s.kind === 'rope' && s.phase === 'ask') { await page.waitForTimeout(450); const want = sp.L.indexOf((sp.ask === 'long' ? Math.max : Math.min)(...sp.L)); for (let q = 0; q < 2; q++) { await tapW('obj', (want + 1) % sp.L.length); wrong.push(null); await page.waitForTimeout(60); } logs = false; }
+        else if ((s.kind === 'units' || (s.kind === 'match' && sp.mode === 'fill')) && s.phase === 'move') { for (let q = 0; q < 3; q++) { await btn(await last()); wrong.push(0); await page.waitForTimeout(60); } }   // 一个都没加就按好了
+        else if (s.kind === 'graph' && s.phase === 'ask' && sp.pickK != null) { for (let k = 0; k < sp.c.length; k++) if (k !== sp.pickK) { await tapW('col', k); wrong.push(null); await page.waitForTimeout(60); } logs = false; }
+        else if (await page.evaluate(() => !!document.querySelector('#acts .choice'))) { await page.waitForTimeout(450); /* 刚开始问的 0.45 秒里点了不算 */ const opts = await page.evaluate(() => [...document.querySelectorAll('#acts .choice')].map((b) => +b.dataset.v)); const right = s.kind === 'board' && s.phase === 'fill' ? 10 - (sp.a % 10) : sp.ans; for (const v of opts) if (v !== right) { if (await pickBtn(v)) wrong.push(s.phase === 'fill' ? null : L(v)); await page.waitForTimeout(60); } if (s.phase === 'fill') logs = false; }
         if (wrong.length) {
           await page.waitForTimeout(150); const s2 = await st();
           const fresh = s2 ? s2.mist.filter((m) => m.d >= s.now) : [];
-          const okLog = !logs || (fresh.length === wrong.length && fresh.every((m) => m.s === i && m.q === sp.show) && String(fresh[0].a) === String(wrong[wrong.length - 1]));
+          const okLog = !logs || (fresh.length === wrong.length && fresh.every((m) => m.s === STATIONS[i].id && m.q === sp.show) && String(fresh[0].a) === String(wrong[wrong.length - 1]));
           note(s.kind + (s.phase ? '/' + s.phase : ''), s2 && !s2.done && okLog, where + (s2 && s2.done ? ' 选错了却算过了' : ` 错题本记了 ${fresh.length} 条，应当 ${wrong.length} 条：${JSON.stringify(fresh.slice(0, 2))}`));
           if (s.kind === 'adj' && s.phase === 'move') note('adj 错三次以后替孩子安排', s2 && s2.phase === 'ask' && s2.total === sp.ans, where + ' 错三次以后没有替孩子安排好');
           if (s.kind === 'clock' && s.phase === 'move') note('clock 错三次以后替孩子拨好', s2 && s2.phase === 'ask' && s2.clk === sp.ans, where + ' 错三次以后没有替孩子拨好');
           if (s.kind === 'pay' && s.phase === 'move') note('pay 错三次以后替孩子放好', s2 && s2.phase === 'ask', where + ' 错三次以后没有替孩子放好');
+          if ((s.kind === 'units' || s.kind === 'match') && s.phase === 'move') note(s.kind + ' 错三次以后替孩子弄好', s2 && s2.phase === 'ask', where + ' 错三次以后没有替孩子弄好');
         }
       }
       await solve(page, false); await page.waitForTimeout(260);
     }
     const res = await page.evaluate(() => { const { S, screen, P } = window.__game.state(); return { screen, lvl: P ? P.lvl : S.st[S.st.length - 1] && null }; });
-    const rec = await page.evaluate((i) => { const { S } = window.__game.state(); return S.st[i] ? S.st[i].lvl : null; }, i);
+    const rec = await page.evaluate((id) => { const { S } = window.__game.state(); return S.st[id] ? S.st[id].lvl : null; }, STATIONS[i].id);
     lvls.push(rec); if (res.screen !== 'result') bad.push(`第 ${i + 1} 站没有玩到到站，停在 ${res.screen}`);
     console.log('station', i + 1, res.screen, '到站时的档', rec, 'steps', guard);
   }

@@ -26,7 +26,7 @@ const snap = async (clip, name) => { const b = await page.screenshot({ clip }); 
 const out = {};
 out.stage = await page.evaluate(() => { const r = (e) => { const b = document.querySelector(e).getBoundingClientRect(); return [b.left, b.top, b.width, b.height]; }; return { stage: r('#stage'), scene: r('#scene'), dpr: devicePixelRatio }; });
 // 场景里的东西：进一站，往画面里放一个测试用的乘客，分别套上各种动画
-await page.evaluate(() => window.__game.startStation(0)); await page.waitForTimeout(1500);
+await page.evaluate(() => window.__game.startStation(8)); await page.waitForTimeout(1500);
 // 别的会动的东西（云、星星、眨眼）先停住，免得混进来
 await page.evaluate(() => { const st = document.createElement('style'); st.id = 'hold'; st.textContent = '#scene *:not(#dpri) { animation: none !important; }'; document.head.appendChild(st); });
 const art = `(await import('/js/art.js'))`;
@@ -51,7 +51,7 @@ for (const [name, attr, plain] of svgCases) {
 await page.evaluate(() => { document.querySelector('#dprt')?.remove(); document.querySelector('#hold').remove(); });
 // 列车进站放完以后，和去掉进站动画比
 {
-  await page.evaluate(() => window.__game.startStation(0)); await page.waitForTimeout(1600);
+  await page.evaluate(() => window.__game.startStation(8)); await page.waitForTimeout(1600);
   const clip = await clipOf('.trainwrap');
   const a = await snap(clip, 'train-anim');
   await page.evaluate(() => { const st = document.createElement('style'); st.id = 'noanim'; st.textContent = '#scene *, #scene { animation: none !important; }'; document.head.appendChild(st); }); await page.waitForTimeout(200);
