@@ -1505,9 +1505,9 @@ function feed() {
   wait(() => { h.busy = false; tell(...(p.st === 0 ? ['petHatch', 'petFeed'] : q.st === TOP ? ['petMax', ...(more ? ['petPick'] : [])] : ['petGrow'])); }, 1900);
 }
 function openPanel() {
-  const names = STR[S.lang].names;
-  const rows = STATIONS.map((st, i) => { const r = recOf(i); return `<tr><td>${numIn(i)}　${names[i]}</td>` + (r && r.total ? `<td>${t('times', { n: r.plays })}</td><td>${r.first} / ${r.total}</td><td>${STR[S.lang].lvl[r.lvl || 1]}</td>` : `<td colspan="3" class="dim">${t('pNone')}</td>`) + `</tr>`; }).join('');
-  const mist = S.mist.length ? S.mist.filter((m) => IDX[m.s] != null).slice(0, 12).map((m) => `<li>${names[IDX[m.s]]}：${m.q}　→　${m.a}</li>`).join('') : `<li class="dim">${t('pMistNone')}</li>`;
+  const names = STR[S.lang].names, books = STR[S.lang].books, two = books.length > 1;   // 不止一册的时候，每一册前面写册名；站名会重（两册都有“第一大站”），错题前面也写
+  const rows = STATIONS.map((st, i) => { const r = recOf(i); return (two && i === FIRST[i] ? `<tr class="bk"><th colspan="4">${books[BK[i]]}</th></tr>` : '') + `<tr><td>${numIn(i)}　${names[i]}</td>` + (r && r.total ? `<td>${t('times', { n: r.plays })}</td><td>${r.first} / ${r.total}</td><td>${STR[S.lang].lvl[r.lvl || 1]}</td>` : `<td colspan="3" class="dim">${t('pNone')}</td>`) + `</tr>`; }).join('');
+  const mist = S.mist.length ? S.mist.filter((m) => IDX[m.s] != null).slice(0, 12).map((m) => `<li>${two ? `<span class="dim">${books[BK[IDX[m.s]]]}</span>　` : ''}${names[IDX[m.s]]}：${m.q}　→　${m.a}</li>`).join('') : `<li class="dim">${t('pMistNone')}</li>`;
   const tog = (id, tip, label, on) => `<button class="tog" id="${id}" data-tip="${tip}">${label}：<b>${on ? t('on') : t('off')}</b></button>`;
   el.panel.innerHTML = `<div class="card wide scroll"><div class="body"><h2>${t('pTitle')}</h2><p class="small">${t('pIntro')}</p>
     <div class="togs">${tog('p-say', 'pSay', t('pSay'), S.voice)}${tog('p-music', 'music', t('pMusic'), S.music)}${tog('p-unlock', 'pUnlock', t('pUnlock'), S.unlockAll)}<button class="tog" id="p-reset" data-tip="pReset">${t('pReset')}</button></div>
