@@ -27,6 +27,10 @@ const t = (k, v) => tr(S.lang, k, v);
 const IDX = Object.fromEntries(STATIONS.map((x, i) => [x.id, i])), sid = (i) => STATIONS[i].id, recOf = (i) => S.st[sid(i)];
 // 开到了第几站：存档里记着的那一站（at），或者玩过的最后一站的下一站，两个里靠后的那个。它前面的站都开着
 const openN = () => Math.min(STATIONS.length, Math.max(IDX[S.at] != null ? IDX[S.at] + 1 : 1, STATIONS.reduce((m, x, i) => (S.st[x.id] && S.st[x.id].best ? i + 2 : m), 1)));
+// 把开到的这一站记进存档。只靠成绩往后推一站不够：以后在中间加了站，原来开着的那一站会重新锁上。
+// 打开游戏时也记一次，补上以前没记的存档；一站都没玩过的不记，前面加了站就从新的第一站开始
+function markOpen() { const n = openN(); if (n > 1) S.at = sid(n - 1); }
+{ const at = S.at; markOpen(); if (S.at !== at) save(); }
 const $ = (s) => document.querySelector(s);
 // 正在养的小伙伴：{ id, st 第几级, at 这一级喂了几次, need 一共要几次, cost 一次几颗星 }。孵出来以后由它来开车
 const myPet = () => (S.pet ? { id: S.pet, ...grown(S.pets[S.pet]) } : null);
@@ -1053,8 +1057,7 @@ function finishStation() {
   const rec = recOf(P.i); rec.lvl = P.lvl;
   const q = P.n, stars = P.first >= q - 1 ? 3 : P.first >= Math.ceil(q / 2) ? 2 : 1, green = P.first >= Math.ceil(q * 2 / 3);
   rec.best = Math.max(rec.best || 0, stars);
-  if (P.i + 1 < STATIONS.length && P.i + 2 > openN()) S.at = sid(P.i + 1);   // 下一站开了
-  save();
+  markOpen(); save();   // 下一站开了
   const last = P.i === STATIONS.length - 1;
   res = { i: P.i, n: q, first: P.first, stars, green, last, gain: S.stars - P.s0, marks: P.marks.slice() };
   A.sfx('win'); A.hush(); drawResult(); show('result');
