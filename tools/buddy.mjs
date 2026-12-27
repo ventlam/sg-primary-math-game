@@ -92,6 +92,13 @@ await open({ ...base, v: 2 });
 { const seen = []; for (const src of ['hear', 'words']) { await dialOf(src, 2); await tap('#b-lang'); const sp = await r('spec'); seen.push([sp.kind, sp.hear, sp.card, await text(), await page.evaluate(() => document.querySelector('#acts .act').textContent + document.querySelector('#world').textContent)].join(' ')); await tap('#b-lang'); } check('拨数拨到一半换成英文，数和牌子也换', seen.every((x) => /^dial/.test(x) && !/[\u4e00-\u9fff]/.test(x)), JSON.stringify(seen)); }
 { await go(ix('2A1-4'), 'cmp3', 2); const n = (await r('spec')).show; await tap('#b-lang'); check('比大小做到一半换成英文，百、十、个也换，题目不变', (await r('spec')).show === n && !/[\u4e00-\u9fff]/.test(await page.evaluate(() => document.querySelector('#world').textContent))); await tap('#b-lang'); }
 { const no = async (id) => { await finish(ix(id)); return page.evaluate(() => document.querySelector('#r-next svg text').textContent); }, a = await no('2A1-1'), b = await no('1B10-1'); check('到站页“下一站”的号是这一册里的第几站', a === '2' && b === '2', `${a} ${b}`); }
+// 家长页：两册排在一张表里，每一册前面写着册名；两册都有“第一大站”，错题前面也写是哪一册
+for (const [lang, a, b] of [['zh', '一年级下册', '二年级上册'], ['en', 'Grade 1 · Book B', 'Grade 2 · Book A']]) {
+  await open({ ...base, v: 2, lang, mist: [{ s: '2A1-6', q: '305 ? 350', a: '305', d: 2 }, { s: '1B10-4', q: '9 − 4', a: '6', d: 1 }] }); await tap('#h-parents');
+  const x = await page.evaluate(() => { const tr = [...document.querySelectorAll('#panel tr')].slice(1), head = tr.map((e, k) => (e.matches('.bk') ? k : -1)).filter((k) => k >= 0); return { rows: tr.length, head: head.map((k) => [k, tr[k].textContent, tr[k + 1].textContent.match(/^\d+/)[0]]), mist: [...document.querySelectorAll('#panel li')].map((e) => e.textContent) }; });
+  check(`家长页每一册前面写着册名 ${lang}`, JSON.stringify(x.head) === JSON.stringify([[0, a, '1'], [ix('2A1-1') + 1, b, '1']]) && x.rows === STATIONS.length + 2, JSON.stringify(x));
+  check(`家长页的错题写着是哪一册的 ${lang}`, x.mist.length === 2 && x.mist[0].startsWith(b) && x.mist[1].startsWith(a), JSON.stringify(x.mist));
+}
 await open(null); await page.evaluate(() => window.__game.startStation(0)); await page.waitForTimeout(200); await page.evaluate(() => document.querySelector('#b-home').click()); await tap('#h-parents'); await page.evaluate(() => document.querySelector('#p-reset').click()); { const s = await S(); check('清空进度', !Object.keys(s.st).length && !s.at && !s.pet, JSON.stringify(s.st)); }
 console.log(touch ? '手指' : '鼠标', '\n   ' + res.join('\n   ')); console.log('errors', errors);
 await browser.close(); server.close(); process.exit(errors.length || res.some((x) => x.startsWith('不对')) ? 1 : 0);
