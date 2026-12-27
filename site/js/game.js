@@ -1,7 +1,7 @@
 import { T, SKIN_IDS, setSkin, TRAINS, NUM, INK, BLOB, BLOB_D, defs, blob, mini, train, engine, carriage, PITCH, PITCH_C, backdrop, rail, platform, station, ground, signBoard, pod, group, star, sparkle } from './art.js';
 import { STR, tr, timeText } from './i18n.js';
 import * as A from './audio.js';
-import { STATIONS, V1_IDS, bookOf, partNo, R, options, fmt, setCur, breakup } from './levels.js';
+import { STATIONS, V1_IDS, BOOKS, bookOf, partNo, R, options, fmt, setCur, breakup } from './levels.js';
 import * as RD from './rides.js';
 import { PETS, WEAR, TOP, petOf, grown, petDefs, petArt, eggArt, wearIcon, roomArt } from './pets.js';
 import { CUTS, parts, apart, outline, cutLines, fig } from './shapes.js';
@@ -9,7 +9,7 @@ import { clock, money, moneyRow, moneyW, good, tag, board } from './things.js';
 
 /* ───────── 存档 ───────── */
 const KEY = 'number-train-v1';
-const DEF = { lang: 'zh', skin: 'space', music: true, voice: true, v: 2, stars: 0, train: 'mint', owned: ['mint'], at: '', last: '', unlockAll: false, st: {}, mist: [], pet: '', pets: {}, items: [], wear: [], podTaps: 0 };
+const DEF = { lang: 'zh', skin: 'space', music: true, voice: true, v: 2, stars: 0, train: 'mint', owned: ['mint'], at: '', ats: [], last: '', unlockAll: false, st: {}, mist: [], pet: '', pets: {}, items: [], wear: [], podTaps: 0 };
 const fresh = () => JSON.parse(JSON.stringify(DEF));   // 每次都给一份新的，不然玩的时候会把 DEF 里的空进度写脏
 // 进度按每一站自己的 id 记（见 levels.js），不按“第几站”记：以后在前面、中间加站，存档不用动。
 // 最早的存档（没有 v）是按第几站记的：照 V1_IDS 把每一站的成绩、错题本、开到了哪一站换成 id。一站都没玩过的旧存档当作新的。
@@ -28,11 +28,15 @@ const IDX = Object.fromEntries(STATIONS.map((x, i) => [x.id, i])), sid = (i) => 
 // 开到了第几站：存档里记着的那一站（at），或者玩过的最后一站的下一站，两个里靠后的那个。它前面的站都开着
 // 每一册各自往前开：这一册的第一站一直开着，玩过一站，下一站就开。所以二年级不用先玩完一年级
 const BK = STATIONS.map((x) => bookOf(x.unit)), FIRST = BK.map((b) => BK.indexOf(b)), LASTI = BK.map((b) => BK.lastIndexOf(b));
-const openTo = (b) => { const a = BK.indexOf(b), z = BK.lastIndexOf(b); let m = IDX[S.at] != null && BK[IDX[S.at]] === b ? IDX[S.at] : a; for (let i = a; i <= z; i++) if (S.st[sid(i)] && S.st[sid(i)].best) m = Math.max(m, Math.min(z, i + 1)); return m; };
+const openTo = (b) => { const a = BK.indexOf(b), z = BK.lastIndexOf(b); let m = a; for (const id of [S.at, ...(S.ats || [])]) if (IDX[id] != null && BK[IDX[id]] === b) m = Math.max(m, IDX[id]); for (let i = a; i <= z; i++) if (S.st[sid(i)] && S.st[sid(i)].best) m = Math.max(m, Math.min(z, i + 1)); return m; };
 const isOpen = (i) => S.unlockAll || i <= openTo(BK[i]);
 const curOf = (b) => (S.unlockAll ? BK.lastIndexOf(b) : openTo(b));   // 这一册里下一个要去的站
 const curBook = () => (IDX[S.last] != null ? BK[IDX[S.last]] : 0);   // 上一次玩的是哪一册
 const numIn = (i) => i - FIRST[i] + 1;   // 这一册里的第几站
+// 每一册开到了哪一站都记进存档（ats）。只靠成绩往后推一站不够：以后在中间加了站，原来开着的那一站会重新锁上。
+// at 是上次玩的那一册开到的站，以前的存档只有它。打开游戏时也记一次，补上以前没记的存档；一站都没玩过的那一册不记
+function markOpen() { const ms = BOOKS.map((_, b) => { const n = openTo(b); return n > BK.indexOf(b) ? sid(n) : ''; }); S.ats = ms.filter(Boolean); S.at = ms[curBook()] || S.ats[0] || ''; }
+{ const was = JSON.stringify([S.at, S.ats]); markOpen(); if (JSON.stringify([S.at, S.ats]) !== was) save(); }
 const SAY_HI = 109, numTip = (v) => (+v > SAY_HI ? TIP('fig') : dot(v));   // 大过 109 的数没有录音：停在上面只问“是这一个吗”
 const $ = (s) => document.querySelector(s);
 // 正在养的小伙伴：{ id, st 第几级, at 这一级喂了几次, need 一共要几次, cost 一次几颗星 }。孵出来以后由它来开车
@@ -1255,7 +1259,7 @@ function finishStation() {
   const rec = recOf(P.i); rec.lvl = P.lvl;
   const q = P.n, stars = P.first >= q - 1 ? 3 : P.first >= Math.ceil(q / 2) ? 2 : 1, green = P.first >= Math.ceil(q * 2 / 3);
   rec.best = Math.max(rec.best || 0, stars);
-  save();
+  markOpen(); save();   // 下一站开了
   const last = P.i === LASTI[P.i];   // 这一册的最后一站
   res = { i: P.i, n: q, first: P.first, stars, green, last, gain: S.stars - P.s0, marks: P.marks.slice() };
   A.sfx('win'); A.hush(); drawResult(); show('result');
