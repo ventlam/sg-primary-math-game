@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { STATIONS, V1_IDS, HEAR, numWord, setCur, fmt, breakup, SENSE } from '../site/js/levels.js';
 
 const value = (label) => label.split(' ').reduce((acc, tok, i, all) => (i % 2 ? acc : acc + (i && all[i - 1] !== '+' ? -1 : 1) * +tok), 0);
-const KINDS = new Set(['count', 'build', 'hop', 'compare', 'board', 'alight', 'fact', 'three', 'ask', 'tunnel', 'fish', 'pad', 'fix', 'order', 'ticket', 'pair', 'eq', 'share', 'grp', 'figs', 'paint', 'join', 'adj', 'chart', 'clock', 'pay', 'len', 'rope', 'units', 'match', 'graph', 'ruler', 'sense', 'scale', 'bal', 'heavy', 'dial', 'split', 'cmp3', 'zoom', 'bond', 'bar', 'col', 'colfix', 'regroup']);
+const KINDS = new Set(['count', 'build', 'hop', 'compare', 'board', 'alight', 'fact', 'three', 'ask', 'tunnel', 'fish', 'pad', 'fix', 'order', 'ticket', 'pair', 'eq', 'share', 'grp', 'figs', 'paint', 'join', 'adj', 'chart', 'clock', 'pay', 'len', 'rope', 'units', 'match', 'graph', 'ruler', 'sense', 'scale', 'bal', 'heavy', 'dial', 'split', 'cmp3', 'zoom', 'bond', 'bar', 'fam', 'col', 'colfix', 'regroup']);
 
 // 从这些牌子里挑 m 块，加起来正好是 n，有几种挑法
 const ways = (c, m, n) => (m === 0 ? +(n === 0) : c.reduce((a, v, i) => a + ways(c.slice(i + 1), m - 1, n - v), 0));
@@ -123,7 +123,25 @@ function check(sp, where, hi = 40, carry = false) {
   }
   if (sp.kind === 'zoom') { assert.ok(sp.n > 100 && sp.n < 990, where); assert.ok(sp.depth === 2 ? sp.n % 10 === 0 && sp.n % 100 !== 0 : sp.depth === 3 && sp.n % 10 !== 0, `${where}: ${sp.n} 放大 ${sp.depth} 次找不到`); }
   if (sp.kind === 'bond') {
-    assert.equal(sp.ans, sp.op === '+' ? sp.a + sp.b : sp.a - sp.b, where); assert.equal(sp.pairs.length, 3, where);
+    assert.equal(sp.ans, sp.op === '+' ? sp.a + sp.b : sp.a - sp.b, where);
+  }
+  if (sp.kind === 'bond' && sp.ways) {
+    // 20 以内的两种拆法：拆后面的数，或者拆前面的数。能用上十的才算对，一张牌子上的两个数加起来是被拆的那个数
+    const W = sp.ways, ok = W.filter((w) => w.ok);
+    assert.ok(sp.a <= 18 && sp.b >= 2 && sp.b <= 9 && sp.ans >= 2 && sp.ans <= 18, `${where}: ${sp.show} 出了 20 以内`);
+    assert.ok(sp.op === '+' ? sp.a <= 9 && sp.ans >= 11 : sp.a >= 11 && sp.ans <= 9, `${where}: ${sp.show} 用不着凑十`);
+    assert.ok(W.length >= 3 && W.length <= 4 && W.some((w) => !w.ok), `${where}: 要有三四种拆法，里面要有错的`);
+    for (const w of W) {
+      const [x, y] = w.pair, n = w.of === 'a' ? sp.a : sp.b; assert.equal(x + y, n, `${where}: ${x} 和 ${y} 合起来不是 ${n}`); assert.ok(x >= 1 && y >= 1, where);
+      const ten = sp.op === '+' ? (w.of === 'b' ? sp.a + x === 10 || sp.a + y === 10 : x + sp.b === 10 || y + sp.b === 10) : w.of === 'b' ? sp.a - x === 10 || sp.a - y === 10 : x === 10 || y === 10;
+      assert.equal(ten, w.ok, `${where}: ${sp.show} 的拆法 ${x} , ${y} 对错标反了`);
+    }
+    assert.equal(new Set(W.map((w) => w.of + w.pair.slice().sort().join())).size, W.length, `${where}: 有两种一样的拆法（3 和 1、1 和 3 算一种）`);
+    assert.ok(ok.some((w) => w.of === 'b'), `${where}: 没有拆后面的数的对的拆法`);
+    if (sp.two) assert.equal(ok.length, 2, `${where}: 第三档要两种对的拆法`);
+  }
+  if (sp.kind === 'bond' && !sp.ways) {
+    assert.equal(sp.pairs.length, 3, where);
     for (const [x, y] of sp.pairs) { assert.equal(x + y, sp.b, `${where}: ${x} 和 ${y} 合起来不是 ${sp.b}`); assert.ok(x >= 1 && y >= 1, where); }
     const ten = (x) => (sp.op === '+' ? sp.a + x : sp.a - x) % 10 === 0;
     assert.deepEqual(sp.pairs.map((pr, k) => (ten(pr[0]) ? k : -1)).filter((k) => k >= 0), [sp.good], `${where}: 能凑成整十的拆法要正好一种`);
@@ -145,14 +163,32 @@ function check(sp, where, hi = 40, carry = false) {
     if (sp.op === '+') assert.ok(A[2] + B[2] >= 10 || A[1] + B[1] >= 10, `${where}: ${sp.show} 没有满十的，用不着换`);
     else assert.ok(A[2] < B[2] || A[1] < B[1], `${where}: ${sp.show} 都够拿，用不着拆`);
   }
-  if (sp.pic && (sp.pic.t === 'pw' || sp.pic.t === 'cmpb')) {
+  if (sp.pic && (sp.pic.t === 'pw' || sp.pic.t === 'cmpb') && sp.kind !== 'fam') {
     assert.equal(sp.ans, sp.op === '+' ? sp.x + sp.y : sp.x - sp.y, `${where}: ${sp.show}`); assert.ok(sp.ans > 0, where);
     const q = sp.pic;
     if (q.t === 'pw') { const w = q.w ?? sp.ans, b = q.b ?? sp.ans; assert.equal(q.a + b, w, `${where}: 线段图的两段加起来不是一整条`); assert.ok((q.w == null) !== (q.b == null), `${where}: 要正好有一处是问号`); }
     else { const big = q.big ?? sp.ans, small = q.small ?? sp.ans, diff = q.diff ?? sp.ans; assert.equal(small + diff, big, `${where}: 线段图的长短对不上`); assert.equal([q.big, q.small, q.diff].filter((v) => v == null).length, 1, `${where}: 要正好有一处是问号`); }
     // 第 2 章还没学进位、退位：两段相加每一位都不超过 9。第 3 章起可以进位
     const [m, k] = sp.op === '+' ? [sp.x, sp.y] : [sp.y, sp.ans];
-    if (!carry) for (const d of [1, 10, 100]) assert.ok((Math.floor(m / d) % 10) + (Math.floor(k / d) % 10) <= 9, `${where}: ${sp.show} 要进位或退位`);
+    if (!carry && !sp.story) for (const d of [1, 10, 100]) assert.ok((Math.floor(m / d) % 10) + (Math.floor(k / d) % 10) <= 9, `${where}: ${sp.show} 要进位或退位`);
+  }
+  if (sp.story) {
+    // 带着一件事的题：20 以内，要用到十；故事里的数就是算式里的两个数；挑图的时候另一张图算出来不是这个答案
+    assert.ok(sp.x <= 18 && sp.y >= 2 && sp.ans >= 2 && sp.ans <= 18, `${where}: ${sp.show} 出了范围`);
+    assert.deepEqual(sp.story.map(([, v]) => v && v.n).filter((v) => v != null).sort(), [sp.x, sp.y].sort(), `${where}: 故事里的数和算式 ${sp.show} 对不上`);
+    assert.ok(sp.story.length >= 3 && sp.story.length <= 4 && /^q/.test(sp.story[sp.story.length - 1][0]), `${where}: 故事要三四句，最后一句是问句`);
+    if (sp.models) {
+      assert.equal(sp.models.length, 2, where); assert.equal(sp.models[sp.good], sp.pic, `${where}: 标成对的那张图不是这道题的图`);
+      const m = sp.models[1 - sp.good], got = m.t === 'pw' ? (m.w == null ? m.a + m.b : m.w - m.a) : m.diff == null ? m.big - m.small : m.big == null ? m.small + m.diff : m.big - m.diff;
+      assert.notEqual(got, sp.ans, `${where}: 另一张图算出来也是 ${sp.ans}`); assert.ok(got > 0, `${where}: 另一张图画不出来`);
+    } else assert.ok(sp.good === -1, where);
+  }
+  if (sp.kind === 'fam') {
+    const [a, b, w] = sp.nums; assert.equal(a + b, w, where); assert.ok(a !== b && w <= 18, where);
+    assert.deepEqual(sp.pic.t === 'pw' ? [sp.pic.a, sp.pic.b, sp.pic.w] : [sp.pic.small, sp.pic.diff, sp.pic.big], sp.nums, `${where}: 图上的数和算式里的数不一样`);
+    assert.ok(sp.tix.filter((x) => x.ok).length === 3 && sp.tix.some((x) => !x.ok) && sp.tix.length <= 5, `${where}: 要三道对的，一两道错的`);
+    assert.equal(new Set(sp.tix.map((x) => x.label)).size, sp.tix.length, `${where}: 有两道一样的算式`);
+    for (const x of sp.tix) { const m = x.label.match(/^(\d+) ([+−]) (\d+) = (\d+)$/); assert.ok(m, `${where}: ${x.label}`); assert.equal((m[2] === '+' ? +m[1] + +m[3] : +m[1] - +m[3]) === +m[4], x.ok, `${where}: ${x.label} 对错标反了`); for (const v of [m[1], m[3], m[4]]) assert.ok(sp.nums.includes(+v), `${where}: ${x.label} 里有图上没有的数`); }
   }
   if (sp.pic && sp.pic.t === 'hto') assert.equal(sp.pic.n, sp.ans, where);
   if (sp.pic && sp.pic.t === 'digit') { const ds = String(sp.pic.n); assert.equal(sp.ans, +ds[sp.pic.at] * [100, 10, 1][sp.pic.at], where); assert.ok(sp.ans > 0, where); }
@@ -193,6 +229,22 @@ STATIONS.forEach((st, si) => {
       if (st.quick) check(st.quick(lvl), where + '（热身）', hi, st.unit >= 13);
     }
   });
+});
+
+test('第 2 章照课本样章：五站都在 20 以内，选隧道、点星星这类的题一站不超过两题', () => {
+  for (const id of ['2A2-1', '2A2-2', '2A2-3', '2A2-4', '2A2-5']) {
+    const st = STATIONS.find((x) => x.id === id);
+    for (let rep = 0; rep < 300; rep++) for (const lvl of [1, 2, 3]) for (let ri = 0; ri < st.rounds; ri++) {
+      const sp = st.gen(lvl, ri, false), where = `${id} 第 ${lvl} 档 第 ${ri + 1} 题 ${sp.show}`;
+      if (typeof sp.ans === 'number') assert.ok(sp.ans >= 2 && sp.ans <= 18, `${where}: 答案 ${sp.ans}`);
+      for (const v of String(sp.show).match(/\d+/g) || []) assert.ok(+v <= 18, `${where}: 出现了 ${v}`);
+      if (sp.kind === 'ticket') for (const x of sp.tix) for (const v of x.label.match(/\d+/g)) assert.ok(+v <= 18, `${where}: 票上有 ${v}`);
+    }
+    for (const lvl of [1, 2, 3]) { const kinds = Array.from({ length: st.rounds }, (_, ri) => st.gen(lvl, ri, false).kind), quick = kinds.filter((k) => ['tunnel', 'fish', 'pad'].includes(k)).length; assert.ok(quick <= (st.big ? 3 : 2), `${id} 第 ${lvl} 档：${kinds}`); }
+  }
+  // 三种讲法都出得来：合起来、分出来、比多少里要拐个弯的问法
+  const tales = new Set(); for (const id of ['2A2-3', '2A2-4']) { const st = STATIONS.find((x) => x.id === id); for (let rep = 0; rep < 400; rep++) for (const lvl of [1, 2, 3]) for (let ri = 0; ri < 6; ri++) { const sp = st.gen(lvl, ri, false); if (sp.tale) tales.add(sp.tale); } }
+  assert.deepEqual([...tales].sort(), ['bigF', 'bigM', 'both', 'came', 'first', 'gap', 'leave', 'part', 'smallF', 'smallM', 'sum', 'went']);
 });
 
 test('第 3 章：每一站的进位、退位和站名对得上', () => {

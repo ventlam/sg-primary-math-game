@@ -1428,44 +1428,122 @@ const K = {
   /* ───────── 二年级上册 第 2 章：加法和减法（一） ───────── */
   /* 凑整十：38 + 5，把 5 拆成 2 和 3，先凑成 40，再加 3。先点对的拆法，再算 */
   bond: {
-    intro: (sp) => [[sp.op === '+' ? 'bondAdd' : 'bondSub']],
-    start(r) { r.phase = 'split'; r.out = []; r.bad = -1; say(this.intro(r.spec)); el.acts.innerHTML = ''; },
+    // 老的出法只拆后面的数（sp.pairs，三位数，留给二年级下册第 8 章）；新的出法 sp.ways，拆前面的、拆后面的都有
+    ways: (sp) => sp.ways || sp.pairs.map((pair, k) => ({ of: 'b', pair, ok: k === sp.good })),
+    intro: (sp) => [[sp.ways && sp.ways.some((w) => w.of === 'a') ? (sp.op === '+' ? 'bond2Add' : 'bond2Sub') : sp.op === '+' ? 'bondAdd' : 'bondSub']],
+    start(r) { r.phase = 'split'; r.out = []; r.got = []; r.bad = -1; say(this.intro(r.spec)); el.acts.innerHTML = ''; },
+    // 一种拆法写成两步。加法 8 + 7：拆后面 8 + 2 = 10，10 + 5 = 15；拆前面 3 + 7 = 10，10 + 5 = 15。
+    // 减法 15 − 7：拆后面 15 − 5 = 10，10 − 2 = 8；拆前面 10 − 7 = 3，3 + 5 = 8
+    steps(sp, w, done) {
+      const [p, q] = w.pair, end = done ? sp.ans : '?';
+      if (sp.op === '+') return w.of === 'b' ? `${sp.a} + ${p} = ${sp.a + p}　　${sp.a + p} + ${q} = ${end}` : `${q} + ${sp.b} = ${q + sp.b}　　${q + sp.b} + ${p} = ${end}`;
+      return w.of === 'b' ? `${sp.a} − ${p} = ${sp.a - p}　　${sp.a - p} − ${q} = ${end}` : `${p} − ${sp.b} = ${p - sp.b}　　${p - sp.b} + ${q} = ${end}`;
+    },
     draw(r) {
-      const sp = r.spec, sg = sp.op === '+' ? '+' : '−', pq = sp.pairs[sp.good], open = r.phase !== 'split', bx = 1000;
+      const sp = r.spec, W = this.ways(sp), sg = sp.op === '+' ? '+' : '−', open = r.phase !== 'split', X = { a: 600, b: 1000 }, both = W.some((w) => w.of === 'a');
       const dot = (x, y, v, z = 1) => `<circle cx="${x}" cy="${y}" r="${56 * z}" fill="${v === '?' ? '#FFF6D8' : '#fff'}" stroke="${v === '?' ? '#E39A0B' : T.frame}" stroke-width="7" ${v === '?' ? 'stroke-dasharray="12 9"' : ''}/>${txt(x, y + 27 * z, v, 78 * z, v === '?' ? '#B36B00' : '#232A7A')}`;
+      const fork = (x, pr) => `<path d="M${x - 18} 366L${x - 66} 402M${x + 18} 366L${x + 66} 402" stroke="${T.frame}" stroke-width="8" stroke-linecap="round"/>` + dot(x - 74, 452, pr[0]) + dot(x + 74, 452, pr[1]);
+      const got = r.got.map((k) => W[k]), shown = { a: got.find((w) => w.of === 'a'), b: got.find((w) => w.of === 'b') };
       let s = ground(720) + `<rect x="380" y="214" width="840" height="${open ? 300 : 316}" rx="60" fill="${T.frame}" opacity=".35" transform="translate(0 10)"/><rect x="380" y="214" width="840" height="${open ? 300 : 316}" rx="60" fill="url(#gcard)" stroke="${T.frame}" stroke-width="8"/>`
-        + txt(600, 346, sp.a, 116) + txt(800, 340, sg, 100) + txt(bx, 346, sp.b, 116)
-        + `<path d="M${bx - 18} 366L${bx - 66} 402M${bx + 18} 366L${bx + 66} 402" stroke="${T.frame}" stroke-width="8" stroke-linecap="round"/>` + dot(bx - 74, 452, open ? pq[0] : '?') + dot(bx + 74, 452, open ? pq[1] : '?');
-      if (!open) sp.pairs.forEach((pr, k) => {
-        if (r.out.includes(k)) return; const x = 800 + (k - (sp.pairs.length - 1) / 2) * 340, hint = r.reveal && k === sp.good;
-        s += `<g class="tap ${r.bad === k ? 'shake' : ''}" data-act="sp" data-k="${k}"><rect x="${x - 146}" y="598" width="292" height="150" rx="50" fill="${T.frame}" opacity=".35"/><rect x="${x - 146}" y="588" width="292" height="150" rx="50" fill="#fff" stroke="${hint ? '#FFC233' : T.frame}" stroke-width="${hint ? 14 : 7}"/>${dot(x - 66, 663, pr[0], 0.86)}${dot(x + 66, 663, pr[1], 0.86)}${hit(x - 156, 580, 312, 176)}</g>`;
-      });
-      else { const ten = sp.op === '+' ? sp.a + pq[0] : sp.a - pq[0]; s += `<rect x="330" y="560" width="940" height="110" rx="50" fill="#fff" stroke="${T.frame}" stroke-width="7"/>` + txt(800, 644, `${sp.a} ${sg} ${pq[0]} = ${ten}　　${ten} ${sg} ${pq[1]} = ${r.done ? sp.ans : '?'}`, 70); }
+        + txt(X.a, 346, sp.a, 116) + txt(800, 340, sg, 100) + txt(X.b, 346, sp.b, 116);
+      for (const of of ['a', 'b']) { if (shown[of]) s += fork(X[of], shown[of].pair); else if (!open && (of === 'b' || both)) s += fork(X[of], ['?', '?']); }
+      if (!open) {
+        const n = W.length, gap = n > 3 ? 300 : 340;
+        W.forEach((w, k) => {
+          if (r.out.includes(k) || r.got.includes(k)) return; const x = 800 + (k - (n - 1) / 2) * gap, hint = r.reveal && w.ok;
+          // 一张拆法：上面是要拆的那个数，下面两个小圆圈
+          s += `<g class="tap ${r.bad === k ? 'shake' : ''}" data-act="sp" data-k="${k}"><rect x="${x - 130}" y="562" width="260" height="226" rx="50" fill="${T.frame}" opacity=".35"/><rect x="${x - 130}" y="552" width="260" height="226" rx="50" fill="#fff" stroke="${hint ? '#FFC233' : T.frame}" stroke-width="${hint ? 14 : 7}"/>`
+            + (sp.ways ? txt(x, 622, w.of === 'a' ? sp.a : sp.b, 64) + `<path d="M${x - 12} 634L${x - 46} 664M${x + 12} 634L${x + 46} 664" stroke="${T.frame}" stroke-width="7" stroke-linecap="round"/>${dot(x - 58, 712, w.pair[0], 0.76)}${dot(x + 58, 712, w.pair[1], 0.76)}` : dot(x - 62, 665, w.pair[0], 0.86) + dot(x + 62, 665, w.pair[1], 0.86))
+            + `${hit(x - gap / 2 + 4, 544, gap - 8, 244)}</g>`;
+        });
+      } else {
+        // 点出来的拆法各写一行；答对以后，没点的那一种对的拆法也写出来，让孩子看到两种都行
+        const rows = r.done ? W.filter((w) => w.ok) : got, two = rows.length > 1;
+        rows.forEach((w, q) => { const y = two ? 552 + q * 104 : 560, h = two ? 94 : 110, fs = two ? 60 : 70; s += `<rect x="330" y="${y}" width="940" height="${h}" rx="${two ? 44 : 50}" fill="#fff" stroke="${T.frame}" stroke-width="7"/>` + txt(800, y + h / 2 + fs * 0.36, this.steps(sp, w, r.done), fs); });
+      }
       el.world.innerHTML = s;
     },
     act(r, a, k) {
-      if (r.done || a !== 'sp' || r.phase !== 'split' || r.out.includes(k)) return; const sp = r.spec;
-      if (k === sp.good) { r.phase = 'ans'; r.bad = -1; A.sfx('board'); say('bondAsk'); choiceButtons(sp.opts, pickAns); }
-      else { r.out.push(k); r.bad = k; miss(sp.pairs[k].join(' , ')); if (r.tries >= 2) r.reveal = true; say(r.tries >= 2 ? 'bondNo2' : sp.op === '+' ? 'bondNoAdd' : 'bondNoSub'); }
+      if (r.done || a !== 'sp' || r.phase !== 'split' || r.out.includes(k) || r.got.includes(k)) return; const sp = r.spec, W = this.ways(sp), w = W[k];
+      if (w.ok) {
+        r.got.push(k); r.bad = -1; A.sfx('board');
+        if (sp.two && r.got.length < W.filter((x) => x.ok).length) ask('bond2More');
+        else { r.phase = 'ans'; ask('bondAsk'); choiceButtons(sp.opts, pickAns); }
+      } else { r.out.push(k); r.bad = k; miss(w.pair.join(' , ')); if (r.tries >= 2) r.reveal = true; say(r.tries >= 2 ? 'bondNo2' : sp.ways ? 'bond2No' : sp.op === '+' ? 'bondNoAdd' : 'bondNoSub'); }
       draw();
     },
   },
-  /* 线段图：先点用加法还是减法，算式就写出来，再算 */
+  /* 线段图：先点用加法还是减法，算式就写出来，再算。
+     带着一件事的题（sp.story）：那几句短话写在最上面的一张牌子上，一句一行，点一下再听一遍；上面的题目条里只写这一步要做什么。
+     第二档先从两张图里挑出画对的那一张（sp.models），第三档不给图（sp.blind），加减选错了才把图拿出来 */
   bar: {
-    intro: (sp) => [sp.sayk, ['barOp']],
-    start(r) { r.phase = 'op'; r.out = -1; say(this.intro(r.spec)); el.acts.innerHTML = ''; },
+    intro: (sp) => (sp.story ? [...sp.story, [sp.models ? 'storyModel' : 'barOp']] : [sp.sayk, ['barOp']]),
+    tale: (sp) => sp.story.map(([k, v]) => t(k, v)).join(S.lang === 'zh' ? '' : ' '),
+    start(r) {
+      const sp = r.spec; r.phase = sp.models ? 'model' : 'op'; r.out = -1; r.mout = -1; r.help = !sp.blind; el.acts.innerHTML = '';
+      if (!sp.story) return say(this.intro(sp));
+      this.step(r, sp.models ? 'storyModel' : 'barOp', true, true);
+    },
+    // 带着一件事的题：题目条里写这一步的话；开头把那件事连着这一步一起念，后面只念这一步
+    step(r, key, isAsk, withTale) {
+      if (!r.spec.story) return isAsk ? ask(key) : say(key);
+      clearTimeout(tipT); const text = promptText(key); el.prompt.classList.remove('pulse'); void el.prompt.offsetWidth; el.prompt.classList.add('pulse');
+      if (S.voice) A.speak(withTale ? this.tale(r.spec) + (S.lang === 'zh' ? '' : ' ') + text : text, S.lang);
+      if (isAsk) r.ask = lastSay;
+    },
     draw(r) {
-      const sp = r.spec, sg = sp.op === '+' ? '+' : '−';
-      let s = ground(720) + picSvg(sp, 800, 340);
-      if (r.phase === 'op') ['+', '−'].forEach((c, k) => { if (r.out === k) return; const x = 800 + (k ? 190 : -190); s += `<g class="tap" data-act="opc" data-k="${k}"><circle cx="${x}" cy="640" r="98" fill="${T.frame}" opacity=".35" transform="translate(0 10)"/><circle cx="${x}" cy="640" r="98" fill="#fff" stroke="${T.frame}" stroke-width="8"/>${txt(x, 692, c, 156, k ? '#E0348C' : '#128AA3')}${hit(x - 112, 528, 224, 224)}</g>`; });
-      else s += numCard(`${sp.x} ${sg} ${sp.y} = ${r.done ? sp.ans : '?'}`, 640);
+      const sp = r.spec, sg = sp.op === '+' ? '+' : '−', st = sp.story;
+      let s = ground(720), top = 248, k = 1;   // top：线段图那张牌子的上边；k：它缩到多大
+      if (st) {
+        const n = st.length, h = n * 48 + 30; top = 158 + h + 14; k = 0.85;
+        // 牌子靠左，和上面的题目条对齐：右上角是特快的进度灯，不去挡它
+        s += `<g class="tap" data-act="tale"><rect x="160" y="168" width="1100" height="${h}" rx="40" fill="${T.frame}" opacity=".35"/><rect x="160" y="158" width="1100" height="${h}" rx="40" fill="#fff" stroke="${T.frame}" stroke-width="7"/>`
+          + st.map(([key, v], q) => `<text x="210" y="${158 + 15 + q * 48 + 37}" font-family="${NUM}" font-size="38" font-weight="800" fill="#232A7A">${t(key, v)}</text>`).join('')
+          + `<circle cx="1200" cy="${158 + h / 2}" r="34" fill="#EEF0FF"/><path d="M${1200 - 17} ${158 + h / 2 - 7}h9l11 -9v32l-11 -9h-9z" fill="#3D47A8"/><path d="M${1200 + 10} ${158 + h / 2 - 9}q8 9 0 18" fill="none" stroke="#3D47A8" stroke-width="4" stroke-linecap="round"/>${hit(156, 154, 1108, h + 8)}</g>`;
+      }
+      const pic = (m, cy, z) => `<g transform="translate(800 ${cy}) scale(${z}) translate(-800 -340)">${picSvg({ pic: m }, 800, 340)}</g>`;
+      if (r.phase === 'model') sp.models.forEach((m, q) => {
+        if (r.mout === q) return; const cy = top + 6 + 92 + q * 204, hint = r.reveal && q === sp.good;
+        s += `<g class="tap ${r.bad === q ? 'shake' : ''}" data-act="md" data-k="${q}">${pic(m, cy, 1)}${hint ? `<rect x="204" y="${cy - 98}" width="1192" height="196" rx="60" fill="none" stroke="#FFC233" stroke-width="14"/>` : ''}${hit(210, cy - 100, 1180, 200)}</g>`;
+      });
+      else if (r.help) s += st ? pic(sp.pic, top + 78, k) : picSvg(sp, 800, 340);
+      if (r.phase === 'op') ['+', '−'].forEach((c, q) => { if (r.out === q) return; const x = 800 + (q ? 190 : -190), y = st ? 652 : 640, rad = st ? 90 : 98; s += `<g class="tap" data-act="opc" data-k="${q}"><circle cx="${x}" cy="${y}" r="${rad}" fill="${T.frame}" opacity=".35" transform="translate(0 10)"/><circle cx="${x}" cy="${y}" r="${rad}" fill="#fff" stroke="${T.frame}" stroke-width="8"/>${txt(x, y + 52, c, 156, q ? '#E0348C' : '#128AA3')}${hit(x - 112, y - 104, 224, 216)}</g>`; });
+      else if (r.phase === 'ans') s += numCard(`${sp.x} ${sg} ${sp.y} = ${r.done ? sp.ans : '?'}`, st ? 646 : 640);
       el.world.innerHTML = s;
     },
     act(r, a, k) {
-      if (r.done || a !== 'opc' || r.phase !== 'op' || r.out === k) return;
-      if ((k === 0) === (r.spec.op === '+')) { r.phase = 'ans'; A.sfx('board'); say('barCalc'); choiceButtons(r.spec.opts, pickAns); }
-      else { r.out = k; miss(k ? '−' : '+'); say(r.spec.op === '+' ? 'barNoAdd' : 'barNoSub'); }
+      const sp = r.spec;
+      if (a === 'tale') { if (S.voice) A.speak(this.tale(sp), S.lang); return; }   // 点那张牌子：把这件事再念一遍
+      if (r.done) return;
+      if (a === 'md' && r.phase === 'model' && r.mout !== k) {
+        if (k === sp.good) { r.phase = 'op'; r.bad = -1; r.hold = performance.now(); A.sfx('board'); this.step(r, 'barOp', true); }
+        else { r.mout = k; r.bad = k; miss(sp.op === '+' ? '−' : '+'); this.step(r, 'storyNoModel'); }   // 挑错的那张图，就是把加和减想反了的那一张
+        return draw();
+      }
+      if (a !== 'opc' || r.phase !== 'op' || r.out === k || performance.now() - (r.hold || 0) < HOLD) return;   // 刚挑完图，连点的第二下会落在加号减号上：不算
+      if ((k === 0) === (sp.op === '+')) { r.phase = 'ans'; A.sfx('board'); if (sp.story) ask('barCalc'); else say('barCalc'); choiceButtons(sp.opts, pickAns); }
+      else { r.out = k; r.help = true; miss(k ? '−' : '+'); this.step(r, sp.op === '+' ? 'barNoAdd' : 'barNoSub'); }
       draw();
+    },
+  },
+  /* 一张图能写出哪几道算式：把对的都点出来 */
+  fam: {
+    intro: () => [['famAsk']],
+    start(r) { r.on = []; r.out = []; r.need = r.spec.tix.filter((x) => x.ok).length; say(this.intro(r.spec)); el.acts.innerHTML = ''; },
+    draw(r) {
+      const tix = r.spec.tix, n = tix.length, top = Math.ceil(n / 2), W = 440;
+      let s = ground(720) + picSvg(r.spec, 800, 318);
+      tix.forEach((tk, k) => {
+        const row = k < top ? 0 : 1, cnt = row ? n - top : top, x = 800 + ((row ? k - top : k) - (cnt - 1) / 2) * W, y = 520 + row * 150, on = r.on.includes(k), shut = r.out.includes(k), hintOn = r.reveal && tk.ok && !on, live = !on && !shut;
+        s += `<g class="${live ? 'tap' : ''} ${r.bad === k ? 'shake' : ''}"${live ? ` data-act="fam" data-k="${k}"` : ''}><rect x="${x - 200}" y="${y - 54}" width="400" height="118" rx="40" fill="${T.frame}" opacity=".35"/><rect x="${x - 200}" y="${y - 64}" width="400" height="118" rx="40" fill="${on ? '#DDF8F0' : shut ? '#E4E7F5' : '#fff'}" stroke="${on ? '#14A98B' : hintOn ? '#FFC233' : shut ? '#C9CEE8' : T.frame}" stroke-width="${hintOn ? 14 : 7}"/>`
+          + txt(x, y + 17, tk.label, 60, shut ? '#5A629F' : '#232A7A') + (live ? hit(x - W / 2 + 6, y - 72, W - 12, 136) : '') + `</g>`;
+      });
+      el.world.innerHTML = s;
+    },
+    act(r, a, k) {
+      if (r.done || a !== 'fam' || r.on.includes(k) || r.out.includes(k)) return; const tk = r.spec.tix[k];
+      if (tk.ok) { r.on.push(k); r.bad = null; A.sfx('board'); if (r.on.length === r.need) return win(); return draw(); }
+      r.out.push(k); r.bad = k; miss(tk.label.replace(/ /g, '')); if (r.tries >= 2) r.reveal = true; say(r.tries >= 2 ? 'famSee' : 'famNo'); draw();
     },
   },
   /* 竖式：从个位起一位一位算，点下面的数字。加法满十要进一，减法不够减要从左边借。
@@ -1661,7 +1739,7 @@ const LATER = ['ruler', 'sense', 'scale', 'bal', 'heavy'];   // 这几种玩法�
 function ahead() {
   if (!S.voice) return;
   const sp = P.r.spec, last = P.ri + 1 >= P.n, next = last ? null : specAt(P.ri + 1);
-  A.soon(S.lang, [...(THEN[sp.kind] || []).map((k) => t(k)), ...(LATER.includes(sp.kind) || sp.m ? sp.lines.map(([k]) => t(k)) : []), ...(sp.q ? [t(sp.q)] : []), ...STR[S.lang].right, ...(sp.ans == null ? [] : [sp.unit ? t('isV', { v: lab(P.r, sp.ans) }) : sp.big ? t('seeAns') : t('isN', { n: sp.ans })]), t('think'), t('wrong1'),
+  A.soon(S.lang, [...(THEN[sp.kind] || []).map((k) => t(k)), ...(LATER.includes(sp.kind) || sp.m || sp.soon ? sp.lines.map(([k, v]) => t(k, v)) : []), ...(sp.q ? [t(sp.q)] : []), ...STR[S.lang].right, ...(sp.ans == null ? [] : [sp.unit ? t('isV', { v: lab(P.r, sp.ans) }) : sp.big ? t('seeAns') : t('isN', { n: sp.ans })]), t('think'), t('wrong1'),
     ...(last ? ['resTitle', 'resGreen', 'resAgain'].map((k) => t(k)) : K[next.kind].intro(next).map(([k, v]) => t(k, v)))]);
 }
 function nextRound() {
@@ -1982,7 +2060,7 @@ const ofSpec = (f) => (r, k) => (r.spec.face ? TIP('fig') : r.spec.unit ? dot(la
 const ACT_TIP = {
   pod: () => TIP('pod'), one: () => TIP('board'), on: (r, k) => (r.items[k].n === 2 ? t('twins') : TIP('board')), off: () => TIP('off'), off10: () => TIP('off10'), pick: () => TIP('pick'),
   tun: ofSpec('opts'), fish: ofSpec('opts'), plank: ofSpec('opts'), ord: ofSpec('nums'), pair: ofSpec('nums'), grp: ofSpec('g'),
-  tick: (r, k) => joinTips(r.spec.tix[k].label.split(' ').map((x) => (x === '+' ? TIP('plus') : /^\d+$/.test(x) ? dot(x) : TIP('minus')))),
+  md: () => TIP('mdPick'), fam: () => TIP('famPick'), tale: () => TIP('taleAgain'), tick: (r, k) => joinTips(r.spec.tix[k].label.split(' ').map((x) => (x === '+' ? TIP('plus') : /^\d+$/.test(x) ? dot(x) : TIP('minus')))),
   key: (r, k) => (k === -1 ? TIP('erase') : k === -2 ? TIP('enter') : dot(k)), box: () => TIP('box'), fig: () => TIP('fig'),
   coin: () => TIP('coin'), hv: () => TIP('fig'),
   rib: () => TIP('fig'), col: () => TIP('fig'), obj: (r) => TIP(r.phase === 'measure' ? 'ropeTap' : 'fig'), link: () => TIP('linkTap'), ico: () => TIP('icoTap'),
@@ -2055,7 +2133,7 @@ const endDrag = (e, ok) => {
 };
 window.addEventListener('pointerup', (e) => endDrag(e, true)); window.addEventListener('pointercancel', (e) => endDrag(e, false));
 $('#b-home').onclick = goHome;
-$('#b-say').onclick = () => { A.initAudio(); if (lastSay) A.speak(lastText, S.lang); };
+$('#b-say').onclick = () => { A.initAudio(); const sp = screen === 'play' && P && P.r && !P.r.done && P.r.spec; if (lastSay) A.speak((sp && sp.story ? K.bar.tale(sp) + (S.lang === 'zh' ? '' : ' ') : '') + lastText, S.lang); };   // 带着一件事的题：喇叭把那件事也再念一遍
 $('#b-express').onclick = express;
 $('#b-lang').onclick = () => {
   S.lang = S.lang === 'zh' ? 'en' : 'zh'; save(); wantVoice(); document.documentElement.lang = S.lang === 'zh' ? 'zh-CN' : 'en';

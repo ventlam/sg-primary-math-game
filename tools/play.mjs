@@ -150,11 +150,18 @@ async function solve(page, wrongFirst) {
       for (let st = info.step; st < sp.depth - 1; st++) { const k = Math.floor((sp.n - lo) / (size / 10)); if (wrongFirst && st === 0) { await tap('seg', (k + 1) % 10); await page.waitForTimeout(120); } await tap('seg', k); lo += k * (size / 10); size /= 10; await page.waitForTimeout(470); }   // 线刚放大的 0.45 秒里点了不算
       await tap('dotp', Math.round((sp.n - lo) / (size / 10)));
     } else if (info.kind === 'bond') {   // 先点对的拆法，再算
-      if (info.phase === 'split') { if (wrongFirst) { await tap('sp', (sp.good + 1) % 3); await page.waitForTimeout(120); } await tap('sp', sp.good); await page.waitForTimeout(470); }
+      // 新的出法 sp.ways：拆前面的、拆后面的都有，第三档两种对的都要点
+      const W = sp.ways || sp.pairs.map((pair, k) => ({ pair, ok: k === sp.good })), okK = W.map((w, k) => (w.ok ? k : -1)).filter((k) => k >= 0);
+      if (info.phase === 'split') { if (wrongFirst) { await tap('sp', W.findIndex((w) => !w.ok)); await page.waitForTimeout(120); } for (const k of sp.two ? okK : okK.slice(0, 1)) { await tap('sp', k); await page.waitForTimeout(120); } await page.waitForTimeout(350); }
       if (wrongFirst) { await choose(sp.opts.find((x) => x !== sp.ans)); await page.waitForTimeout(100); } await choose(sp.ans);
+    } else if (info.kind === 'fam') {   // 一张图能写出哪几道算式：对的都点
+      if (wrongFirst) { await tap('fam', sp.tix.findIndex((x) => !x.ok)); await page.waitForTimeout(120); }
+      for (let k = 0; k < sp.tix.length; k++) if (sp.tix[k].ok) { await tap('fam', k); await page.waitForTimeout(60); }
     } else if (info.kind === 'bar') {   // 先点加号还是减号，再算
       const k = sp.op === '+' ? 0 : 1;
-      if (info.phase === 'op') { if (wrongFirst) { await tap('opc', 1 - k); await page.waitForTimeout(120); } await tap('opc', k); await page.waitForTimeout(470); }
+      let ph = info.phase;
+      if (ph === 'model') { if (wrongFirst) { await tap('md', 1 - sp.good); await page.waitForTimeout(120); } await tap('md', sp.good); await page.waitForTimeout(470); ph = 'op'; }   // 带着一件事的题：先挑画对的那张图
+      if (ph === 'op') { if (wrongFirst) { await tap('opc', 1 - k); await page.waitForTimeout(120); } await tap('opc', k); await page.waitForTimeout(470); }
       if (wrongFirst) { await choose(sp.opts.find((x) => x !== sp.ans)); await page.waitForTimeout(100); } await choose(sp.ans);
     } else if (info.kind === 'col') {   // 竖式：从个位起一位一位按数字；等着点进位的小格子，就点一下
       const cur = () => page.evaluate(() => { const r = window.__game.state().P.r; return { c: r.c, pend: r.pend, done: !!r.done, exp: r.exp }; });
@@ -241,10 +248,10 @@ if (mode === 'shots') {
 }
 if (mode === 'kids') {   // 两种孩子：每题都先错好几次的，和每题都想很久的。看会不会卡住、错题本记得对不对
   // 用法：node tools/play.mjs kids [从第几站] [到第几站]　　SLOW=3000 是想很久的孩子（不故意选错）；KLANG=en 用英文玩
-  // VP=844x390 换窗口大小；HIT=1 一边玩一边量能点的范围（见 hitwatch.mjs）
+  // VP=844x390 换窗口大小；HIT=1 一边玩一边量能点的范围（见 hitwatch.mjs）；LVL=2 一直出第二档的题（先挑图的题只在第二档出）
   const [vw, vh] = (process.env.VP || '1024x768').split('x').map(Number), page = await mk({ width: vw, height: vh }, true);
   if (process.env.HIT) await watchHits(page);
-  const from = +(process.argv[3] || 36) - 1, to = +(process.argv[4] || STATIONS.length), slow = +(process.env.SLOW || 0);
+  const from = +(process.argv[3] || 36) - 1, to = +(process.argv[4] || STATIONS.length), slow = +(process.env.SLOW || 0), pin = +(process.env.LVL || 0);
   if (process.env.KLANG === 'en') { await page.evaluate(() => document.querySelector('#b-lang').click()); await page.waitForTimeout(400); }   // KLANG=en：用英文玩
   // 答对后旧提示要撤掉：在页面里每 20 毫秒看一眼上面的题目条。答错那一下换上去的话记作提示；到答对的那一刻，上面要是还是那句提示，就记下来
   await page.evaluate(() => {
@@ -268,6 +275,7 @@ if (mode === 'kids') {   // 两种孩子：每题都先错好几次的，和每�
     await page.evaluate((i) => window.__game.startStation(i), i); await page.waitForTimeout(600);
     const seen = new Set(); let guard = 0, stuck = 0, lastKey = '';
     while (guard++ < 140) {
+      if (pin) await page.evaluate((l) => { const { P } = window.__game.state(); if (P) P.lvl = l; }, pin);   // LVL=2：答错了也不降档，下一题还出这一档
       const s = await st(); if (!s) break;
       if (s.done) { await page.waitForTimeout(350); continue; }
       const sp = s.spec, key = `${s.ri}:${s.kind}:${s.phase}`, where = `第 ${i + 1} 站 第 ${s.ri + 1} 题 ${s.kind}${s.phase ? '/' + s.phase : ''} ${sp.show}`;
@@ -296,7 +304,9 @@ if (mode === 'kids') {   // 两种孩子：每题都先错好几次的，和每�
         else if (s.kind === 'cmp3' && s.phase === 'col') { const N = [String(sp.a), String(sp.b)], first = [0, 1, 2].find((q) => N[0][q] !== N[1][q]); for (let k = 0; k < 3; k++) if (k !== first) { await tapW('colp', k); wrong.push(null); await page.waitForTimeout(60); } logs = false; }
         else if (s.kind === 'cmp3') { const k = 1 - [sp.a, sp.b].indexOf(sp.ans); for (let q = 0; q < 2; q++) { await tapW('rowp', k); wrong.push([sp.a, sp.b][k]); await page.waitForTimeout(60); } }
         else if (s.kind === 'zoom') { const k = (Math.floor(sp.n / 100) + 1) % 10; for (let q = 0; q < 2; q++) { await tapW('seg', k); wrong.push(`${k * 100}–${(k + 1) * 100}`); await page.waitForTimeout(60); } }
-        else if (s.kind === 'bond' && s.phase === 'split') { for (let k = 0; k < 3; k++) if (k !== sp.good) { await tapW('sp', k); wrong.push(sp.pairs[k].join(' , ')); await page.waitForTimeout(60); } }
+        else if (s.kind === 'bond' && s.phase === 'split') { const W = sp.ways || sp.pairs.map((pair, k) => ({ pair, ok: k === sp.good })); for (let k = 0; k < W.length; k++) if (!W[k].ok) { await tapW('sp', k); wrong.push(W[k].pair.join(' , ')); await page.waitForTimeout(60); } }
+        else if (s.kind === 'bar' && s.phase === 'model') { await tapW('md', 1 - sp.good); wrong.push(sp.op === '+' ? '−' : '+'); await page.waitForTimeout(60); }
+        else if (s.kind === 'fam') { for (let k = 0; k < sp.tix.length; k++) if (!sp.tix[k].ok) { await tapW('fam', k); wrong.push(sp.tix[k].label.replace(/ /g, '')); await page.waitForTimeout(60); } }
         else if (s.kind === 'bar' && s.phase === 'op') { const k = sp.op === '+' ? 1 : 0; await tapW('opc', k); wrong.push(k ? '−' : '+'); await page.waitForTimeout(60); }
         else if (s.kind === 'col') { const lab = (s.lang === 'zh' ? ['百', '十', '个'] : ['100s', '10s', '1s'])[2], d = sp.ans % 10; for (let q = 1; q <= 3; q++) { await tapW('key', (d + q) % 10); wrong.push(`${lab} ${(d + q) % 10}`); await page.waitForTimeout(60); } }   // 个位连错三次：游戏替孩子写上
         else if (s.kind === 'colfix' && s.phase === 'find') { const lab = s.lang === 'zh' ? ['百', '十', '个'] : ['100s', '10s', '1s']; for (let k = 0; k < 3; k++) if (k !== sp.k) { await tapW('ad', k); wrong.push(`${lab[k]} ✗`); await page.waitForTimeout(60); } }
