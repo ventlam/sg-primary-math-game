@@ -225,9 +225,22 @@ if (mode === 'shots') {
   await page.click('#p-close'); await page.click('#h-garage'); await page.waitForTimeout(200); await page.screenshot({ path: out('garage') });
 }
 if (mode === 'kids') {   // 两种孩子：每题都先错好几次的，和每题都想很久的。看会不会卡住、错题本记得对不对
-  // 用法：node tools/play.mjs kids [从第几站] [到第几站]　　SLOW=3000 是想很久的孩子（不故意选错）
+  // 用法：node tools/play.mjs kids [从第几站] [到第几站]　　SLOW=3000 是想很久的孩子（不故意选错）；KLANG=en 用英文玩
   const page = await mk({ width: 1024, height: 768 }, true);
   const from = +(process.argv[3] || 36) - 1, to = +(process.argv[4] || STATIONS.length), slow = +(process.env.SLOW || 0);
+  if (process.env.KLANG === 'en') { await page.evaluate(() => document.querySelector('#b-lang').click()); await page.waitForTimeout(400); }   // KLANG=en：用英文玩
+  // 答对后旧提示要撤掉：在页面里每 20 毫秒看一眼上面的题目条。答错那一下换上去的话记作提示；到答对的那一刻，上面要是还是那句提示，就记下来
+  await page.evaluate(() => {
+    const w = window.__calm = { seen: 0, stale: [], talk: 0 }; let cur = null, tries = 0, prev = '', hint = null, done = false;
+    setInterval(() => {
+      const { P, screen } = window.__game.state(), r = P && P.r, text = document.querySelector('#ptext').textContent;
+      if (!r || screen !== 'play') { cur = null; return; }
+      if (r !== cur) { cur = r; tries = r.tries; hint = null; done = false; prev = text; }
+      if (r.tries > tries) { tries = r.tries; if (text !== prev) hint = text; }
+      if (r.done && !done) { done = true; if (hint) { w.seen++; if (text === hint) w.stale.push(`${r.spec.kind} ${r.spec.show}：${text}`); if (window.__game.talking()) w.talk++; } }
+      prev = text;
+    }, 20);
+  });
   const st = () => page.evaluate(() => { const { P, S, screen } = window.__game.state(); const r = P && P.r; return r && screen !== 'result' ? { kind: r.spec.kind, spec: r.spec, phase: r.phase || '', done: !!r.done, reveal: !!r.reveal, total: r.total, i: P.i, ri: P.ri, lvl: P.lvl, now: Date.now(), mist: S.mist, clk: r.now, d: r.d, c: r.c, lang: S.lang } : null; });
   const tapW = (act, k) => page.evaluate(([act, k]) => { const g = document.querySelector(`#world [data-act="${act}"][data-k="${k}"]`); if (g) g.dispatchEvent(new MouseEvent('click', { bubbles: true })); return !!g; }, [act, k]);
   const btn = (k) => page.evaluate((k) => { const b = document.querySelectorAll('#acts .act')[k]; if (b && !b.disabled) b.click(); }, k);
@@ -297,6 +310,8 @@ if (mode === 'kids') {   // 两种孩子：每题都先错好几次的，和每�
     console.log('station', i + 1, res.screen, '到站时的档', rec, 'steps', guard);
   }
   console.log(slow ? `想很久的孩子（每题等 ${slow} 毫秒）` : '一直先选错的孩子', JSON.stringify(Object.fromEntries(Object.entries(tally).map(([k, v]) => [k, v[0] + '/' + v[1]]))));
+  const calm = await page.evaluate(() => window.__calm); for (const x of calm.stale) bad.push('答对了，旧提示还留着：' + x);
+  console.log(`答错再答对的 ${calm.seen} 题里，答对那一刻上面还留着旧提示的 ${calm.stale.length} 题，旧提示的声音还在念的 ${calm.talk} 题`);
   console.log('不对的地方', bad.length, bad.slice(0, 12)); console.log('errors', errors.slice(0, 5));
 }
 if (mode === 'new') {   // 第 14、15 章每种玩法各截一张：刚开始、做到一半、答错两次以后

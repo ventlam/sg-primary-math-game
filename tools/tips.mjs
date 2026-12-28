@@ -32,7 +32,7 @@ const map = async (where) => { await page.evaluate(() => document.querySelector(
 await open({}); await eachPart('首页（新）'); await map('线路图（新）'); await page.evaluate(() => document.querySelector('#h-garage').click()); await audit('家（没有伙伴）');
 await open({ voice: false, unlockAll: true, stars: 500, pet: 'fox', pets: { fox: 3, whale: 17 }, items: ['cap'], wear: ['cap'] }); await eachPart('首页（全开）'); await map('线路图（全开）');
 await page.evaluate(() => document.querySelector('#h-garage').click()); for (const t of ['pet', 'wear', 'train']) { await page.evaluate((t) => document.querySelector(`.tab[data-t="${t}"]`).click(), t); await audit('家 ' + t); }
-await page.evaluate(() => { document.querySelector('#g-close').click(); document.querySelector('#h-parents').click(); }); await audit('家长页'); await page.evaluate(() => document.querySelector('#p-close').click());
+await page.evaluate(() => { document.querySelector('#g-close').click(); document.querySelector('#h-parents').click(); }); await audit('家长页'); await page.evaluate(() => document.querySelector('#p-reset').click()); await page.waitForTimeout(150); await audit('清空进度的确认框'); await page.evaluate(() => { document.querySelector('#p-keep').click(); document.querySelector('#p-close').click(); });
 for (let i = +(process.env.FROM || 0); i < STATIONS.length; i++) for (let ri = 0; ri < 10; ri++) for (const lvl of [1, 2, 3]) {
   const ok = await page.evaluate(([i, ri, lvl]) => { window.__game.startStation(i); const { P } = window.__game.state(); if (ri >= P.n) return false; P.lvl = lvl; P.ri = ri; window.__game.nextRound(); return true; }, [i, ri, lvl]);
   if (!ok) continue; await audit(`站${i + 1} 第${ri + 1}题 ${lvl}档`);

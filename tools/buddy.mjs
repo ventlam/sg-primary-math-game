@@ -111,6 +111,7 @@ for (const [lang, a, b] of [['zh', '一年级下册', '二年级上册'], ['en',
   check(`家长页每一册前面写着册名 ${lang}`, JSON.stringify(x.head) === JSON.stringify([[0, a, '1'], [ix('2A1-1') + 1, b, '1']]) && x.rows === STATIONS.length + 2, JSON.stringify(x));
   check(`家长页的错题写着是哪一册的 ${lang}`, x.mist.length === 2 && x.mist[0].startsWith(b) && x.mist[1].startsWith(a), JSON.stringify(x.mist));
 }
-await open(null); await page.evaluate(() => window.__game.startStation(0)); await page.waitForTimeout(200); await page.evaluate(() => document.querySelector('#b-home').click()); await tap('#h-parents'); await page.evaluate(() => document.querySelector('#p-reset').click()); { const s = await S(); check('清空进度', !Object.keys(s.st).length && !s.at && !s.pet, JSON.stringify(s.st)); }
+await open(null); await page.evaluate(() => window.__game.startStation(0)); await page.waitForTimeout(200); await page.evaluate(() => document.querySelector('#b-home').click()); await tap('#h-parents'); await page.evaluate(() => document.querySelector('#p-reset').click()); { const s = await S(); check('清空进度先问一遍，没确认不清', Object.keys(s.st).length > 0, JSON.stringify(s.st)); }
+await page.evaluate(() => document.querySelector('#p-wipe').click()); { const s = await S(); check('清空进度', !Object.keys(s.st).length && !s.at && !s.pet, JSON.stringify(s.st)); }
 console.log(touch ? '手指' : '鼠标', '\n   ' + res.join('\n   ')); console.log('errors', errors);
 await browser.close(); server.close(); process.exit(errors.length || res.some((x) => x.startsWith('不对')) ? 1 : 0);

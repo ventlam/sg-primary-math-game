@@ -144,6 +144,14 @@ button:focus-visible { outline: calc(.4 * var(--cq)) solid #FF6BB5; outline-offs
 .card td, .card th { padding: calc(.5 * var(--cq)) calc(.8 * var(--cq)); border-bottom: 1px solid #E3E6FA; text-align: left; }
 .card .bk th { background: #EEF0FF; font-size: calc(2.1 * var(--cq)); }
 .dim { color: #9AA0C8; }
+/* 清空进度单独放在家长页最下面，和开关分开；点了先问一遍 */
+.wipe { margin-top: calc(2.4 * var(--cq)); padding-top: calc(1.2 * var(--cq)); border-top: 2px dashed #E3E6FA; }
+.tog.warn, .act.warn { color: #B4233C; }
+.tog.warn { background: #FFECEF; }
+.confirm { position: absolute; inset: 0; background: rgba(20,26,92,.55); display: flex; align-items: center; justify-content: center; z-index: 2; }
+.confirm .card { max-width: calc(62 * var(--cq)); }
+.confirm .row { display: flex; gap: calc(1.6 * var(--cq)); justify-content: center; margin-top: calc(1.6 * var(--cq)); }
+.confirm .act:focus-visible { outline: calc(.5 * var(--cq)) solid #232A7A; outline-offset: calc(.4 * var(--cq)); }
 .card p.small { font-size: calc(1.8 * var(--cq)); font-weight: 500; }
 .togs { display: flex; flex-wrap: wrap; gap: calc(1 * var(--cq)); margin: calc(1 * var(--cq)) 0 calc(1.4 * var(--cq)); }
 .tog { font-size: calc(1.9 * var(--cq)); padding: calc(.9 * var(--cq)) calc(1.6 * var(--cq)); border-radius: calc(2 * var(--cq)); border: 0; background: #EEF0FF; color: var(--navy); font-weight: 700; }
@@ -293,6 +301,10 @@ button:focus-visible { outline: calc(.4 * var(--cq)) solid #FF6BB5; outline-offs
 @keyframes streak { to { transform: translateX(-3800px); } }
 .burst { animation: burst 1.5s ease-out both; opacity: 0; }
 @keyframes burst { 0% { opacity: 0; transform: translate(0, 0) scale(.3); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1.4); } }
+/* 招牌动作：一节车厢坐满，窗一起亮一下就收住 */
+.winglow { animation: winglow .8s ease-out both; }
+@keyframes winglow { 0% { opacity: 0; } 16% { opacity: .9; } 45% { opacity: .55; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .winglow { animation: none; opacity: .75; } }
 @media (prefers-reduced-motion: reduce) { .bob, .bobslow, .hover, .sway, .drift, .blink, .blinkdot, .tw, #b-express.ready, .nudge, .glow, .tapme, .breathe, .jump, .wob, .born, .call, .want, .item.fresh svg { animation: none; } }
 </style>
 </head>
