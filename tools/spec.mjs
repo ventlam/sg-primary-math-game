@@ -39,6 +39,8 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   check('问的时候写明会删掉什么，默认停在“保留进度”上', a.focus === 'p-keep' && /学习记录/.test(a.says) && /星星/.test(a.says) && /小伙伴/.test(a.says), JSON.stringify(a));
   await page.keyboard.press('Escape'); await page.waitForTimeout(150);
   check('按 Esc：不清空', !(await page.$('.confirm')) && (await disk()) === before);
+  await ask(); await tap('.confirm h2'); await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+  check('点过框里的字再按 Esc：框关上，不清空', !(await page.$('.confirm')) && (await disk()) === before);
   await ask(); await tapAt({ x: 6, y: 6 });
   check('点到框外面：不清空', !(await page.$('.confirm')) && (await disk()) === before);
   await ask(); await tap('#p-keep');

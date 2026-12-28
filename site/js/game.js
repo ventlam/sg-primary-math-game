@@ -1195,7 +1195,7 @@ const K = {
     },
     act(r, a, k) {
       const sp = r.spec, L = sp.L; if (r.done || a !== 'obj') return;
-      if (r.phase === 'measure') { if (r.got.includes(k)) return; r.got.push(k); r.last = k; A.sfx('board'); if (r.got.length === L.length) { r.phase = 'ask'; r.t0 = performance.now(); say(this.askKey(sp)); } return draw(); }
+      if (r.phase === 'measure') { if (r.got.includes(k)) return; r.got.push(k); r.last = k; A.sfx('board'); if (r.got.length === L.length) { r.phase = 'ask'; r.t0 = performance.now(); ask(this.askKey(sp)); } return draw(); }
       if (performance.now() - r.t0 < HOLD) return;   // 量完最后一样时连点的第二下
       r.last = null; if (k === L.indexOf(sp.ask === 'long' ? Math.max(...L) : Math.min(...L))) return win();
       r.bad = k; miss(); if (r.tries >= 2) r.reveal = true; say(r.tries >= 2 ? 'ropeNo' : 'think'); draw();
@@ -1370,7 +1370,7 @@ const K = {
     act(r, a, k) {
       if (r.done) return; const sp = r.spec, N = [String(sp.a), String(sp.b)], first = [0, 1, 2].find((i) => N[0][i] !== N[1][i]);
       if (a === 'colp' && r.phase === 'col') {
-        if (k === first) { r.col = k; r.phase = 'row'; r.hold = performance.now(); r.bad = -1; r.reveal = false; A.sfx('board'); say(sp.ask === 'big' ? 'cmp3Big' : 'cmp3Small'); }
+        if (k === first) { r.col = k; r.phase = 'row'; r.hold = performance.now(); r.bad = -1; r.reveal = false; A.sfx('board'); ask(sp.ask === 'big' ? 'cmp3Big' : 'cmp3Small'); }
         else { r.bad = k; miss(); if (r.tries >= 2) r.reveal = true; say(k < first ? 'cmp3Same' : 'cmp3Left'); }
         return draw();
       }
@@ -1398,7 +1398,7 @@ const K = {
       if (r.done || performance.now() - r.hold < HOLD) return;   // 线刚放大，连点的第二下会落在新的一段上：不算
       const sp = r.spec, sz = r.size / 10, last = r.step === sp.depth - 1;
       if (a === 'seg' && !last) {
-        if (k === Math.floor((sp.n - r.lo) / sz)) { r.lo += k * sz; r.size = sz; r.step++; r.hold = performance.now(); r.bad = -1; r.reveal = false; r.pop = true; A.sfx('board'); say(r.step === sp.depth - 1 ? 'zoomTick' : 'zoomMore'); }
+        if (k === Math.floor((sp.n - r.lo) / sz)) { r.lo += k * sz; r.size = sz; r.step++; r.hold = performance.now(); r.bad = -1; r.reveal = false; r.pop = true; A.sfx('board'); ask(r.step === sp.depth - 1 ? 'zoomTick' : 'zoomMore'); }
         else { r.bad = k; miss(`${r.lo + k * sz}–${r.lo + (k + 1) * sz}`); if (r.tries >= 2) r.reveal = true; say(r.tries >= 2 ? 'zoomNo2' : 'zoomNo'); }
         return draw();
       }
@@ -1911,7 +1911,7 @@ function openPanel() {
   $('#p-unlock').onclick = () => { S.unlockAll = !S.unlockAll; save(); openPanel(); };
   // 清空进度：先问一遍。默认停在“保留进度”上；按 Esc、点到外面、点“保留进度”都什么也不删，只有点“清空”才清
   $('#p-reset').onclick = () => {
-    const box = document.createElement('div'); box.className = 'confirm'; box.setAttribute('role', 'alertdialog');
+    const box = document.createElement('div'); box.className = 'confirm'; box.tabIndex = -1; box.setAttribute('role', 'alertdialog');
     box.innerHTML = `<div class="card"><h2>${t('pResetAsk')}</h2><p>${t('pResetWhat')}</p><div class="row"><button class="act go" id="p-keep" data-tip="pKeep"><span>${t('pKeep')}</span></button><button class="act soft warn" id="p-wipe" data-tip="pWipe"><span>${t('pWipe')}</span></button></div></div>`;
     const shut = () => box.remove();
     box.onclick = (e) => { if (e.target === box) shut(); }; box.onkeydown = (e) => { if (e.key === 'Escape') { e.stopPropagation(); shut(); } };

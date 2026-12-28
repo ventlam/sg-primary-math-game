@@ -149,6 +149,7 @@ button:focus-visible { outline: calc(.4 * var(--cq)) solid #FF6BB5; outline-offs
 .tog.warn, .act.warn { color: #B4233C; }
 .tog.warn { background: #FFECEF; }
 .confirm { position: absolute; inset: 0; background: rgba(20,26,92,.55); display: flex; align-items: center; justify-content: center; z-index: 2; }
+.confirm:focus { outline: none; }
 .confirm .card { max-width: calc(62 * var(--cq)); }
 .confirm .row { display: flex; gap: calc(1.6 * var(--cq)); justify-content: center; margin-top: calc(1.6 * var(--cq)); }
 .confirm .act:focus-visible { outline: calc(.5 * var(--cq)) solid #232A7A; outline-offset: calc(.4 * var(--cq)); }

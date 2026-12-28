@@ -15,6 +15,18 @@ const errors = [];
 const mk = async (vp, touch) => { const ctx = await browser.newContext({ viewport: vp, hasTouch: touch, deviceScaleFactor: 1 }); const page = await ctx.newPage(); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); }); page.on('pageerror', (e) => errors.push('PAGEERROR ' + e.message)); await page.goto('http://localhost:' + port + '/'); await page.waitForTimeout(600); return page; };
 const out = (n) => path.join(here, '..', 'shots', n + '.png');
 fs.mkdirSync(path.join(here, '..', 'shots'), { recursive: true });
+// 一次就答对的题，答对那一刻上面的话不该变：要是换成了前一步的话，说明换到下一步时没有记下现在问的是哪一句（game.js 里用 ask，不用 say）。
+// 竖式不看：“满十了，点一下小格子”是做完了就该撤掉的提示
+const watchAsk = (page) => page.evaluate(() => {
+  const w = window.__ask = { seen: 0, back: [] }; let cur = null, prev = '', done = false;
+  setInterval(() => {
+    const { P, screen } = window.__game.state(), r = P && P.r, text = document.querySelector('#ptext').textContent;
+    if (!r || screen !== 'play') { cur = null; return; }
+    if (r !== cur) { cur = r; done = false; } else if (r.done && !done) { done = true; if (!r.tries && r.spec.kind !== 'col') { w.seen++; if (text !== prev) w.back.push(`${r.spec.kind} ${r.spec.show}：“${prev}”变成“${text}”`); } }
+    prev = text;
+  }, 20);
+});
+const tellAsk = async (page) => { const w = await page.evaluate(() => window.__ask); console.log(`一次答对的 ${w.seen} 题里，答对那一刻上面的话变了的 ${w.back.length} 题`, w.back.slice(0, 6)); };
 // 自动答一题：按题型做对的操作
 async function solve(page, wrongFirst) {
   const info = await page.evaluate(() => { const { P } = window.__game.state(); if (!P || !P.r) return null; const r = P.r; return { kind: r.spec.kind, spec: r.spec, phase: r.phase, done: r.done, ri: P.ri, n: P.n, now: r.now, put: r.put, d: r.d, lo: r.lo, size: r.size, step: r.step, c: r.c, exp: r.exp, rn: r.n, off: r.off, cur: r.cur, on: r.on }; });
@@ -203,6 +215,7 @@ if (mode === 'shots') {
   const page = await mk({ width: 1024, height: 768 }, true);
   if (process.argv[3] === 'en') { await page.click('#b-lang'); await page.waitForTimeout(1500); }
   const from = +(process.argv[4] || 0), to = +(process.argv[5] || 52);
+  await watchAsk(page);
   for (let i = from; i < to; i++) {
     await page.evaluate((i) => window.__game.startStation(i), i);
     await page.waitForTimeout(700);
@@ -218,6 +231,7 @@ if (mode === 'shots') {
     console.log('station', i + 1, [...kinds].join(','), JSON.stringify(res), 'steps', guard);
     if (i === 0) await page.screenshot({ path: out('result') });
   }
+  await tellAsk(page);
   console.log('voice', await page.evaluate(() => ({ clips: window.__game.clipCount(), missing: window.__game.voiceMissing })));
   await page.evaluate(() => { document.querySelector('#r-home').click(); }); await page.waitForTimeout(300);
   await page.screenshot({ path: out('home-after') });
