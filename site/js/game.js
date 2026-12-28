@@ -446,11 +446,12 @@ const K = {
   },
   build: {
     intro: (sp) => [['build', { n: sp.n }]],
-    start(r) { r.total = 0; r.hist = []; say(this.intro(r.spec)); this.ui(r); },
+    // r.who：车上从第一个座位起坐的是谁。请哪一位下车，走的就是哪一位，后面的往前坐；r.wh 记着每一步之前车上是谁，退回一步用
+    start(r) { r.total = 0; r.hist = []; r.who = []; r.wh = []; r.nid = 0; say(this.intro(r.spec)); this.ui(r); },
     ui(r) {
-      const add = (d) => () => { if (r.done) return; if (r.total + d > (r.spec.n > 40 ? 100 : 40)) { say(r.spec.n > 40 ? 'buildFull100' : 'buildFull'); return; } r.hist.push(d); r.total += d; r.popFrom = d === 1 ? r.total - 1 : 999; A.sfx(d === 10 ? 'ten' : 'board'); draw(); };
+      const add = (d) => () => { if (r.done) return; if (r.total + d > (r.spec.n > 40 ? 100 : 40)) { say(r.spec.n > 40 ? 'buildFull100' : 'buildFull'); return; } r.hist.push(d); r.wh.push(r.who.slice()); for (let j = 0; j < d; j++) r.who.push(r.nid++); r.total += d; r.popFrom = d === 1 ? r.total - 1 : 999; A.sfx(d === 10 ? 'ten' : 'board'); draw(); };
       zoneButtons([{ big: '+10', label: t('add10'), tip: 'ten', icon: I_TEN, cls: 'ten', fn: add(10) }, { big: '+1', label: t('add1'), tip: 'one', icon: I_ONE, cls: 'one', fn: add(1) }], [
-        ...undoTools(() => { if (r.done || !r.hist.length) return; r.total -= r.hist.pop(); r.popFrom = 999; A.sfx('tap'); draw(); }, () => { if (r.done) return; r.total = 0; r.hist = []; r.hand = false; A.sfx('tap'); draw(); }),
+        ...undoTools(() => { if (r.done || !r.hist.length) return; r.total -= r.hist.pop(); r.who = r.wh.pop(); r.popFrom = 999; A.sfx('tap'); draw(); }, () => { if (r.done) return; r.total = 0; r.hist = []; r.who = []; r.wh = []; r.nid = 0; r.hand = false; A.sfx('tap'); draw(); }),
         { label: t('depart'), tip: 'depart', icon: I_GO, cls: 'go', fn: () => {
           if (r.done) return; if (r.total === r.spec.n) return win();
           miss(r.total); if (r.tries >= 2) r.reveal = true; const more = r.total > r.spec.n; r.hand = more;   // 多了：教他把人请下来
@@ -459,7 +460,7 @@ const K = {
       ], true);
       syncTools(r);
     },
-    opt: (r) => ({ fitCars: Math.max(1, Math.ceil(r.spec.n / 10), Math.ceil(r.total / 10)), labels: r.reveal, mood: r.mood, popFrom: r.popFrom }),   // 画车的时候另加 glow；量位置（trainAt）用不着
+    opt: (r) => ({ fitCars: Math.max(1, Math.ceil(r.spec.n / 10), Math.ceil(r.total / 10)), labels: r.reveal, mood: r.mood, popFrom: r.popFrom, who: r.who }),   // 画车的时候另加 glow；量位置（trainAt）用不着
     // 车上的每一位都能点下来、拖下来；坐满的车厢上有个“−10”，一次下来十位
     draw(r) {
       let x = '';
@@ -477,9 +478,9 @@ const K = {
     // 请 n 位下来，从画面里的 at 那个位置走下站台
     off(r, n, at, i) {
       if (r.done || r.total < n) return;
-      r.hist.push(-n); r.total -= n; r.popFrom = 999; r.hand = false; A.sfx('hop'); draw();
+      r.hist.push(-n); r.wh.push(r.who.slice()); const gone = r.who.splice(i, n); r.total -= n; r.popFrom = 999; r.hand = false; A.sfx('hop'); draw();
       const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('transform', `translate(${at.x} ${at.y})`); g.setAttribute('pointer-events', 'none');
-      g.innerHTML = `<g class="walkoff">${n === 10 ? pod(0, 0, i) : blob(0, 0, 44, i, { feet: true })}</g>`; el.fx.appendChild(g); setTimeout(() => g.remove(), 800);
+      g.innerHTML = `<g class="walkoff">${n === 10 ? pod(0, 0, 0, false, gone) : blob(0, 0, 44, gone[0], { feet: true })}</g>`; el.fx.appendChild(g); setTimeout(() => g.remove(), 800);
     },
     act(r, a, k) {
       const at = trainAt(r.total, this.opt(r)), q = seatXY(k, at.small);
@@ -1981,7 +1982,7 @@ el.scene.addEventListener('pointerdown', (e) => {
 window.addEventListener('pointermove', (e) => {
   if (!drag || e.pointerId !== drag.id) return; const p = pt(e);
   if (!drag.on) { if (Math.hypot(p.x - drag.x, p.y - drag.y) < 18) return; drag.on = true; drag.g.setAttribute('fill-opacity', '1'); }   // 座位先盖住，不重画：重画会丢掉手指正按着的东西
-  el.fx.innerHTML = `<g pointer-events="none">${blob(p.x, p.y, 50, drag.k, { feet: true })}</g>`;
+  el.fx.innerHTML = `<g pointer-events="none">${blob(p.x, p.y, 50, drag.r.who && drag.r.who[drag.k] != null ? drag.r.who[drag.k] : drag.k, { feet: true })}</g>`;
 });
 const endDrag = (e, ok) => {
   if (!drag || e.pointerId !== drag.id) return; const d = drag; drag = null; if (!d.on) return;

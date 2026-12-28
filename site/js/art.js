@@ -265,9 +265,9 @@ export function signBoard(x, y, text, z = 1) {
   return `<g data-num="${text}" transform="translate(${x} ${y}) scale(${z})"><rect x="-108" y="-96" width="216" height="192" rx="46" fill="${T.led}" opacity=".45"/><rect x="-102" y="-78" width="204" height="180" rx="42" fill="${T.dark}" opacity=".5"/><rect x="-102" y="-90" width="204" height="180" rx="42" fill="${T.sign}" stroke="${T.led}" stroke-width="6"/><path d="M-70 -68H40" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".28"/><text x="0" y="44" text-anchor="middle" font-family="${NUM}" font-size="${String(text).length > 2 ? 92 : 124}" font-weight="800" fill="#fff">${text}</text></g>`;
 }
 // 十人小队：十个小乘客排成两排，坐在一个圆角的小台子上
-export function pod(x, y, base, badge) {
+export function pod(x, y, base, badge, who = null) {
   let s = `<g transform="translate(${x} ${y})"><rect x="-112" y="-62" width="224" height="130" rx="40" fill="${T.frame}" stroke="${T.frame}" stroke-width="7" opacity=".4" transform="translate(0 10)"/><rect x="-112" y="-62" width="224" height="130" rx="40" fill="url(#gcard)" stroke="${T.frame}" stroke-width="7"/>`;
-  for (let i = 0; i < 10; i++) s += mini(-80 + (i % 5) * 40, -24 + (i < 5 ? 0 : 50), 17, base + i);
+  for (let i = 0; i < 10; i++) s += mini(-80 + (i % 5) * 40, -24 + (i < 5 ? 0 : 50), 17, who && who[i] != null ? who[i] : base + i);
   if (badge) s += `<circle cx="96" cy="-56" r="34" fill="${T.sign}"/><text x="96" y="-40" text-anchor="middle" font-family="${NUM}" font-size="42" font-weight="800" fill="#fff">10</text>`;
   return s + `</g>`;
 }

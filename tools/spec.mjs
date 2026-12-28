@@ -98,6 +98,28 @@ const boardAndCompare = async (name, sel, n) => {
   check('要几节小车：车上坐的是站台上最前面的几位', same(c1.slice(0, k), c0.slice(0, k)) && same(c1.slice(k), c0.slice(k)) && c1.length === c0.length, JSON.stringify({ car: c1.slice(0, k), front: c0.slice(0, k) }));
 }
 
+{ // 照牌子安排乘客：请车上的哪一位下来，走的就是哪一位，后面的往前坐；退回一步，他回到原来的座位；拖下来、一次下来十位也认人
+  await open(base); await go(ix('1B12-2'), 'build', 2); await page.waitForTimeout(700);
+  const cdp = touch ? await page.context().newCDPSession(page) : null;
+  const drag = async (a, b) => { const pts = Array.from({ length: 9 }, (_, k) => ({ x: a.x + (b.x - a.x) * k / 8, y: a.y + (b.y - a.y) * k / 8 }));
+    if (touch) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [pts[0]] }); for (const q of pts.slice(1)) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [q] }); await page.waitForTimeout(16); } await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); }
+    else { await page.mouse.move(pts[0].x, pts[0].y); await page.mouse.down(); for (const q of pts.slice(1)) { await page.mouse.move(q.x, q.y); await page.waitForTimeout(16); } await page.mouse.up(); }
+    await page.waitForTimeout(300); };
+  const on = async () => (await seats()).filter(Boolean), cut = (a, k, n = 1) => a.filter((_, i) => i < k || i >= k + n);
+  await tap('.act.ten'); await tap('.act.ten'); for (let k = 0; k < 4; k++) await tap('.act.one'); await page.waitForTimeout(300);
+  const c0 = await on(); let k = 2; while (k < 9 && same(cut(c0, k), cut(c0, c0.length - 1))) k++;   // 挑一位：他走和最后一位走，看得出不一样
+  await tap(`#world [data-act="off"][data-k="${k}"]`, 900); const c1 = await on();
+  check(`安排乘客：点第 ${k + 1} 个座位上的那一位，走的就是他，后面的往前坐`, c0.length === 24 && same(c1, cut(c0, k)), JSON.stringify({ k, c0, c1 }));
+  await tap('#acts [data-tool]', 300); check('安排乘客：退回一步，他回到原来的座位', same(await on(), c0));
+  { let j = 12; while (j < 20 && same(cut(c0, j), cut(c0, c0.length - 1))) j++;
+    const a = await at(`#world [data-act="off"][data-k="${j}"]`), rail = await at('#acts .act.ten'); await drag(a, touch ? { x: rail.x + 90, y: a.y } : { x: a.x, y: rail.y - 90 });
+    check(`安排乘客：把第 ${j + 1} 个座位上的那一位拖下来，走的就是他`, same(await on(), cut(c0, j)), JSON.stringify({ j, c0, now: await on() })); await tap('#acts [data-tool]', 300); }
+  await tap('#world [data-act="off10"]', 900); const c2 = await on();
+  check('安排乘客：−10，下来的是那一节的十位，剩下的还是原来的人', same(c2, cut(c0, 10, 10)), JSON.stringify({ c0, c2 }));
+  await tap('#acts [data-tool]', 300); check('安排乘客：退回一步，十位回到原来的座位', same(await on(), c0));
+  await tap('#acts [data-tool]:nth-of-type(2)', 300); check('安排乘客：重来，车空了', (await on()).length === 0);
+}
+
 /* ───────── 四、招牌动作：一节车厢坐满，窗一起亮一下 ───────── */
 const glows = () => page.evaluate(() => [...document.querySelectorAll('#world .winglow')].map((g) => ({ delay: g.style.animationDelay, op: +getComputedStyle(g).opacity })));
 { // 一次上十位也算；亮的时候第十一位照样能上车
