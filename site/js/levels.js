@@ -673,12 +673,12 @@ const rulerS = (lvl) => { const len = [0, R(3, 7), R(5, 11), R(7, 13)][lvl], off
 const rulerQ = (lvl) => { const from = lvl === 3 ? R(1, 4) : 0, len = [0, R(3, 8), R(6, 13), R(4, 10)][lvl]; return { sayk: [from ? 'rulerFrom' : 'rulerAsk'], pic: { t: 'ruler', len, from }, ans: len, show: (from ? from + '→' + (from + len) : len) + ' cm', mk: (k) => optsN(len, from ? [len + from, len + 1, len - 1] : [len + 1, len - 1, len + 2], k, [0], 15) }; };
 // 红彩带比蓝彩带长几厘米
 const rcmpQ = (lvl) => { const b = [0, R(2, 5), R(3, 7), R(4, 8)][lvl], d = [0, R(1, 3), R(2, 5), R(3, 6)][lvl], a = b + d; return { sayk: ['rcmpAsk'], pic: { t: 'rcmp', a, b }, ans: d, show: a + ' cm − ' + b + ' cm', mk: (k) => optsN(d, [a, b, d + 1, d - 1], k, [0], 15) }; };
-// 估一估：上面一条是 10 厘米（一根 1 米），下面的东西大约是它的几倍。选项离得开，不用量也分得出来
+// 估一估：上面一条是 10 厘米（一根 1 米），下面的东西大约是它的几倍。选项和答案至少差答案的三分之一，不用量也分得出来
 const EST = {
-  cm: [[], [[20, [5, 40]], [30, [10, 50]], [40, [10, 20]]], [[5, [10, 20]], [20, [10, 30]], [30, [20, 40]], [40, [30, 50]]], [[5, [10, 15]], [15, [5, 25]], [25, [15, 35]], [35, [25, 45]], [50, [40, 60]]]],
-  m: [[], [[2, [1, 5]], [3, [1, 6]], [4, [2, 8]]], [[2, [1, 3]], [3, [2, 4]], [4, [3, 5]], [5, [4, 6]]], [[3, [2, 4]], [4, [3, 5]], [5, [4, 6]], [6, [5, 7]], [7, [6, 8]]]],
+  cm: [[], [[20, [5, 40]], [30, [10, 50]], [40, [10, 20]]], [[5, [10, 20]], [20, [10, 30]], [30, [20, 40]], [40, [20, 60]]], [[5, [10, 15]], [15, [5, 25]], [25, [15, 35]], [35, [20, 50]], [50, [30, 70]]]],
+  m: [[], [[2, [1, 5]], [3, [1, 6]], [4, [2, 8]]], [[2, [1, 3]], [3, [1, 5]], [4, [2, 6]], [5, [3, 8]]], [[3, [2, 4]], [4, [2, 6]], [5, [3, 7]], [6, [4, 8]], [7, [4, 10]]]],
 };
-const estQ = (u) => (lvl) => { const [ans, near] = pick(EST[u][lvl]), ref = u === 'cm' ? 10 : 1; return { sayk: [u === 'cm' ? 'estCm' : 'estM'], pic: { t: 'est', u, k: ans / ref }, ans, show: '≈ ' + ans + ' ' + u, mk: (n) => shuffle([ans, ...near, ...(n > 3 ? [Math.max(ans, ...near) + ref] : [])]) }; };
+const estQ = (u) => (lvl) => { const [ans, near] = pick(EST[u][lvl]), ref = u === 'cm' ? 10 : 1; return { sayk: [u === 'cm' ? 'estCm' : 'estM'], pic: { t: 'est', u, k: ans / ref }, ans, show: '≈ ' + ans + ' ' + u, mk: (n) => shuffle([ans, ...near, ...(n > 3 ? [Math.max(ans, ...near) + ref * Math.ceil(ans / ref / 3)] : [])]) }; };
 const estT = (u) => (l) => tun3(estQ(u)(l)), estF = (u) => (l) => fish3(estQ(u)(l));
 // 用 1 米长的尺子量木板：和一年级用方块量是同一种玩法，摆的是一根一根的米尺
 const M_LINES = [['mTell'], ['mLess'], ['mMore'], ['unitsHelp'], ['mAsk'], ['think']];
