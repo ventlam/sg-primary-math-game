@@ -186,6 +186,16 @@ for (const [id, ri, kind] of [['2A4-1', 0, 'ruler'], ['2A5-1', 0, 'bal'], ['2A5-
   if (ok) { await page.waitForTimeout(450); const a = await page.evaluate((v) => { const r = document.querySelector(`#acts .choice[data-v="${v}"]`).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, sp.ans); await tapAt(a.x, a.y); await page.waitForTimeout(100); ok = (await state()).done; }
   note('连点两下', ok, `${kind} 隔 ${gap} 毫秒 ${JSON.stringify(got)}`);
 }
+// 还没弄对就连点两下“好了”“发车”：只记一次错，不会马上跳到第二次的提示；停一停再按，才记第二次
+for (const kind of ['ruler', 'scale', 'bal', 'unitsM', 'units', 'match', 'clock', 'pay', 'adj', 'build', 'alight', 'dial', 'regroup']) for (const gap of [80, 300]) {
+  const found = await page.evaluate(([kind, ids]) => { for (const [i, n] of ids) for (let ri = 0; ri < n; ri++) { window.__game.startStation(i); const { P } = window.__game.state(); P.warm = false; P.next = null; P.lvl = 2; P.ri = ri; window.__game.nextRound(); const sp = window.__game.state().P.r.spec; if (sp.kind === kind.replace('M', '') && (sp.kind !== 'units' || !!sp.m === (kind === 'unitsM')) && (kind !== 'match' || sp.mode === 'fill')) return true; } return false; }, [kind, STATIONS.map((x, i) => [i, x.rounds]).filter(([i]) => { for (let q = 0; q < STATIONS[i].rounds; q++) if (STATIONS[i].gen(2, q, false).kind === kind.replace('M', '')) return true; return false; })]);
+  if (!found) { note('没弄对时连点两下', false, `没有找到 ${kind}`); continue; }
+  await page.waitForTimeout(500);
+  const c = await page.evaluate(() => { const r = document.querySelector('#acts .act.go').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }), tries = () => page.evaluate(() => window.__game.state().P.r.tries);
+  await tapAt(c.x, c.y); await page.waitForTimeout(gap); await tapAt(c.x, c.y); await page.waitForTimeout(60); const one = await tries();
+  await page.waitForTimeout(460); await tapAt(c.x, c.y); await page.waitForTimeout(60); const two = await tries();
+  note('没弄对时连点两下', one === 1 && two === 2, `${kind} 隔 ${gap} 毫秒：连点后记了 ${one} 次，再按一次后记了 ${two} 次`);
+}
 // 首页和线路图：换一段、打开线路图、点一个大站回首页、点站牌、关上线路图
 { await page.evaluate(() => document.querySelector('#b-home').click()); await page.waitForTimeout(500);
   const at = (sel) => page.evaluate((sel) => { const e = document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, in: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }; }, sel);

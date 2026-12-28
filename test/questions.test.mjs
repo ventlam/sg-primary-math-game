@@ -229,7 +229,7 @@ test('第 4、5 章：尺子、估一估、秤、天平出的题都对，答案�
     }
     else if (p && p.t === 'ruler') { assert.ok(p.from + p.len <= 15 && sp.ans === p.len, where); if (lvl === 3) assert.ok(p.from > 0, where); else assert.equal(p.from, 0, where); }
     else if (p && p.t === 'rcmp') { assert.ok(p.a > p.b && p.a <= 15 && sp.ans === p.a - p.b, where); }
-    else if (p && p.t === 'est') { const ref = p.u === 'cm' ? 10 : 1; assert.equal(sp.ans, p.k * ref, where); if (sp.opts) for (const o of sp.opts) if (o !== sp.ans) assert.ok(o > 0 && Math.abs(o - sp.ans) >= ref / 2, `${where}: 选项 ${o} 和答案离得太近`); }
+    else if (p && p.t === 'est') { const ref = p.u === 'cm' ? 10 : 1; assert.equal(sp.ans, p.k * ref, where); if (sp.opts) for (const o of sp.opts) if (o !== sp.ans) assert.ok(o > 0 && Math.abs(o - sp.ans) >= Math.max(ref / 2, sp.ans / 3), `${where}: 选项 ${o} 和答案离得太近`); }
     else if (p && p.t === 'scale') { assert.ok(p.v > 0 && p.v < p.max && sp.ans === p.v, where); assert.equal(p.v % (p.u === 'g' ? (p.half ? 50 : 100) : 1), 0, `${where}: 指针指在两格中间`); if (sp.opts) for (const o of sp.opts) assert.ok(o > 0 && o < p.max, `${where}: 选项 ${o} 秤上指不出来`); }
     else if (p && p.t === 'two') { const sum = sp.show.includes('+'); assert.ok(p.a >= p.b && p.b > 0, where); if (!sum) assert.ok(p.a > p.b, where); assert.equal(sp.ans, sum ? p.a + p.b : p.a - p.b, where); assert.ok(sp.ans <= (p.u === 'g' ? 950 : 99), where); }
     else assert.fail(`${where}: 这两章不该出这种题`);

@@ -109,18 +109,26 @@ function choiceButtons(opts, onPick, lab) {
 const ICO = (d) => `<svg class="ico" viewBox="0 0 24 24"><path d="${d}" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const I_UNDO = ICO('M9 4.5 4 9.5l5 5M4.5 9.5H14a5 5 0 0 1 0 10h-4'), I_REDO = ICO('M19.5 12.5a7.5 7.5 0 1 1-2.3-5.9M19.8 2.8v4.6h-4.6'), I_GO = ICO('M4 12h15M13 5.5 19.5 12 13 18.5'), I_HOME = ICO('M3 11.5 12 4l9 7.5M6 10v9.5h12V10');
 const I_TEN = `<svg class="pic" viewBox="-124 -72 248 158">${pod(0, 0, 0)}</svg>`, I_ONE = `<svg class="pic" viewBox="-66 -84 132 146">${blob(0, 0, 50, 1, { feet: true })}</svg>`;
+// 接上下面那排按钮。“好了”“发车”连点两下，第二下不算：没弄对的时候，不然一次就记成错两次，提示也跟着早出来。中间按过别的按钮就算新的一次
+function wire(list) {
+  let last = -1, t0 = 0;
+  el.acts.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+    const k = +b.dataset.k, now = performance.now(); if (list[k].cls === 'go' && last === k && now - t0 < HOLD) return;
+    last = k; t0 = now; A.initAudio(); list[k].fn(b);
+  }));
+}
 // 分成两块的按钮：左边往上加，右边退回、重来、出发。left 是给左下角的站牌让出来的地方；没有站牌的画面，按钮上面还有东西，做矮一点
 function zoneButtons(add, tools, left) {
   const list = [...add, ...tools], btn = (b, k) => `<button class="act ${b.cls || ''}" data-k="${k}" data-tip="${b.tip}" ${b.tool ? 'data-tool disabled' : ''} aria-label="${b.label}">${b.icon || ''}${b.big ? `<b>${b.big}</b>` : ''}${b.big && b.icon ? '' : `<span>${b.label}</span>`}</button>`;
   el.acts.innerHTML = (left ? '<i class="room"></i>' : '') + (add.length ? `<div class="zone add ${left ? '' : 'slim'}">${add.map((b, k) => btn(b, k)).join('')}</div>` : '') + `<div class="zone ${left ? '' : 'slim'}">${tools.map((b, k) => btn(b, add.length + k)).join('')}</div>`;
-  el.acts.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { A.initAudio(); list[+b.dataset.k].fn(b); }));
+  wire(list);
 }
 // 退回一次、全部重来：一步都没走的时候按钮是灰的
 const undoTools = (undo, redo) => [{ label: t('undo'), tip: 'undo', icon: I_UNDO, cls: 'soft', tool: true, fn: undo }, { label: t('redo'), tip: 'redo', icon: I_REDO, cls: 'soft', tool: true, fn: redo }];
 const syncTools = (r) => el.acts.querySelectorAll('[data-tool]').forEach((b) => { b.disabled = r.done || !r.hist.length; });
 function actionButtons(list) {
   el.acts.innerHTML = list.map((b, k) => `<button class="act ${b.cls || ''}" data-k="${k}" data-tip="${b.tip}">${b.big ? `<b>${b.big}</b>` : ''}<span>${b.label}</span></button>`).join('') + (list.note ? `<div class="note">${list.note}</div>` : '');
-  el.acts.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { A.initAudio(); list[+b.dataset.k].fn(b); }));
+  wire(list);
 }
 
 /* ───────── 一题的对错 ───────── */
@@ -264,13 +272,16 @@ const weightSvg = (x, y, v, k, pop) => { const w = [72, 62, 52][k], h = [62, 54,
 function scaleSvg(cx, cy, p, z = 1, o = {}) {
   const fy = 48, R0 = 122, g = p.u === 'g', n = g ? 10 : p.max, fs = g ? 28 : p.max === 20 ? 30 : 32, text = (i) => (g ? (i % 2 ? '' : i * 100) : p.max === 20 ? (i % 2 ? '' : i) : i), at = (f, r) => [(Math.sin(f * 2 * Math.PI) * r).toFixed(1), (fy - Math.cos(f * 2 * Math.PI) * r).toFixed(1)];
   let s = `<rect x="-160" y="-92" width="320" height="264" rx="44" fill="${T.frame}" opacity=".4" transform="translate(0 10)"/><rect x="-160" y="-92" width="320" height="264" rx="44" fill="#8FD3FF" stroke="#2C8FD0" stroke-width="6"/><rect x="-26" y="-100" width="52" height="10" fill="#2C8FD0"/><rect x="-140" y="-114" width="280" height="18" rx="9" fill="#EAF6FF" stroke="#2C8FD0" stroke-width="5"/><circle cy="${fy}" r="${R0}" fill="#fff" stroke="#2C8FD0" stroke-width="6"/>`;
+  let nums = '';
   for (let i = 0; i < n; i++) {
-    const [x1, y1] = at(i / n, R0 - 6), [x2, y2] = at(i / n, R0 - 24), [tx, ty] = at(i / n, R0 - 52), lb = text(i);
-    s += `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="#232A7A" stroke-width="${lb === '' ? 4 : 6}" stroke-linecap="round"/>` + (lb === '' ? '' : `<text x="${tx}" y="${(+ty + fs * 0.36).toFixed(1)}" text-anchor="middle" font-family="${NUM}" font-size="${fs}" font-weight="800" fill="#232A7A">${lb}</text>`);
+    const [x1, y1] = at(i / n, R0 - 6), [x2, y2] = at(i / n, R0 - 24), [tx, ty] = at(i / n, R0 - (g ? 57 : 54)), lb = text(i);
+    s += `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="#232A7A" stroke-width="${lb === '' ? 4 : 6}" stroke-linecap="round"/>`;
+    if (lb !== '') nums += `<text x="${tx}" y="${(+ty + fs * 0.36).toFixed(1)}" text-anchor="middle" font-family="${NUM}" font-size="${fs}" font-weight="800" fill="#232A7A" stroke="#fff" stroke-width="10" stroke-linejoin="round" paint-order="stroke">${lb}</text>`;
     if (p.half) { const [a1, b1] = at((i + 0.5) / n, R0 - 6), [a2, b2] = at((i + 0.5) / n, R0 - 16); s += `<path d="M${a1} ${b1}L${a2} ${b2}" stroke="#232A7A" stroke-width="3" stroke-linecap="round" opacity=".7"/>`; }
   }
   if (o.hint != null) { const [hx, hy] = at(o.hint / p.max, R0 - 15); s += `<circle class="tw" cx="${hx}" cy="${hy}" r="14" fill="#FF5AAB" stroke="#fff" stroke-width="4"/>`; }
-  s += `<text y="${fy + 40}" text-anchor="middle" font-family="${NUM}" font-size="${g ? 26 : 22}" font-weight="800" fill="#2C8FD0">${uw(p.u)}</text><g transform="translate(0 ${fy}) rotate(${(p.v / p.max * 360).toFixed(1)})"><path d="M0 18L-8 0L0 ${-(R0 - 30)}L8 0z" fill="#FF5A5A" stroke="#D83A3A" stroke-width="2" stroke-linejoin="round"/></g><circle cy="${fy}" r="10" fill="#232A7A"/>`;
+  // 指针从数字底下过去（数字带一圈白边），箭头伸到刻度上：指着哪个数，那个数都看得清
+  s += `<text y="${fy + 40}" text-anchor="middle" font-family="${NUM}" font-size="${g ? 26 : 22}" font-weight="800" fill="#2C8FD0">${uw(p.u)}</text><g transform="translate(0 ${fy}) rotate(${(p.v / p.max * 360).toFixed(1)})"><path d="M-5 16L-4 ${-(R0 - 30)}H-11L0 ${-(R0 - 9)}L11 ${-(R0 - 30)}H4L5 16z" fill="#FF5A5A" stroke="#D83A3A" stroke-width="2" stroke-linejoin="round"/></g><circle cy="${fy}" r="10" fill="#232A7A"/>` + nums;
   if (p.sand != null) { if (p.sand > 0) { const w = 40 + 70 * p.sand, h = 14 + 36 * p.sand; s += `<path d="M${-w} -114Q${-w * 0.5} ${-114 - h * 1.5} 0 ${-114 - h}Q${w * 0.5} ${-114 - h * 1.5} ${w} -114z" fill="#F2C879" stroke="#C99A3A" stroke-width="5" stroke-linejoin="round"/>`; } }
   else s += parcel(0, -114, p.ci || 0, 0.62);
   return `<g transform="translate(${cx} ${cy}) scale(${z})">${s}</g>`;
