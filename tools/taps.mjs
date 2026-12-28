@@ -18,7 +18,7 @@ const tapAt = async (x, y) => { if (touch) await page.touchscreen.tap(x, y); els
 const centre = (act, k) => page.evaluate(([act, k]) => { const g = document.querySelector(`#world [data-act="${act}"][data-k="${k}"]`); if (!g) return null; const r = g.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, in: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }; }, [act, k]);
 const state = () => page.evaluate(() => { const { P } = window.__game.state(); const r = P.r; return { kind: r.spec.kind, spec: r.spec, done: !!r.done, phase: r.phase, aboard: r.aboard, val: r.val, d: r.d }; });
 const tally = {}; const note = (kind, ok, why) => { const t = tally[kind] ||= { tried: 0, ok: 0, bad: [] }; t.tried++; if (ok) t.ok++; else t.bad.push(why); };
-for (let i = +(process.env.FROM || 0); i < +(process.env.TO || 72); i++) {   // FROM=52 只点二年级的站，TO=8 只点最前面的八站
+for (let i = +(process.env.FROM || 0); i < +(process.env.TO || 81); i++) {   // FROM=52 只点二年级的站，TO=8 只点最前面的八站
   for (const ri of [0, 1, 2, 3, 4]) {
     await page.evaluate(([i, ri]) => { window.__game.startStation(i); const { P } = window.__game.state(); if (ri) { P.ri = ri; window.__game.nextRound(); } }, [i, ri]);
     await page.waitForTimeout(750);
@@ -72,6 +72,21 @@ for (let i = +(process.env.FROM || 0); i < +(process.env.TO || 72); i++) {   // 
       else { if (sp.build) for (let k = 0; k < sp.pile.length; k++) await go(await centre('ico', k)); await page.waitForTimeout(450); await go(sp.pickK != null ? await centre('col', sp.pickK) : await choice(sp.ans)); }
       await page.waitForTimeout(150);
       note(st.kind, (await state()).done && inside, `站${i + 1} 第${ri + 1}题 ${sp.mode || sp.ask || ''} ${sp.show} 点完没过${inside ? '' : '，有的在窗口外'}`);
+    } else if (['ruler', 'sense', 'scale', 'bal', 'heavy'].includes(st.kind)) {
+      // 第 4、5 章：下面的按钮、选单位的按钮、天平上的包裹，都按坐标真的点
+      const box = (sel) => page.evaluate((sel) => { const e = typeof sel === 'number' ? document.querySelectorAll('#acts .act')[sel] : document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, in: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }; }, sel);
+      const choice = (v) => box(`#acts .choice[data-v="${v}"]`), n = await page.evaluate(() => document.querySelectorAll('#acts .act').length);
+      let inside = true; const go = async (c) => { if (!c) { inside = false; return; } inside = inside && c.in; await tapAt(c.x, c.y); await page.waitForTimeout(170); };
+      if (st.kind === 'sense') await go(await choice(sp.us.indexOf(sp.u)));
+      else if (st.kind === 'heavy') { const c = await centre('hv', sp.key); if (c) { const hgt = await page.evaluate((k) => document.querySelector(`#world [data-act="hv"][data-k="${k}"]`).getBoundingClientRect().height, sp.key); c.y += hgt * 0.2; } await go(c); }   // 点在画出来的包裹上，不点它上面的空当
+      else {
+        if (st.kind === 'ruler') for (let q = Math.abs(sp.off); q > 0; q--) await go(await box(sp.off > 0 ? 0 : 1));
+        else { const list = st.kind === 'scale' ? sp.adds : sp.ws; let left = sp.v; for (let k = 0; k < list.length; k++) while (left >= list[k]) { await go(await box(k)); left -= list[k]; } }
+        await go(await box(n - 1));
+        if (st.kind !== 'scale') { await page.waitForTimeout(450); await go(await choice(sp.ans)); }
+      }
+      await page.waitForTimeout(150);
+      note(st.kind, (await state()).done && inside, `站${i + 1} 第${ri + 1}题 ${sp.show} 点完没过${inside ? '' : '，有的在窗口外'}`);
     } else if (['dial', 'split', 'cmp3', 'zoom', 'bond', 'bar'].includes(st.kind)) {
       // 二年级：数字轮的箭头、牌子、格子、数轴上的段和点、拆法、加减号，都按坐标真的点
       const box = (sel) => page.evaluate((sel) => { const e = document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, in: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }; }, sel);
@@ -154,6 +169,33 @@ for (const [id, ri, kind] of [['1B10-2', 0, 'rope'], ['1B10-3', 1, 'units'], ['1
   if (ok) { await page.waitForTimeout(450); const a = kind === 'rope' ? await centre('obj', sp.L.indexOf((sp.ask === 'long' ? Math.max : Math.min)(...sp.L))) : await page.evaluate((v) => { const r = document.querySelector(`#acts .choice[data-v="${v}"]`).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, sp.ans); await tapAt(a.x, a.y); await page.waitForTimeout(100); ok = (await state()).done; }
   note('连点两下', ok, `${kind} 隔 ${gap} 毫秒 ${JSON.stringify(got)}`);
 }
+// 第 4、5 章的连点两下：挪好、放好以后按“好了”，紧跟着的第二下落在新出来的答案上不能算；包裹点错了，紧跟着的第二下不再记一次错
+for (const [id, ri, kind] of [['2A4-1', 0, 'ruler'], ['2A5-1', 0, 'bal'], ['2A5-3', 0, 'heavy']]) for (const gap of [80, 180, 300]) {
+  await page.evaluate(([i, ri]) => { window.__game.startStation(i); const { P } = window.__game.state(); P.warm = false; P.next = null; P.lvl = 2; P.ri = ri; window.__game.nextRound(); }, [STATIONS.findIndex((x) => x.id === id), ri]); await page.waitForTimeout(500);
+  const { spec: sp, kind: now } = await state(); if (now !== kind) { note('连点两下', false, `${id} 出来的是 ${now}，不是 ${kind}`); continue; }
+  if (kind === 'heavy') {
+    const k = (sp.key + 1) % sp.cs.length, c = await centre('hv', k), hgt = await page.evaluate((k) => document.querySelector(`#world [data-act="hv"][data-k="${k}"]`).getBoundingClientRect().height, k);
+    await tapAt(c.x, c.y + hgt * 0.2); await page.waitForTimeout(gap); await tapAt(c.x, c.y + hgt * 0.2); await page.waitForTimeout(60);
+    const got = await page.evaluate(() => { const r = window.__game.state().P.r; return { tries: r.tries, done: !!r.done }; });
+    note('连点两下', got.tries === 1 && !got.done, `${kind} 隔 ${gap} 毫秒 ${JSON.stringify(got)}`); continue;
+  }
+  await page.evaluate(([kind, sp]) => { const b = (k) => document.querySelectorAll('#acts .act')[k].click(); if (kind === 'ruler') for (let q = Math.abs(sp.off); q > 0; q--) b(sp.off > 0 ? 0 : 1); else { let left = sp.v; sp.ws.forEach((w, k) => { while (left >= w) { b(k); left -= w; } }); } }, [kind, sp]);
+  const c = await page.evaluate(() => { const r = document.querySelector('#acts .act.go').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  await tapAt(c.x, c.y); await page.waitForTimeout(gap); await tapAt(c.x, c.y); await page.waitForTimeout(60);
+  const got = await page.evaluate(() => { const r = window.__game.state().P.r; return { kind: r.spec.kind, phase: r.phase, tries: r.tries, done: !!r.done }; }); let ok = got.phase === 'ask' && !got.tries && !got.done;
+  if (ok) { await page.waitForTimeout(450); const a = await page.evaluate((v) => { const r = document.querySelector(`#acts .choice[data-v="${v}"]`).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, sp.ans); await tapAt(a.x, a.y); await page.waitForTimeout(100); ok = (await state()).done; }
+  note('连点两下', ok, `${kind} 隔 ${gap} 毫秒 ${JSON.stringify(got)}`);
+}
+// 还没弄对就连点两下“好了”“发车”：只记一次错，不会马上跳到第二次的提示；停一停再按，才记第二次
+for (const kind of ['ruler', 'scale', 'bal', 'unitsM', 'units', 'match', 'clock', 'pay', 'adj', 'build', 'alight', 'dial', 'regroup']) for (const gap of [80, 300]) {
+  const found = await page.evaluate(([kind, ids]) => { for (const [i, n] of ids) for (let ri = 0; ri < n; ri++) { window.__game.startStation(i); const { P } = window.__game.state(); P.warm = false; P.next = null; P.lvl = 2; P.ri = ri; window.__game.nextRound(); const sp = window.__game.state().P.r.spec; if (sp.kind === kind.replace('M', '') && (sp.kind !== 'units' || !!sp.m === (kind === 'unitsM')) && (kind !== 'match' || sp.mode === 'fill')) return true; } return false; }, [kind, STATIONS.map((x, i) => [i, x.rounds]).filter(([i]) => { for (let q = 0; q < STATIONS[i].rounds; q++) if (STATIONS[i].gen(2, q, false).kind === kind.replace('M', '')) return true; return false; })]);
+  if (!found) { note('没弄对时连点两下', false, `没有找到 ${kind}`); continue; }
+  await page.waitForTimeout(500);
+  const c = await page.evaluate(() => { const r = document.querySelector('#acts .act.go').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }), tries = () => page.evaluate(() => window.__game.state().P.r.tries);
+  await tapAt(c.x, c.y); await page.waitForTimeout(gap); await tapAt(c.x, c.y); await page.waitForTimeout(60); const one = await tries();
+  await page.waitForTimeout(460); await tapAt(c.x, c.y); await page.waitForTimeout(60); const two = await tries();
+  note('没弄对时连点两下', one === 1 && two === 2, `${kind} 隔 ${gap} 毫秒：连点后记了 ${one} 次，再按一次后记了 ${two} 次`);
+}
 // 首页和线路图：换一段、打开线路图、点一个大站回首页、点站牌、关上线路图
 { await page.evaluate(() => document.querySelector('#b-home').click()); await page.waitForTimeout(500);
   const at = (sel) => page.evaluate((sel) => { const e = document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, in: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }; }, sel);
@@ -161,7 +203,7 @@ for (const [id, ri, kind] of [['1B10-2', 0, 'rope'], ['1B10-3', 1, 'units'], ['1
   const step = async (sel, want, name) => { const b = await at(sel); if (!b) { note('首页和线路图', false, name + ' 找不到'); return; } await tapAt(b.x, b.y); await page.waitForTimeout(300); const now = await see(); note('首页和线路图', b.in && want(now), `${name} 点了以后 ${JSON.stringify(now)}${b.in ? '' : ' 在窗口外'}`); };
   const first = await see();
   await step('.pg.prev', (n) => +n.part === +first.part - 1, '左箭头'); await step('.pg.next', (n) => n.part === first.part, '右箭头');
-  await step('#h-map', (n) => n.map, '线路图按钮'); await step('.mc[data-c="2"]', (n) => !n.map && n.part === '3', '线路图上的第三段');
+  await step('#h-map', (n) => n.map, '线路图按钮'); await step('.mgrid .mc:nth-of-type(3)', (n) => !n.map && n.part === '3', '线路图上的第三段');   // 这一册的第三段：最后点的是哪一册，线路图就开在哪一册
   await step('.tiles .stn', (n) => n.go !== first.go, '站牌'); await step('#h-map', (n) => n.map, '线路图按钮'); await step('#m-close', (n) => !n.map, '关上线路图'); }
 console.log(`${w}x${h}${touch ? ' 手指' : ' 鼠标'}`, JSON.stringify(Object.fromEntries(Object.entries(tally).map(([k, v]) => [k, `${v.ok}/${v.tried}` + (v.bad.length ? ' ' + v.bad.slice(0, 3).join('；') : '')]))), 'errors', errors);
 await browser.close(); server.close();

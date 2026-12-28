@@ -662,6 +662,65 @@ const cT = (op, how) => (l) => tun3(calcR(op, how)(l)), cF = (op, how) => (l) =>
 // 线段图里的两个数，加起来要进位
 const carry2 = (lvl) => { const { a, b } = addPair(pick(['o', 't', 'ot']), Math.max(2, lvl)); return [a, b]; };
 
+/* ───────── 二年级上册第 4、5 章：长度（厘米、米）和重量（克、千克） ───────── */
+// 隔 step 一个的几个选项（几百克、几千克的题用）
+const optsStep = (ans, step, n, extra = [], hi = 1000) => { const set = [ans]; for (const x of [...extra, ...shuffle([ans + step, ans - step]), ans + 2 * step, ans - 2 * step, ans + 3 * step, ans - 3 * step, ans + 4 * step, ans - 4 * step]) if (set.length < n && x > 0 && x < hi && !set.includes(x)) set.push(x); return shuffle(set); };
+const fpm = (q, l) => { if (l < 3) return fish3(q); const { mk, ...rest } = q; return pad({ ...rest, wide: rest.ans > 99 }); };
+// 挪尺子：尺子一开始歪了 off 格（正数是 0 在彩带左头的右边），挪到 0 对准彩带的左头，再读彩带有几厘米
+const RULER_LINES = [['rulerTell'], ['rulerNo'], ['rulerHelp'], ['rulerAsk'], ['think']];
+const rulerS = (lvl) => { const len = [0, R(3, 7), R(5, 11), R(7, 13)][lvl], off = pick([-1, 1]) * [0, R(1, 2), R(2, 3), R(2, 3)][lvl]; return { kind: 'ruler', len, off, ans: len, opts: options(len, [len + Math.abs(off), len - 1], 1, 15), lines: RULER_LINES, show: len + ' cm' }; };
+// 看图读尺子：第三档彩带不从 0 起
+const rulerQ = (lvl) => { const from = lvl === 3 ? R(1, 4) : 0, len = [0, R(3, 8), R(6, 13), R(4, 10)][lvl]; return { sayk: [from ? 'rulerFrom' : 'rulerAsk'], pic: { t: 'ruler', len, from }, ans: len, show: (from ? from + '→' + (from + len) : len) + ' cm', mk: (k) => optsN(len, from ? [len + from, len + 1, len - 1] : [len + 1, len - 1, len + 2], k, [0], 15) }; };
+// 红彩带比蓝彩带长几厘米
+const rcmpQ = (lvl) => { const b = [0, R(2, 5), R(3, 7), R(4, 8)][lvl], d = [0, R(1, 3), R(2, 5), R(3, 6)][lvl], a = b + d; return { sayk: ['rcmpAsk'], pic: { t: 'rcmp', a, b }, ans: d, show: a + ' cm − ' + b + ' cm', mk: (k) => optsN(d, [a, b, d + 1, d - 1], k, [0], 15) }; };
+// 估一估：上面一条是 10 厘米（一根 1 米），下面的东西大约是它的几倍。选项和答案至少差答案的三分之一，不用量也分得出来
+const EST = {
+  cm: [[], [[20, [5, 40]], [30, [10, 50]], [40, [10, 20]]], [[5, [10, 20]], [20, [10, 30]], [30, [20, 40]], [40, [20, 60]]], [[5, [10, 15]], [15, [5, 25]], [25, [15, 35]], [35, [20, 50]], [50, [30, 70]]]],
+  m: [[], [[2, [1, 5]], [3, [1, 6]], [4, [2, 8]]], [[2, [1, 3]], [3, [1, 5]], [4, [2, 6]], [5, [3, 8]]], [[3, [2, 4]], [4, [2, 6]], [5, [3, 7]], [6, [4, 8]], [7, [4, 10]]]],
+};
+const estQ = (u) => (lvl) => { const [ans, near] = pick(EST[u][lvl]), ref = u === 'cm' ? 10 : 1; return { sayk: [u === 'cm' ? 'estCm' : 'estM'], pic: { t: 'est', u, k: ans / ref }, ans, show: '≈ ' + ans + ' ' + u, mk: (n) => shuffle([ans, ...near, ...(n > 3 ? [Math.max(ans, ...near) + ref * Math.ceil(ans / ref / 3)] : [])]) }; };
+const estT = (u) => (l) => tun3(estQ(u)(l)), estF = (u) => (l) => fish3(estQ(u)(l));
+// 用 1 米长的尺子量木板：和一年级用方块量是同一种玩法，摆的是一根一根的米尺
+const M_LINES = [['mTell'], ['mLess'], ['mMore'], ['unitsHelp'], ['mAsk'], ['think']];
+const unitsM = (lvl) => { const n = [0, R(3, 5), R(4, 7), R(6, 9)][lvl]; return { kind: 'units', m: true, n, ans: n, opts: options(n, [n - 1, n + 1], 1, 12), lines: M_LINES, show: n + ' m' }; };
+// 选单位：一样东西配一个数，厘米还是米、克还是千克。一轮里不重样
+export const SENSE = { len: [['pencil', 'cm', 15], ['book', 'cm', 20], ['ticket', 'cm', 8], ['door', 'm', 2], ['car', 'm', 20], ['tree', 'm', 5]], wt: [['apple', 'g', 200], ['pencilw', 'g', 10], ['balloon', 'g', 5], ['ballw', 'g', 400], ['melon', 'kg', 5], ['bag', 'kg', 3], ['rice', 'kg', 10]] };
+const senseBag = { len: [], wt: [] };
+const senseS = (set) => () => { if (!senseBag[set].length) senseBag[set] = shuffle(SENSE[set]); const [it, u, num] = senseBag[set].pop(), us = set === 'len' ? ['cm', 'm'] : ['g', 'kg']; return { kind: 'sense', it, num, us, u, lines: [['sense_' + it], ['senseIs_' + u], ['think']], show: num + ' ' + us.join(' / ') }; };
+// 看秤：一圈 1000 克，一格 100 克（第三档有 50 克的小格）；一圈 10 千克，一格 1 千克（第三档一圈 20 千克）
+const scaleQ = (u) => (lvl) => { const v = u === 'g' ? [0, R(1, 5) * 100, R(3, 9) * 100, R(3, 19) * 50][lvl] : [0, R(1, 5), R(3, 9), R(7, 19)][lvl]; return { sayk: [u === 'g' ? 'scaleG' : 'scaleKg'], pic: { t: 'scale', u, v, max: u === 'g' ? 1000 : lvl === 3 ? 20 : 10, half: u === 'g' && lvl === 3, ci: R(0, 4) }, ans: v, big: v > 109, show: '⚖ ' + v + ' ' + u, mk: (k) => optsStep(v, u === 'g' ? (lvl === 3 ? 50 : 100) : 1, k, [], u === 'g' ? 1000 : lvl === 3 ? 20 : 10) }; };
+const scT = (u) => (l) => tun3(scaleQ(u)(l)), scF = (u) => (l) => fish3(scaleQ(u)(l));
+// 往秤上加：加到牌子上写的那么重。adds 是每按一下加多少
+const scaleS = (u) => (lvl) => {
+  const v = u === 'g' ? [0, R(2, 5) * 100, R(4, 9) * 100, R(3, 9) * 100 + 50][lvl] : [0, R(2, 5), R(4, 9), R(11, 19)][lvl], adds = u === 'g' ? (lvl === 3 ? [100, 50] : [100]) : lvl === 3 ? [5, 1] : [1];
+  return { kind: 'scale', u, v, adds, max: u === 'g' ? 1000 : lvl === 3 ? 20 : 10, half: u === 'g' && lvl === 3, ans: v, big: v > 109, opts: optsStep(v, adds[adds.length - 1], 3, [], u === 'g' ? 1000 : lvl === 3 ? 20 : 10), lines: [['fillTell'], ['fillLess'], ['fillMore'], ['fillHelp'], [u === 'g' ? 'scaleG' : 'scaleKg'], ['think']], show: '→ ' + v + ' ' + u };
+};
+// 天平：左边一个包裹，往右边放砝码，放到一样平。ws 是有哪几种砝码
+const balS = (u) => (lvl) => {
+  const ws = u === 'g' ? [[100], [100, 50], [100, 50, 10]][lvl - 1] : [[1], [5, 1], [10, 5, 1]][lvl - 1];
+  const v = u === 'g' ? [0, R(2, 5) * 100, R(1, 5) * 100 + 50, R(1, 3) * 100 + pick([0, 50]) + R(1, 4) * 10][lvl] : [0, R(2, 6), pick([6, 7, 8, 9, 11, 12, 13]), R(16, 28)][lvl];
+  return { kind: 'bal', u, ws, v, ci: R(0, 4), ans: v, big: v > 109, opts: optsStep(v, ws[ws.length - 1], 3, [v + ws[0]]), lines: [['balTell'], ['balLess'], ['balMore'], ['balBig'], ['balHelp'], [u === 'g' ? 'balG' : 'balKg'], ['think']], show: '⚖ = ' + v + ' ' + u };
+};
+// 比轻重：天平哪边低哪边重。第一档一架天平两个包裹；后面两架天平三个包裹，要连起来想。w 是每个包裹有多重（只用来分轻重），key 是该点哪一个
+const heavyS = (lvl) => {
+  const most = Math.random() < 0.5, cs = shuffle([0, 1, 2, 3, 4]).slice(0, 3);
+  if (lvl === 1) { const hv = R(0, 1); return { kind: 'heavy', cs: cs.slice(0, 2), w: hv ? [1, 2] : [2, 1], pairs: [[0, 1]], most, key: most ? hv : 1 - hv, lines: [['heavyTell'], [most ? 'heavyTap' : 'lightTap'], ['think'], ['seeAns']], show: (most ? 'max' : 'min') + ' ⚖' }; }
+  const w = shuffle([1, 2, 3]), mid = w.indexOf(2), key = w.indexOf(most ? 3 : 1);
+  // 第二档：两架天平都带着不轻不重的那个，从左到右排着看；第三档：有一半的时候两架天平都带着要找的那个，左右也打乱
+  const pairs = lvl === 3 && Math.random() < 0.5 ? [0, 1, 2].filter((k) => k !== key).map((k) => shuffle([key, k])) : [0, 1, 2].filter((k) => k !== mid).map((k) => (lvl === 2 ? [Math.min(k, mid), Math.max(k, mid)] : shuffle([k, mid])));
+  return { kind: 'heavy', cs, w, pairs: lvl === 2 ? pairs : shuffle(pairs), most, key, lines: [[most ? 'heaviest' : 'lightest'], ['think'], ['seeAns']], show: (most ? 'max' : 'min') + ' ⚖⚖' };
+};
+// 两样东西都挂着牌子：差多少、一共多少。米用两根绳子，克和千克用两个包裹；红的（a）总是长的、重的
+const twoQ = (u, op) => (lvl) => {
+  let a, b;
+  if (u === 'g') { const h = (lo, hi, half) => R(lo, hi) * 100 + (half && Math.random() < 0.5 ? 50 : 0); do { b = h(1, 4, lvl >= 2); a = op === '-' ? b + h(1, 4, lvl === 3) : h(1, 5, lvl === 3); } while (op === '+' && a + b > 950); }
+  else if (op === '-') { b = [0, R(2, 5), R(4, 9), R(12, 35)][lvl]; a = b + [0, R(1, 4), R(3, 9), R(11, 38)][lvl]; }
+  else { a = [0, R(3, 5), R(6, 9), R(25, 48)][lvl]; b = [0, R(2, 4), R(5, 9), R(12, 45)][lvl]; }
+  if (a < b) [a, b] = [b, a];
+  const ans = op === '-' ? a - b : a + b;
+  return { sayk: ['two' + (op === '-' ? 'Diff' : 'Sum') + { m: 'M', g: 'G', kg: 'Kg' }[u]], pic: { t: 'two', u, a, b }, ans, big: ans > 109, show: a + ' ' + u + (op === '-' ? ' − ' : ' + ') + b + ' ' + u, mk: (k) => (u === 'g' ? optsStep(ans, lvl === 1 ? 100 : 50, k, [op === '-' ? a + b : a - b].filter((x) => x > 0 && x !== ans && x < 1000)) : optsN(ans, [op === '-' ? a + b : a - b, ans + 10, ans - 10].filter((x) => x > 0), k, [a, b], 99)) };
+};
+
 export const V1_IDS = [[12, 5], [13, 8], [14, 4], [15, 3], [16, 5], [17, 10], [18, 4], [19, 5]].flatMap(([c, n]) => Array.from({ length: n }, (_, k) => `1B${c}-${k + 1}`));
 export const BOOKS = [1, 11];   // 每一册的第一段是第几段：一年级下册从第 1 段起，二年级上册从第 11 段起
 export const partNo = (unit) => unit - BOOKS[bookOf(unit)] + 1;   // 这一册里的第几段
@@ -752,4 +811,15 @@ export const STATIONS = [
   { id: '2A3-7', unit: 13, rounds: 6, gen: seqOf([rgS('-', 'ot'), colS('-', 'ot'), cfS('-', 'ot'), cT('-', 'ot'), colS('-', 'ot'), cP('-', 'ot')]), quick: cT('-', 'ot') },
   { id: '2A3-8', unit: 13, rounds: 6, gen: seqOf([rgS('-', 'z'), colS('-', 'z'), cF('-', 'z'), colS('-', 'z'), cfS('-', 'z'), cP('-', 'z')]), quick: cF('-', 'z') },
   { id: '2A3-9', unit: 13, rounds: 10, big: true, gen: seqOf([colS('+', 'ot'), rgS('-', 'o'), barS('pw', carry2), cfS('+', 't'), colS('-', 'ot'), cT('+', 'o'), barS('cmp', carry2), colS('-', 'z'), cF('-', 't'), cP('+', 'ot')]) },
+  // 二年级上册第 4 章：长度（厘米和米）
+  { id: '2A4-1', unit: 14, rounds: 6, gen: seqOf([rulerS, (l) => tun3(rulerQ(l)), rulerS, (l) => fish3(rcmpQ(l)), rulerS, (l) => fpm(rulerQ(l), l)]), quick: (l) => tun3(rulerQ(l)) },
+  { id: '2A4-2', unit: 14, rounds: 6, gen: seqOf([estT('cm'), rulerS, estF('cm'), (l) => tun3(rcmpQ(l)), estT('cm'), (l) => fpm(rulerQ(l), l)]), quick: estT('cm') },
+  { id: '2A4-3', unit: 14, rounds: 6, gen: seqOf([unitsM, estT('m'), unitsM, senseS('len'), unitsM, estF('m')]), quick: estT('m') },
+  { id: '2A4-4', unit: 14, rounds: 6, gen: seqOf([senseS('len'), (l) => tun3(twoQ('m', '-')(l)), senseS('len'), (l) => fish3(twoQ('m', '+')(l)), senseS('len'), (l) => fpm(twoQ('m', '-')(l), l)]), quick: (l) => tun3(twoQ('m', '-')(l)) },
+  { id: '2A4-5', unit: 14, rounds: 10, big: true, gen: seqOf([rulerS, estT('cm'), senseS('len'), unitsM, (l) => fish3(rcmpQ(l)), estF('m'), senseS('len'), (l) => tun3(twoQ('m', '-')(l)), rulerS, (l) => fpm(twoQ('m', '+')(l), l)]) },
+  // 第 5 章：重量（克和千克）
+  { id: '2A5-1', unit: 15, rounds: 6, gen: seqOf([balS('g'), scT('g'), scaleS('g'), balS('g'), scF('g'), scaleS('g')]), quick: scT('g') },
+  { id: '2A5-2', unit: 15, rounds: 6, gen: seqOf([balS('kg'), scT('kg'), scaleS('kg'), senseS('wt'), balS('kg'), scF('kg')]), quick: scT('kg') },
+  { id: '2A5-3', unit: 15, rounds: 6, gen: seqOf([heavyS, (l) => tun3(twoQ('kg', '-')(l)), senseS('wt'), heavyS, (l) => fish3(twoQ('g', '+')(l)), (l) => fpm(twoQ('kg', '+')(l), l)]), quick: (l) => tun3(twoQ('kg', '-')(l)) },
+  { id: '2A5-4', unit: 15, rounds: 10, big: true, gen: seqOf([balS('g'), heavyS, scT('kg'), senseS('wt'), scaleS('g'), (l) => tun3(twoQ('g', '-')(l)), balS('kg'), heavyS, scF('g'), (l) => fpm(twoQ('kg', '-')(l), l)]) },
 ];
