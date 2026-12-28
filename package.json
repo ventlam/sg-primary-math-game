@@ -15,6 +15,7 @@
     "voice": "node tools/voicetest.mjs zh && node tools/voicetest.mjs en",
     "tips": "node tools/tips.mjs zh && node tools/tips.mjs en",
     "buddy": "node tools/buddy.mjs && node tools/buddy.mjs touch",
+    "spec": "node tools/spec.mjs && node tools/spec.mjs touch",
     "sizes": "node tools/sizes.mjs 2560x1190 && node tools/sizes.mjs 1024x768 touch && node tools/sizes.mjs 390x844 touch"
   },
   "devDependencies": {

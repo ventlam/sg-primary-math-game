@@ -62,13 +62,23 @@ function show(name) {
   el.stage.dataset.screen = name;
   if (name !== 'play') { el.acts.innerHTML = ''; }
 }
-function say(key, vars, quiet) {
-  lastSay = [key, vars]; clearTimeout(tipT);
+// 把一句话写到上面的题目条里，不出声
+function promptText(key, vars) {
+  lastSay = [key, vars];
   const text = Array.isArray(key) ? key.map(([k, v]) => t(k, v)).join(S.lang === 'zh' ? '' : ' ') : t(key, vars); lastText = text;
   if (S.lang === 'zh') el.ptext.innerHTML = A.sentences(text).map((x) => `<span>${x}</span>`).join(''); else el.ptext.textContent = text;
+  return text;
+}
+function say(key, vars, quiet) {
+  clearTimeout(tipT); const text = promptText(key, vars);
   el.prompt.classList.remove('pulse'); void el.prompt.offsetWidth; el.prompt.classList.add('pulse');
   if (S.voice && !quiet) A.speak(text, S.lang);
 }
+// 这一题现在问的是哪一句（P.r.ask）：开头的那一句，换到下一步时的那一句。别的都算提示。
+// 答对的那一刻，上面要是还留着提示（“再数一数”），就换回问的那一句，声音也停，免得和下面的“就是这样”一起出现
+function ask(key, vars) { say(key, vars); if (P && P.r) P.r.ask = lastSay; }
+let relang = false;   // 正在换语言：按钮重画一遍，问的还是原来那一句
+function calmPrompt(r) { A.hush(); if (r.ask && lastSay !== r.ask) promptText(r.ask[0], r.ask[1]); }
 function toast(text) { el.toast.textContent = text; el.toast.classList.remove('on'); void el.toast.offsetWidth; el.toast.classList.add('on'); }
 function refreshTop() {
   el.stars.textContent = '★ ' + S.stars;
@@ -84,8 +94,19 @@ function refreshTop() {
 function placeTrain(n, o = {}) {
   // 这道题里车厢最多会到几节：过了四节，全程都用小一号的车厢，免得玩到一半车厢忽然变样
   // 小车厢上的乘客小，坐满的车厢顶上都标出 10、20、30……，好十个十个地数（比大小那一题不标）
-  const at = trainAt(n, o), tn = train(skin(), n, { ...o, compact: at.small, labels: o.labels || (at.small && !o.plain) });
+  const at = trainAt(n, o), tn = train(skin(), n, { ...o, glow: fullGlow(n, o.glow), compact: at.small, labels: o.labels || (at.small && !o.plain) });
   return `<g class="trainwrap ${o.cls || ''}"><g transform="translate(${at.x} ${at.y}) scale(${at.s})">${tn.svg}${o.extra || ''}</g></g>`;
+}
+// 招牌动作：第十位坐下，这一节车厢的窗一起亮一下就收住。r 是这一题（要亮的玩法画车的时候传 glow: r）。
+// 只亮 GLOW_MS 毫秒，不挡着下一位上车：这中间再画一遍，接着刚才的地方亮完，不从头来。一次上十位、跨过一节也算。
+// 设备开了“减弱动态效果”就不闪：窗亮着停一小会儿，到时候再画一遍收掉
+const GLOW_MS = 800, stillMotion = () => !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function fullGlow(n, r) {
+  if (!r) return null;
+  const was = r.gn == null ? n : r.gn, now = performance.now(); r.gn = n;
+  if (n > was && Math.floor(n / 10) > Math.floor(was / 10)) { r.gAt = now; r.gCars = [Math.floor(was / 10), Math.floor(n / 10) - 1]; if (stillMotion()) later(() => { if (P && P.r === r) draw(); }, GLOW_MS + 40); }
+  else if (n < was) r.gCars = null;
+  return r.gCars && now - r.gAt < GLOW_MS ? { cars: r.gCars, ms: Math.round(now - r.gAt) } : null;
 }
 // 列车画在哪：左上角、放大几倍、多宽
 function trainAt(n, o = {}) {
@@ -103,6 +124,8 @@ const hit = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" 
 const HOLD = 450;
 function choiceButtons(opts, onPick, lab) {
   const t0 = performance.now();
+  // 选项一出来，就是换到了问答这一步：记下现在问的这一句。游戏替孩子做完一步时念的是两句（“我来帮你……”加下一步），只记后一句
+  if (P && P.r && lastSay && !relang) { const k = lastSay[0]; P.r.ask = Array.isArray(k) && k.length > 1 && /Help$/.test(k[0][0]) ? [[k[k.length - 1]], undefined] : lastSay; }
   el.acts.innerHTML = opts.map((v) => { const x = lab ? lab(v) : v; return `<button class="choice ${String(x).length > 3 ? 'long' : ''}" data-v="${v}">${x}</button>`; }).join('');
   el.acts.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { if (performance.now() - t0 >= HOLD) onPick(+b.dataset.v, b); }));
 }
@@ -149,6 +172,7 @@ function answer(v, btn) {
 }
 function win() {
   const r = P.r; if (r.done) return; r.done = true; P.marks.push(r.tries === 0);
+  calmPrompt(r);
   const first = r.tries === 0, dt = performance.now() - r.t0, rec = recOf(P.i);
   rec.total++;
   if (first) { rec.first++; P.first++; P.combo = Math.min(5, P.combo + 1); S.stars++; } else P.combo = Math.max(0, P.combo - 1);
@@ -357,15 +381,16 @@ const high = () => station(470);   // 站台上要站很多人的时候，把轨
 function box(x, cap, n, base0, o = {}) {
   const per = cap <= 3 ? cap : Math.ceil(cap / 2), w = boxW(cap), h = boxH(cap);
   let s = `<g transform="translate(${x} ${boxY(cap, o.rail)})"><rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="32" fill="${o.hi ? '#FFC233' : o.bad ? '#FF8FB8' : T.frame}" stroke="${o.hi ? '#FFC233' : o.bad ? '#FF8FB8' : T.frame}" stroke-width="${o.hi || o.bad ? 12 : 7}" opacity=".4" transform="translate(0 10)"/><rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="32" fill="url(#gcard)" stroke="${o.hi ? '#FFC233' : o.bad ? '#FF8FB8' : T.frame}" stroke-width="${o.hi || o.bad ? 12 : 7}"/>`;
-  for (let i = 0; i < cap; i++) { const cx = -((per - 1) * 46) / 2 + (i % per) * 46, cy = -h / 2 + 46 + Math.floor(i / per) * 52; s += i < n ? mini(cx, cy, 19, base0 + i) : `<circle cx="${cx}" cy="${cy}" r="16" fill="${T.shade}"/>`; }
+  for (let i = 0; i < cap; i++) { const cx = -((per - 1) * 46) / 2 + (i % per) * 46, cy = -h / 2 + 46 + Math.floor(i / per) * 52; s += i < n ? mini(cx, cy, 19, o.who && o.who[i] != null ? o.who[i] : base0 + i) : `<circle cx="${cx}" cy="${cy}" r="16" fill="${T.shade}"/>`; }
   s += `<circle cx="${-w / 2 + 30}" cy="${h / 2 + 4}" r="15" fill="${T.dark}"/><circle cx="${w / 2 - 30}" cy="${h / 2 + 4}" r="15" fill="${T.dark}"/>`;
   if (o.num != null) s += `<circle cx="${w / 2 - 6}" cy="${-h / 2 + 2}" r="36" fill="${T.sign}"/><text x="${w / 2 - 6}" y="${-h / 2 + 18}" text-anchor="middle" font-family="${NUM}" font-size="${o.num > 9 ? 38 : 46}" font-weight="800" fill="#fff">${o.num}</text>`;
   return s + `</g>`;
 }
 // 站台上等车的一群乘客，十个一排；from 之前的已经上车了
+// 站台上等着的一群人。from 是数：前面这么多位已经走了；是一个集合：里面记着的那几位走了
 function crowd(n, y, from = 0) {
-  let s = '';
-  for (let i = from; i < n; i++) { const row = Math.floor(i / 10), inRow = Math.min(10, n - row * 10); s += mini(800 - (inRow - 1) * 27 + (i % 10) * 54, y + row * 52, 22, i); }
+  let s = ''; const gone = typeof from === 'number' ? null : from;
+  for (let i = gone ? 0 : from; i < n; i++) { if (gone && gone.has(i)) continue; const row = Math.floor(i / 10), inRow = Math.min(10, n - row * 10); s += mini(800 - (inRow - 1) * 27 + (i % 10) * 54, y + row * 52, 22, i); }
   return s;
 }
 /* ───────── 第 10、11 章用到的画法：彩带、木板、方块、两队乘客、图表里的小图 ───────── */
@@ -406,8 +431,9 @@ const ICONS = [
 const icon = (k, x, y, z = 1) => `<g transform="translate(${x} ${y}) scale(${z})">${ICONS[k]()}</g>`;
 const K = {
   count: {
+    // r.who：照上车的先后记下是站台上的哪几位。座位只管坐在哪里，坐下来的还是原来那一位
     intro: (sp) => [['countLoad']],
-    start(r) { const n = r.spec.n; r.pods = Array(Math.floor(n / 10)).fill(false); r.ones = Array(n % 10).fill(false); r.aboard = 0; r.phase = 'load'; el.acts.innerHTML = '';
+    start(r) { const n = r.spec.n; r.pods = Array(Math.floor(n / 10)).fill(false); r.ones = Array(n % 10).fill(false); r.aboard = 0; r.who = []; r.phase = 'load'; el.acts.innerHTML = '';
       // 十位一组的最容易没人点：会一直摇。头几次小手直接点在上面，还念一句；后来只在等了一会儿没点、或者只剩它们的时候再提醒
       r.hand = r.pods.length > 0 && S.podTaps < 3; say(r.hand ? [['countLoad'], ['tenTip']] : 'countLoad');
       if (r.pods.length) later(() => { if (P && P.r === r) this.remind(r); }, r.hand ? 12000 : 7000);
@@ -417,12 +443,12 @@ const K = {
       const tens = r.pods.length, ones = r.ones.length;
       const wOne = Math.max(90, Math.min(132, (1510 - tens * 244) / Math.max(1, ones))), rOne = Math.min(52, wOne * 0.44);
       const items = [...r.pods.map((g, k) => ({ w: 244, act: 'pod', k, gone: g, nudge: true, svg: (cx) => pod(cx, WAIT_Y, k * 10, r.spec.badge) })), ...r.ones.map((g, k) => ({ w: wOne, act: 'one', k, gone: g, svg: (cx) => blob(cx, WAIT_Y, rOne, tens * 10 + k, { feet: true }) }))];
-      el.world.innerHTML = base() + placeTrain(r.aboard, { fitCars: Math.ceil(r.spec.n / 10), labels: r.spec.labels || r.reveal, mood: r.mood, popFrom: r.popFrom }) + (r.phase === 'load' ? waitingRow(items, r.hand) : '');
+      el.world.innerHTML = base() + placeTrain(r.aboard, { fitCars: Math.ceil(r.spec.n / 10), labels: r.spec.labels || r.reveal, mood: r.mood, popFrom: r.popFrom, who: r.who, glow: r }) + (r.phase === 'load' ? waitingRow(items, r.hand) : '');
     },
     act(r, a, k) {
       if (r.phase !== 'load') return;
-      if (a === 'pod' && !r.pods[k]) { r.pods[k] = true; r.hand = false; S.podTaps++; r.aboard += 10; r.popFrom = 999; A.sfx('ten'); }
-      else if (a === 'one' && !r.ones[k]) { r.ones[k] = true; r.aboard += 1; r.popFrom = r.aboard - 1; A.sfx('board'); }
+      if (a === 'pod' && !r.pods[k]) { r.pods[k] = true; r.hand = false; S.podTaps++; r.aboard += 10; for (let j = 0; j < 10; j++) r.who.push(k * 10 + j); r.popFrom = 999; A.sfx('ten'); }
+      else if (a === 'one' && !r.ones[k]) { r.ones[k] = true; r.aboard += 1; r.who.push(r.pods.length * 10 + k); r.popFrom = r.aboard - 1; A.sfx(r.aboard % 10 === 0 ? 'ten' : 'board'); }
       else return;
       if (r.aboard === r.spec.n) { r.phase = 'ask'; r.t0 = performance.now(); say('countAsk'); choiceButtons(r.spec.opts, answer); }
       else if (a === 'one' && r.ones.every(Boolean) && !r.pods.some(Boolean)) return this.remind(r);
@@ -431,11 +457,12 @@ const K = {
   },
   build: {
     intro: (sp) => [['build', { n: sp.n }]],
-    start(r) { r.total = 0; r.hist = []; say(this.intro(r.spec)); this.ui(r); },
+    // r.who：车上从第一个座位起坐的是谁。请哪一位下车，走的就是哪一位，后面的往前坐；r.wh 记着每一步之前车上是谁，退回一步用
+    start(r) { r.total = 0; r.hist = []; r.who = []; r.wh = []; r.nid = 0; say(this.intro(r.spec)); this.ui(r); },
     ui(r) {
-      const add = (d) => () => { if (r.done) return; if (r.total + d > (r.spec.n > 40 ? 100 : 40)) { say(r.spec.n > 40 ? 'buildFull100' : 'buildFull'); return; } r.hist.push(d); r.total += d; r.popFrom = d === 1 ? r.total - 1 : 999; A.sfx(d === 10 ? 'ten' : 'board'); draw(); };
+      const add = (d) => () => { if (r.done) return; if (r.total + d > (r.spec.n > 40 ? 100 : 40)) { say(r.spec.n > 40 ? 'buildFull100' : 'buildFull'); return; } r.hist.push(d); r.wh.push(r.who.slice()); for (let j = 0; j < d; j++) r.who.push(r.nid++); r.total += d; r.popFrom = d === 1 ? r.total - 1 : 999; A.sfx(d === 10 ? 'ten' : 'board'); draw(); };
       zoneButtons([{ big: '+10', label: t('add10'), tip: 'ten', icon: I_TEN, cls: 'ten', fn: add(10) }, { big: '+1', label: t('add1'), tip: 'one', icon: I_ONE, cls: 'one', fn: add(1) }], [
-        ...undoTools(() => { if (r.done || !r.hist.length) return; r.total -= r.hist.pop(); r.popFrom = 999; A.sfx('tap'); draw(); }, () => { if (r.done) return; r.total = 0; r.hist = []; r.hand = false; A.sfx('tap'); draw(); }),
+        ...undoTools(() => { if (r.done || !r.hist.length) return; r.total -= r.hist.pop(); r.who = r.wh.pop(); r.popFrom = 999; A.sfx('tap'); draw(); }, () => { if (r.done) return; r.total = 0; r.hist = []; r.who = []; r.wh = []; r.nid = 0; r.hand = false; A.sfx('tap'); draw(); }),
         { label: t('depart'), tip: 'depart', icon: I_GO, cls: 'go', fn: () => {
           if (r.done) return; if (r.total === r.spec.n) return win();
           miss(r.total); if (r.tries >= 2) r.reveal = true; const more = r.total > r.spec.n; r.hand = more;   // 多了：教他把人请下来
@@ -444,7 +471,7 @@ const K = {
       ], true);
       syncTools(r);
     },
-    opt: (r) => ({ fitCars: Math.max(1, Math.ceil(r.spec.n / 10), Math.ceil(r.total / 10)), labels: r.reveal, mood: r.mood, popFrom: r.popFrom }),
+    opt: (r) => ({ fitCars: Math.max(1, Math.ceil(r.spec.n / 10), Math.ceil(r.total / 10)), labels: r.reveal, mood: r.mood, popFrom: r.popFrom, who: r.who }),   // 画车的时候另加 glow；量位置（trainAt）用不着
     // 车上的每一位都能点下来、拖下来；坐满的车厢上有个“−10”，一次下来十位
     draw(r) {
       let x = '';
@@ -457,14 +484,14 @@ const K = {
         const full = Math.floor(r.total / 10); if (full) x += `<g class="tap" data-act="off10" data-k="${full - 1}" transform="translate(${sm ? (full - 1) * PITCH_C + 148 : full * PITCH - 140} ${sm ? 848 : 398})${sm ? ' scale(1.5)' : ''}"><rect x="-86" y="-50" width="172" height="96" rx="48" fill="#fff" stroke="${T.frame}" stroke-width="8"/><text x="0" y="22" text-anchor="middle" font-family="${NUM}" font-size="66" font-weight="800" fill="${T.sign}">−10</text>${hit(-110, -80, 220, 150)}</g>`;
         if (r.hand && r.total) { const q = seatXY(r.total - 1, sm), z = 1.7 / at.s; x += handAt(q.x + q.w * 0.65, q.y + q.h * 0.6, z); }
       }
-      el.world.innerHTML = base() + placeTrain(r.total, { ...this.opt(r), extra: x }) + signBoard(150, 800, r.spec.n, 0.95); syncTools(r);
+      el.world.innerHTML = base() + placeTrain(r.total, { ...this.opt(r), extra: x, glow: r }) + signBoard(150, 800, r.spec.n, 0.95); syncTools(r);
     },
     // 请 n 位下来，从画面里的 at 那个位置走下站台
     off(r, n, at, i) {
       if (r.done || r.total < n) return;
-      r.hist.push(-n); r.total -= n; r.popFrom = 999; r.hand = false; A.sfx('hop'); draw();
+      r.hist.push(-n); r.wh.push(r.who.slice()); const gone = r.who.splice(i, n); r.total -= n; r.popFrom = 999; r.hand = false; A.sfx('hop'); draw();
       const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('transform', `translate(${at.x} ${at.y})`); g.setAttribute('pointer-events', 'none');
-      g.innerHTML = `<g class="walkoff">${n === 10 ? pod(0, 0, i) : blob(0, 0, 44, i, { feet: true })}</g>`; el.fx.appendChild(g); setTimeout(() => g.remove(), 800);
+      g.innerHTML = `<g class="walkoff">${n === 10 ? pod(0, 0, 0, false, gone) : blob(0, 0, 44, gone[0], { feet: true })}</g>`; el.fx.appendChild(g); setTimeout(() => g.remove(), 800);
     },
     act(r, a, k) {
       const at = trainAt(r.total, this.opt(r)), q = seatXY(k, at.small);
@@ -532,20 +559,21 @@ const K = {
     intro: (sp) => [[sp.fillAsk ? 'fillAsk' : 'board', { a: sp.a, b: sp.b }]],
     start(r) {
       const { a, b, twins, fillAsk } = r.spec;
-      r.aboard = a; r.items = []; let left = b;
+      r.aboard = a; r.who = Array.from({ length: a }, (_, j) => j); r.items = []; let left = b;
       if (twins) { r.items.push({ n: 2, on: false }); left -= 2; }
       for (let k = 0; k < left; k++) r.items.push({ n: 1, on: false });
       r.cars = Math.ceil((a + b) / 10);
-      if (fillAsk) { r.phase = 'fill'; const k = 10 - (a % 10); say(this.intro(r.spec)); choiceButtons(options(k, [a % 10, k + 1], 1, 9), (v, btn) => { if (v === k) { A.sfx('right'); r.phase = 'load'; r.t0 = performance.now(); el.acts.innerHTML = ''; say('fillGo', { k, b }); draw(); } else { btn.classList.add('no'); btn.disabled = true; miss(v); say('wrong1'); } }); }
+      if (fillAsk) { r.phase = 'fill'; const k = 10 - (a % 10); say(this.intro(r.spec)); choiceButtons(options(k, [a % 10, k + 1], 1, 9), (v, btn) => { if (v === k) { A.sfx('right'); r.phase = 'load'; r.t0 = performance.now(); el.acts.innerHTML = ''; ask('fillGo', { k, b }); draw(); } else { btn.classList.add('no'); btn.disabled = true; miss(v); say('wrong1'); } }); }
       else { r.phase = 'load'; say(this.intro(r.spec)); if (twins) later(() => toast(t('twins')), 400); el.acts.innerHTML = ''; }
     },
     draw(r) {
       const items = r.items.map((it, k) => ({ w: it.n === 2 ? 180 : 126, act: 'on', k, gone: it.on, svg: (cx) => it.n === 2 ? blob(cx - 34, WAIT_Y, 44, 3, { feet: true }) + blob(cx + 34, WAIT_Y, 44, 3, { feet: true }) : blob(cx, WAIT_Y, 52, r.spec.a + k + (r.spec.twins ? 1 : 0), { feet: true }) }));
-      el.world.innerHTML = base() + placeTrain(r.aboard, { fitCars: r.cars, cars: Math.max(1, Math.ceil(r.aboard / 10)), labels: r.reveal, mood: r.mood, popFrom: r.popFrom }) + (r.phase === 'ask' ? '' : waitingRow(items));
+      el.world.innerHTML = base() + placeTrain(r.aboard, { fitCars: r.cars, cars: Math.max(1, Math.ceil(r.aboard / 10)), labels: r.reveal, mood: r.mood, popFrom: r.popFrom, who: r.who, glow: r }) + (r.phase === 'ask' ? '' : waitingRow(items));
     },
     act(r, a, k) {
       if (r.phase !== 'load' || a !== 'on' || r.items[k].on) return;
       r.items[k].on = true; r.popFrom = r.aboard; r.aboard += r.items[k].n;
+      if (r.items[k].n === 2) r.who.push(3, 3); else r.who.push(r.spec.a + k + (r.spec.twins ? 1 : 0));   // 和站台上画的是同一位
       if (r.aboard % 10 === 0 || (r.items[k].n === 2 && r.aboard % 10 === 1)) { A.sfx('ten'); toast(t('full', { n: Math.floor(r.aboard / 10) * 10 })); } else A.sfx('board');
       if (r.items.every((it) => it.on)) { r.phase = 'ask'; say('boardAsk'); choiceButtons(r.spec.opts, answer); }
       draw();
@@ -583,13 +611,14 @@ const K = {
     draw(r) {
       let s = '';
       r.spec.g.forEach((n, k) => { if (!r.on.includes(k)) s += `<g class="tap" data-act="grp" data-k="${k}"><g class="bob" style="animation-delay:${k * 0.2}s">${group(400 + k * 400, 800, n, k * 10 + 3, true)}</g>${hit(260 + k * 400, 680, 280, 250)}</g>`; });
-      el.world.innerHTML = base() + placeTrain(r.aboard, { fitCars: r.cars, cars: Math.max(1, Math.ceil(r.aboard / 10)), labels: r.reveal, mood: r.mood, popFrom: r.popFrom }) + (r.phase === 'ask' ? '' : s);
+      const who = r.on.flatMap((k) => Array.from({ length: r.spec.g[k] }, (_, j) => k * 10 + 3 + j));
+      el.world.innerHTML = base() + placeTrain(r.aboard, { fitCars: r.cars, cars: Math.max(1, Math.ceil(r.aboard / 10)), labels: r.reveal, mood: r.mood, popFrom: r.popFrom, who, glow: r }) + (r.phase === 'ask' ? '' : s);
     },
     act(r, a, k) {
       if (a !== 'grp' || r.phase === 'ask' || r.on.includes(k)) return;
       r.on.push(k); r.popFrom = r.aboard; r.aboard += r.spec.g[k]; A.sfx('board');
       if (r.on.length === 2) {
-        if (r.aboard % 10 === 0) { A.sfx('ten'); toast(t('threeTen')); S.stars++; refreshTop(); say('threeLast'); }
+        if (r.aboard % 10 === 0) { A.sfx('ten'); toast(t('threeTen')); S.stars++; refreshTop(); ask('threeLast'); }
         else { r.tries++; say('threeNo'); }
       } else if (r.on.length === 3) { r.phase = 'ask'; r.t0 = performance.now(); say('threeAsk'); choiceButtons(r.spec.opts, answer); }
       draw();
@@ -654,24 +683,26 @@ const K = {
   },
   /* 平分：乘客一位一位上车，每节车要一样多 */
   share: {
+    // r.seat：每节车上坐的是站台上的哪几位
     intro: (sp) => [['shareTell', sp], [sp.direct ? 'shareAsk' : 'shareTap']],
-    start(r) { const sp = r.spec; r.cars = Array(sp.g).fill(0); r.left = sp.n; r.phase = sp.direct ? 'ask' : 'deal'; r.hist = []; say(this.intro(r.spec)); if (sp.direct) choiceButtons(sp.opts, pickAns); else this.ui(r); },
+    start(r) { const sp = r.spec; r.cars = Array(sp.g).fill(0); r.seat = Array.from({ length: sp.g }, () => []); r.left = sp.n; r.phase = sp.direct ? 'ask' : 'deal'; r.hist = []; say(this.intro(r.spec)); if (sp.direct) choiceButtons(sp.opts, pickAns); else this.ui(r); },
     ui(r) {
       if (r.phase !== 'deal') return;
-      const back = (all) => () => { if (r.phase !== 'deal') return; do { const h = r.hist.pop(); if (!h) break; r.cars[h.i] -= h.d; r.left += h.d; } while (all); r.uneven = false; A.sfx('tap'); draw(); };
+      const back = (all) => () => { if (r.phase !== 'deal') return; do { const h = r.hist.pop(); if (!h) break; r.cars[h.i] -= h.d; r.left += h.d; if (h.d > 0) r.seat[h.i].pop(); else r.seat[h.i].push(h.id); } while (all); r.uneven = false; A.sfx('tap'); draw(); };
       zoneButtons([], undoTools(back(false), back(true))); syncTools(r);
     },
     draw(r) {
       const { g, n, ans } = r.spec, w = 300, x0 = 800 - (g - 1) * w / 2, show = r.done || (r.spec.direct && r.reveal), low = Math.min(...r.cars);
       let s = high();
-      for (let i = 0; i < g; i++) { const c = show ? ans : r.cars[i]; s += `<g class="tap ${r.uneven && c > low ? 'shake' : ''}" data-act="car" data-k="${i}">${box(x0 + i * w, 10, c, i * 10, { rail: 470, bad: r.uneven && c > low, hi: show && !r.done, num: show ? c : null })}${hit(x0 + i * w - 146, 300, 292, 190)}</g>`; }
-      if (!show) s += crowd(n, 590, n - r.left);
+      // 分过的，车上坐的就是分上去的那几位；没动手分（直接问的题），就照站台上的顺序一节一节坐
+      for (let i = 0; i < g; i++) { const c = show ? ans : r.cars[i], who = r.seat[i].length === c ? r.seat[i] : Array.from({ length: c }, (_, j) => i * ans + j); s += `<g class="tap ${r.uneven && c > low ? 'shake' : ''}" data-act="car" data-k="${i}">${box(x0 + i * w, 10, c, i * 10, { rail: 470, bad: r.uneven && c > low, hi: show && !r.done, num: show ? c : null, who })}${hit(x0 + i * w - 146, 300, 292, 190)}</g>`; }
+      if (!show) s += crowd(n, 590, new Set(r.seat.flat()));
       el.world.innerHTML = s; if (r.phase === 'deal') syncTools(r);
     },
     act(r, a, i) {
       if (a !== 'car' || r.phase !== 'deal') return;
-      if (r.left > 0) { if (r.cars[i] >= 10) return; r.cars[i]++; r.left--; r.hist.push({ i, d: 1 }); A.sfx('board'); }
-      else { if (!r.cars[i]) return; r.cars[i]--; r.left++; r.hist.push({ i, d: -1 }); A.sfx('tap'); }
+      if (r.left > 0) { if (r.cars[i] >= 10) return; const on = new Set(r.seat.flat()); let id = 0; while (on.has(id)) id++; r.seat[i].push(id); r.cars[i]++; r.left--; r.hist.push({ i, d: 1, id }); A.sfx('board'); }   // 上车的是站台上排在最前面的那一位
+      else { if (!r.cars[i]) return; const id = r.seat[i].pop(); r.cars[i]--; r.left++; r.hist.push({ i, d: -1, id }); A.sfx('tap'); }
       r.uneven = false;
       if (r.left === 0) {
         if (r.cars.every((c) => c === r.cars[0])) { r.phase = 'ask'; r.t0 = performance.now(); A.sfx('ten'); say('shareAsk'); choiceButtons(r.spec.opts, pickAns); }
@@ -689,7 +720,7 @@ const K = {
     draw(r) {
       const { n, k, ans } = r.spec, cars = r.done || (r.spec.direct && r.reveal) ? ans : r.cars, w = boxW(k) + 30, x0 = 800 - (Math.max(cars, 1) - 1) * w / 2;
       let s = high();
-      for (let i = 0; i < cars; i++) s += `<g class="${i === cars - 1 && !r.done && r.phase === 'call' ? 'pop' : ''}">${box(x0 + i * w, k, k, i * 10, { rail: 470, hi: r.done || r.reveal })}</g>`;
+      for (let i = 0; i < cars; i++) s += `<g class="${i === cars - 1 && !r.done && r.phase === 'call' ? 'pop' : ''}">${box(x0 + i * w, k, k, i * k, { rail: 470, hi: r.done || r.reveal })}</g>`;
       if (!cars) s += `<g opacity=".6">${box(800, k, 0, 0, { rail: 470 })}</g>`;
       el.world.innerHTML = s + crowd(n, 590, cars * k);
     },
@@ -997,7 +1028,7 @@ const K = {
       const card = `<g transform="translate(${r.phase === 'move' ? 590 : 800} 716)"><rect x="-250" y="-82" width="500" height="140" rx="60" fill="${T.frame}" stroke="${T.frame}" stroke-width="8" opacity=".4" transform="translate(0 10)"/><rect x="-250" y="-82" width="500" height="140" rx="60" fill="url(#gcard)" stroke="${T.frame}" stroke-width="8"/><text x="0" y="24" text-anchor="middle" font-family="${NUM}" font-size="112" font-weight="800" fill="${T.sign}">${a} ${sym} ${b}</text></g>`;
       // 已经上（下）了几位：最难一档不显示，要自己看着车厢记
       const chip = r.phase === 'move' && (!r.spec.blind || r.reveal) ? `<g transform="translate(1050 716)"><rect x="-150" y="-70" width="300" height="118" rx="52" fill="#E8C76A" opacity=".5" transform="translate(0 9)"/><rect x="-150" y="-70" width="300" height="118" rx="52" fill="#FFE9A8" stroke="${moved === b ? '#3CCB7F' : '#E8C76A'}" stroke-width="${moved === b ? 12 : 8}"/><text x="0" y="22" text-anchor="middle" font-family="${NUM}" font-size="92" font-weight="800" fill="#232A7A">${sym} ${moved}</text></g>` : '';
-      el.world.innerHTML = station(520) + placeTrain(r.total, { railY: 520, compact: true, fitCars: Math.min(10, Math.ceil(Math.max(a, r.spec.ans) / 10) + 1), cars: Math.max(1, Math.ceil(r.total / 10)), labels: true, mood: r.mood, popFrom: r.popFrom }) + card + chip;
+      el.world.innerHTML = station(520) + placeTrain(r.total, { railY: 520, compact: true, fitCars: Math.min(10, Math.ceil(Math.max(a, r.spec.ans) / 10) + 1), cars: Math.max(1, Math.ceil(r.total / 10)), labels: true, mood: r.mood, popFrom: r.popFrom, glow: r }) + card + chip;
       if (r.phase === 'move') syncTools(r);
     },
   },
@@ -1057,7 +1088,7 @@ const K = {
     start(r) { r.on = []; r.out = []; r.need = r.spec.tix.filter((x) => x.ok).length; say(this.intro(r.spec)); el.acts.innerHTML = ''; },
     draw(r) {
       const tix = r.spec.tix, n = tix.length, w = 1500 / n;
-      let s = base() + placeTrain(r.on.length, { fitCars: 1, cars: 1, mood: r.mood, popFrom: r.on.length - 1, x: 150 }) + signBoard(1360, 400, r.spec.n, 1.05);
+      let s = base() + placeTrain(r.on.length, { fitCars: 1, cars: 1, mood: r.mood, popFrom: r.on.length - 1, x: 150, who: r.on.map((k) => k + 2), glow: r }) + signBoard(1360, 400, r.spec.n, 1.05);
       tix.forEach((tk, k) => {
         if (r.on.includes(k)) return;
         const x = 50 + k * w + w / 2, shut = r.out.includes(k), hintOn = r.reveal && tk.ok;
@@ -1164,7 +1195,7 @@ const K = {
     },
     act(r, a, k) {
       const sp = r.spec, L = sp.L; if (r.done || a !== 'obj') return;
-      if (r.phase === 'measure') { if (r.got.includes(k)) return; r.got.push(k); r.last = k; A.sfx('board'); if (r.got.length === L.length) { r.phase = 'ask'; r.t0 = performance.now(); say(this.askKey(sp)); } return draw(); }
+      if (r.phase === 'measure') { if (r.got.includes(k)) return; r.got.push(k); r.last = k; A.sfx('board'); if (r.got.length === L.length) { r.phase = 'ask'; r.t0 = performance.now(); ask(this.askKey(sp)); } return draw(); }
       if (performance.now() - r.t0 < HOLD) return;   // 量完最后一样时连点的第二下
       r.last = null; if (k === L.indexOf(sp.ask === 'long' ? Math.max(...L) : Math.min(...L))) return win();
       r.bad = k; miss(); if (r.tries >= 2) r.reveal = true; say(r.tries >= 2 ? 'ropeNo' : 'think'); draw();
@@ -1339,7 +1370,7 @@ const K = {
     act(r, a, k) {
       if (r.done) return; const sp = r.spec, N = [String(sp.a), String(sp.b)], first = [0, 1, 2].find((i) => N[0][i] !== N[1][i]);
       if (a === 'colp' && r.phase === 'col') {
-        if (k === first) { r.col = k; r.phase = 'row'; r.hold = performance.now(); r.bad = -1; r.reveal = false; A.sfx('board'); say(sp.ask === 'big' ? 'cmp3Big' : 'cmp3Small'); }
+        if (k === first) { r.col = k; r.phase = 'row'; r.hold = performance.now(); r.bad = -1; r.reveal = false; A.sfx('board'); ask(sp.ask === 'big' ? 'cmp3Big' : 'cmp3Small'); }
         else { r.bad = k; miss(); if (r.tries >= 2) r.reveal = true; say(k < first ? 'cmp3Same' : 'cmp3Left'); }
         return draw();
       }
@@ -1367,7 +1398,7 @@ const K = {
       if (r.done || performance.now() - r.hold < HOLD) return;   // 线刚放大，连点的第二下会落在新的一段上：不算
       const sp = r.spec, sz = r.size / 10, last = r.step === sp.depth - 1;
       if (a === 'seg' && !last) {
-        if (k === Math.floor((sp.n - r.lo) / sz)) { r.lo += k * sz; r.size = sz; r.step++; r.hold = performance.now(); r.bad = -1; r.reveal = false; r.pop = true; A.sfx('board'); say(r.step === sp.depth - 1 ? 'zoomTick' : 'zoomMore'); }
+        if (k === Math.floor((sp.n - r.lo) / sz)) { r.lo += k * sz; r.size = sz; r.step++; r.hold = performance.now(); r.bad = -1; r.reveal = false; r.pop = true; A.sfx('board'); ask(r.step === sp.depth - 1 ? 'zoomTick' : 'zoomMore'); }
         else { r.bad = k; miss(`${r.lo + k * sz}–${r.lo + (k + 1) * sz}`); if (r.tries >= 2) r.reveal = true; say(r.tries >= 2 ? 'zoomNo2' : 'zoomNo'); }
         return draw();
       }
@@ -1484,7 +1515,7 @@ const K = {
       if (r.done) return; const sp = r.spec, lab = STR[S.lang].places;
       if (a === 'ad' && r.phase === 'find') {
         if (r.tried.includes(k)) return;
-        if (k === sp.k) { r.phase = 'fix'; r.c = k; r.hold = performance.now(); A.sfx('board'); say('cfFix'); }
+        if (k === sp.k) { r.phase = 'fix'; r.c = k; r.hold = performance.now(); A.sfx('board'); ask('cfFix'); }
         else { r.tried.push(k); miss(`${lab[k]} ✗`); if (r.tries >= 2) r.reveal = true; say(r.tries >= 2 ? 'seeAns' : 'cfNo'); }
         return draw();
       }
@@ -1558,7 +1589,7 @@ const K = {
         const W = items.reduce((a, it) => a + it.w, 0); let x = (1600 - W) / 2;
         s = platform(596); for (const it of items) { s += it.svg(x + it.w / 2); x += it.w; }
       } else if (sc.type === 'line') s = K.hop.line(sc.a, null, r.mood);
-      else if (sc.type === 'groups') { s = base() + placeTrain(r.done ? r.spec.ans : 0, { fitCars: Math.ceil(r.spec.ans / 10), cars: r.done ? Math.ceil(r.spec.ans / 10) : 1, mood: r.mood, popFrom: 0 }); if (!r.done) sc.g.forEach((n, k) => { s += group(400 + k * 400, 725, n, k * 10 + 3, true); }); }
+      else if (sc.type === 'groups') { s = base() + placeTrain(r.done ? r.spec.ans : 0, { fitCars: Math.ceil(r.spec.ans / 10), cars: r.done ? Math.ceil(r.spec.ans / 10) : 1, mood: r.mood, popFrom: 0, who: sc.g.flatMap((n, k) => Array.from({ length: n }, (_, j) => k * 10 + 3 + j)) }); if (!r.done) sc.g.forEach((n, k) => { s += group(400 + k * 400, 725, n, k * 10 + 3, true); }); }
       else if (sc.type === 'bars2') {   // 两条彩带，下面各摆着一排方块；看出来以后，长出来的几块变成黄色
         const U = 100, X0 = 240, lo = Math.min(sc.a, sc.b), mark = r.reveal || r.done;
         s = ground(700) + `<path d="M${X0} 250V690" stroke="${T.frame}" stroke-width="5" stroke-dasharray="12 12" stroke-linecap="round" opacity=".8"/>`;
@@ -1612,7 +1643,7 @@ function nextRound() {
   P.r = { spec, tries: 0, t0: performance.now(), mood: 'smile' };
   el.dots.innerHTML = Array(P.n).fill(0).map((_, k) => `<i class="${k < P.ri ? 'done' : k === P.ri ? 'now' : ''}"></i>`).join('');
   el.acts.innerHTML = ''; refreshTop();
-  K[spec.kind].start(P.r); draw(); ahead();
+  K[spec.kind].start(P.r); if (!P.r.ask) P.r.ask = lastSay; draw(); ahead();
   if (spec.warm) toast(t('review'));
   el.world.classList.remove('arrive'); void el.world.getBoundingClientRect(); el.world.classList.add('arrive'); later(() => el.world.classList.remove('arrive'), 600);
 }
@@ -1870,14 +1901,23 @@ function openPanel() {
   const mist = S.mist.length ? S.mist.filter((m) => IDX[m.s] != null).slice(0, 12).map((m) => `<li>${two ? `<span class="dim">${books[BK[IDX[m.s]]]}</span>　` : ''}${names[IDX[m.s]]}：${m.q}　→　${m.a}</li>`).join('') : `<li class="dim">${t('pMistNone')}</li>`;
   const tog = (id, tip, label, on) => `<button class="tog" id="${id}" data-tip="${tip}">${label}：<b>${on ? t('on') : t('off')}</b></button>`;
   el.panel.innerHTML = `<div class="card wide scroll"><div class="body"><h2>${t('pTitle')}</h2><p class="small">${t('pIntro')}</p>
-    <div class="togs">${tog('p-say', 'pSay', t('pSay'), S.voice)}${tog('p-music', 'music', t('pMusic'), S.music)}${tog('p-unlock', 'pUnlock', t('pUnlock'), S.unlockAll)}<button class="tog" id="p-reset" data-tip="pReset">${t('pReset')}</button></div>
+    <div class="togs">${tog('p-say', 'pSay', t('pSay'), S.voice)}${tog('p-music', 'music', t('pMusic'), S.music)}${tog('p-unlock', 'pUnlock', t('pUnlock'), S.unlockAll)}</div>
     <table><tr><th>${t('pSt')}</th><th>${t('pPlays')}</th><th>${t('pFirst')}</th><th>${t('pLvl')}</th></tr>${rows}</table>
-    <h3>${t('pMist')}</h3><ul>${mist}</ul></div><div class="row"><button class="act soft" id="p-close" data-tip="close"><span>${t('pClose')}</span></button></div></div>`;
+    <h3>${t('pMist')}</h3><ul>${mist}</ul>
+    <div class="wipe"><h3>${t('pReset')}</h3><p class="small">${t('pResetWhat')}</p><button class="tog warn" id="p-reset" data-tip="pReset">${t('pReset')}</button></div></div><div class="row"><button class="act soft" id="p-close" data-tip="close"><span>${t('pClose')}</span></button></div></div>`;
   el.panel.hidden = false;
   $('#p-say').onclick = () => { S.voice = !S.voice; if (!S.voice) A.hush(); save(); wantVoice(); openPanel(); };
   $('#p-music').onclick = () => { S.music = !S.music; A.initAudio(); A.setMusic(S.music); save(); refreshTop(); openPanel(); };
   $('#p-unlock').onclick = () => { S.unlockAll = !S.unlockAll; save(); openPanel(); };
-  $('#p-reset').onclick = () => { const keep = { lang: S.lang, music: S.music, voice: S.voice }; S = Object.assign(fresh(), keep); save(); openPanel(); toast(t('pResetOk')); };
+  // 清空进度：先问一遍。默认停在“保留进度”上；按 Esc、点到外面、点“保留进度”都什么也不删，只有点“清空”才清
+  $('#p-reset').onclick = () => {
+    const box = document.createElement('div'); box.className = 'confirm'; box.tabIndex = -1; box.setAttribute('role', 'alertdialog');
+    box.innerHTML = `<div class="card"><h2>${t('pResetAsk')}</h2><p>${t('pResetWhat')}</p><div class="row"><button class="act go" id="p-keep" data-tip="pKeep"><span>${t('pKeep')}</span></button><button class="act soft warn" id="p-wipe" data-tip="pWipe"><span>${t('pWipe')}</span></button></div></div>`;
+    const shut = () => box.remove();
+    box.onclick = (e) => { if (e.target === box) shut(); }; box.onkeydown = (e) => { if (e.key === 'Escape') { e.stopPropagation(); shut(); } };
+    el.panel.appendChild(box); $('#p-keep').onclick = shut; $('#p-keep').focus();
+    $('#p-wipe').onclick = () => { const keep = { lang: S.lang, skin: S.skin, music: S.music, voice: S.voice }; S = Object.assign(fresh(), keep); save(); openPanel(); toast(t('pResetOk')); };
+  };
   $('#p-close').onclick = () => { el.panel.hidden = true; if (screen === 'home') goHome(); };
 }
 
@@ -1953,7 +1993,7 @@ el.scene.addEventListener('pointerdown', (e) => {
 window.addEventListener('pointermove', (e) => {
   if (!drag || e.pointerId !== drag.id) return; const p = pt(e);
   if (!drag.on) { if (Math.hypot(p.x - drag.x, p.y - drag.y) < 18) return; drag.on = true; drag.g.setAttribute('fill-opacity', '1'); }   // 座位先盖住，不重画：重画会丢掉手指正按着的东西
-  el.fx.innerHTML = `<g pointer-events="none">${blob(p.x, p.y, 50, drag.k, { feet: true })}</g>`;
+  el.fx.innerHTML = `<g pointer-events="none">${blob(p.x, p.y, 50, drag.r.who && drag.r.who[drag.k] != null ? drag.r.who[drag.k] : drag.k, { feet: true })}</g>`;
 });
 const endDrag = (e, ok) => {
   if (!drag || e.pointerId !== drag.id) return; const d = drag; drag = null; if (!d.on) return;
@@ -1968,7 +2008,7 @@ $('#b-lang').onclick = () => {
   S.lang = S.lang === 'zh' ? 'en' : 'zh'; save(); wantVoice(); document.documentElement.lang = S.lang === 'zh' ? 'zh-CN' : 'en';
   if (screen === 'home') goHome('keep');
   else if (screen === 'play' && P && P.r && (P.r.spec.set || (P.r.spec.pic && P.r.spec.pic.set) || P.r.spec.kind === 'dial') && !P.r.done) nextRound();   // 钱、拨数的题里带着语言：换一题
-  else if (screen === 'play' && P && P.r) { if (lastSay) say(lastSay[0], lastSay[1], true); const k = K[P.r.spec.kind]; if (k.ui && !P.r.done && P.r.phase !== 'ask') k.ui(P.r); if (['cmp3', 'col', 'colfix', 'regroup', 'ruler', 'sense', 'scale', 'bal', 'units'].includes(P.r.spec.kind) || (P.r.spec.pic && ['ruler', 'rcmp', 'est', 'scale', 'two'].includes(P.r.spec.pic.t))) draw(); refreshTop(); }
+  else if (screen === 'play' && P && P.r) { if (lastSay) { const isAsk = lastSay === P.r.ask; say(lastSay[0], lastSay[1], true); if (isAsk) P.r.ask = lastSay; } const k = K[P.r.spec.kind]; if (k.ui && !P.r.done && P.r.phase !== 'ask') { relang = true; try { k.ui(P.r); } finally { relang = false; } } if (['cmp3', 'col', 'colfix', 'regroup', 'ruler', 'sense', 'scale', 'bal', 'units'].includes(P.r.spec.kind) || (P.r.spec.pic && ['ruler', 'rcmp', 'est', 'scale', 'two'].includes(P.r.spec.pic.t))) draw(); refreshTop(); }
   else if (lastSay) say(lastSay[0], lastSay[1], true);
   refreshTop();
 };

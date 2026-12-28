@@ -68,7 +68,9 @@ export function mini(cx, cy, r, i) {
 }
 
 // 一节车厢：十个座，上下各五个。filled 是坐了几位，从左上开始坐
-export function carriage(tr, x0, filled, base = 0, popFrom = 99, label = '') {
+// who：每个座位上坐的是哪一位乘客（没给就按座位的号画）。站台上是谁，坐下来还是谁
+// glow：这一节刚坐满，窗一起亮一下；数是已经亮了多少毫秒（重画的时候接着亮，不从头来），不亮就是 -1
+export function carriage(tr, x0, filled, base = 0, popFrom = 99, label = '', who = null, glow = -1) {
   let s = `<g transform="translate(${x0} 0)">`;
   s += `<ellipse cx="345" cy="786" rx="336" ry="15" fill="${T.dark}" opacity="${T.id === 'night' ? 0.4 : 0.17}"/><ellipse cx="345" cy="780" rx="250" ry="7" fill="${T.led}" opacity=".7"/>`;
   for (const x of [80, 440]) s += `<rect x="${x}" y="744" width="170" height="20" rx="10" fill="${T.dark}"/><rect x="${x + 20}" y="760" width="130" height="6" rx="3" fill="${T.led}"/>`;
@@ -81,7 +83,7 @@ export function carriage(tr, x0, filled, base = 0, popFrom = 99, label = '') {
     const x = 35 + (i % 5) * 128, y = 462 + (i < 5 ? 0 : 124);
     const on = i < filled;
     s += `<g transform="translate(${x} ${y})"><rect x="-7" y="-7" width="122" height="122" rx="40" fill="${T.frame}"/><g clip-path="url(#cw)"${on && base + i >= popFrom ? ' class="pop"' : ''}>` +
-      (on ? `<rect width="108" height="108" fill="${T.lit}"/>${blob(54, 66, 40, base + i)}<path d="M-26 70L54-20h16L-10 108h-16z" fill="#fff" opacity=".3"/>` : `<rect width="108" height="108" fill="${T.dim}"/><rect x="27" y="56" width="54" height="70" rx="22" fill="${T.seat}"/><rect x="27" y="56" width="54" height="16" rx="8" fill="#fff" opacity=".22"/><path d="M-20 70L60-20h22L2 108h-22z" fill="#fff" opacity=".2"/>`) + `<rect width="108" height="13" fill="${T.frame}" opacity=".2"/></g></g>`;
+      (on ? `<rect width="108" height="108" fill="${T.lit}"/>${blob(54, 66, 40, who && who[base + i] != null ? who[base + i] : base + i)}<path d="M-26 70L54-20h16L-10 108h-16z" fill="#fff" opacity=".3"/>` : `<rect width="108" height="108" fill="${T.dim}"/><rect x="27" y="56" width="54" height="70" rx="22" fill="${T.seat}"/><rect x="27" y="56" width="54" height="16" rx="8" fill="#fff" opacity=".22"/><path d="M-20 70L60-20h22L2 108h-22z" fill="#fff" opacity=".2"/>`) + `<rect width="108" height="13" fill="${T.frame}" opacity=".2"/></g></g>`;
   }
   if (tr.deco === 'rainbow') s += `<rect x="0" y="700" width="690" height="54" fill="url(#grb)" clip-path="url(#cbody)"/>`;
   // 车身的明暗：窗下一条浅影、裙边下半截压暗、裙边上一排小灯、两头的接缝
@@ -90,13 +92,14 @@ export function carriage(tr, x0, filled, base = 0, popFrom = 99, label = '') {
   s += `<path d="M20 500V676M670 500V676" stroke="${T.frame}" stroke-width="4" stroke-linecap="round" opacity=".22"/>`;
   s += `<rect x="0" y="430" width="690" height="322" rx="74" fill="none" stroke="${T.frame}" stroke-width="6"/>`;
   s += `<rect x="686" y="560" width="42" height="120" rx="14" fill="${T.dark}"/><path d="M699 580V660M714 580V660" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".28"/>`;
+  if (glow >= 0) { s += `<g class="winglow" style="animation-delay:-${glow}ms" pointer-events="none"><rect x="-9" y="421" width="708" height="340" rx="83" fill="none" stroke="#FFE066" stroke-width="16"/>`; for (let i = 0; i < 10; i++) s += `<rect x="${28 + (i % 5) * 128}" y="${455 + (i < 5 ? 0 : 124)}" width="122" height="122" rx="40" fill="#FFF7C2"/>`; s += `</g>`; }
   if (label) s += `<rect x="255" y="318" width="180" height="96" rx="48" fill="${T.sign}"/><text x="345" y="392" text-anchor="middle" font-family="${NUM}" font-size="74" font-weight="800" fill="#fff">${label}</text>`;
   return s + `</g>`;
 }
 
 // 小一号的车厢：数过了四十，车厢就画窄一点，一列能挂十节。
 // 座位排成两竖排，一排五个，先坐满左边一排；坐满还是十位
-export function carriageC(tr, x0, filled, base = 0, popFrom = 99, label = '') {
+export function carriageC(tr, x0, filled, base = 0, popFrom = 99, label = '', who = null, glow = -1) {
   let s = `<g transform="translate(${x0} 0)">`;
   s += `<ellipse cx="150" cy="786" rx="166" ry="14" fill="${T.dark}" opacity="${T.id === 'night' ? 0.4 : 0.17}"/><ellipse cx="150" cy="780" rx="110" ry="6" fill="${T.led}" opacity=".7"/>`;
   s += `<rect x="58" y="744" width="180" height="20" rx="10" fill="${T.dark}"/><rect x="78" y="760" width="140" height="6" rx="3" fill="${T.led}"/>`;
@@ -104,12 +107,13 @@ export function carriageC(tr, x0, filled, base = 0, popFrom = 99, label = '') {
   s += `<rect x="0" y="430" width="296" height="322" rx="62" fill="${tr.accent}"/><path d="M0 700V492A62 62 0 0 1 62 430H234A62 62 0 0 1 296 492V700z" fill="url(#gb)"/>`;
   for (let i = 0; i < 10; i++) {
     const cx = 94 + Math.floor(i / 5) * 108, cy = 474 + (i % 5) * 47, on = i < filled;
-    s += `<g${on && base + i >= popFrom ? ' class="pop"' : ''}><circle cx="${cx}" cy="${cy}" r="24" fill="${on ? T.lit : T.dim}" stroke="${T.frame}" stroke-width="5"/>${on ? mini(cx, cy + 1, 17, base + i) : `<circle cx="${cx - 7}" cy="${cy - 7}" r="6" fill="#fff" opacity=".3"/>`}</g>`;
+    s += `<g${on && base + i >= popFrom ? ' class="pop"' : ''}><circle cx="${cx}" cy="${cy}" r="24" fill="${on ? T.lit : T.dim}" stroke="${T.frame}" stroke-width="5"/>${on ? mini(cx, cy + 1, 17, who && who[base + i] != null ? who[base + i] : base + i) : `<circle cx="${cx - 7}" cy="${cy - 7}" r="6" fill="#fff" opacity=".3"/>`}</g>`;
   }
   s += `<g clip-path="url(#cbodyc)"><rect x="0" y="728" width="296" height="30" fill="#141a52" opacity=".16"/><rect x="0" y="700" width="296" height="5" fill="#fff" opacity=".35"/></g>`;
   for (let k = 0; k < 3; k++) s += `<rect x="${56 + k * 66}" y="712" width="52" height="9" rx="4.5" fill="#fff" opacity=".8"/>`;
   s += `<rect x="0" y="430" width="296" height="322" rx="62" fill="none" stroke="${T.frame}" stroke-width="6"/>`;
   s += `<rect x="292" y="560" width="32" height="120" rx="12" fill="${T.dark}"/>`;
+  if (glow >= 0) { s += `<g class="winglow" style="animation-delay:-${glow}ms" pointer-events="none"><rect x="-9" y="421" width="314" height="340" rx="71" fill="none" stroke="#FFE066" stroke-width="16"/>`; for (let i = 0; i < 10; i++) s += `<circle cx="${94 + Math.floor(i / 5) * 108}" cy="${474 + (i % 5) * 47}" r="27" fill="#FFF7C2"/>`; s += `</g>`; }
   if (label) s += `<rect x="58" y="296" width="180" height="96" rx="48" fill="${T.sign}"/><text x="148" y="370" text-anchor="middle" font-family="${NUM}" font-size="${String(label).length > 2 ? 62 : 74}" font-weight="800" fill="#fff">${label}</text>`;
   return s + `</g>`;
 }
@@ -151,7 +155,7 @@ export function train(tr, n, o = {}) {
   for (let k = 0; k < cars; k++) {
     const f = Math.max(0, Math.min(10, n - k * 10));
     const lab = o.labels && f === 10 ? String((k + 1) * 10) : (o.labels && f > 0 && o.labelOnes ? String(n) : '');
-    s += (small ? carriageC : carriage)(tr, k * pitch, o.hidden ? 0 : f, k * 10, o.popFrom ?? 999, lab);
+    s += (small ? carriageC : carriage)(tr, k * pitch, o.hidden ? 0 : f, k * 10, o.popFrom ?? 999, lab, o.who, o.glow && k >= o.glow.cars[0] && k <= o.glow.cars[1] ? o.glow.ms : -1);
   }
   s += engine(tr, cars * pitch, o.mood);
   return { svg: s, width: cars * pitch + 500, cars, pitch };
@@ -261,9 +265,9 @@ export function signBoard(x, y, text, z = 1) {
   return `<g data-num="${text}" transform="translate(${x} ${y}) scale(${z})"><rect x="-108" y="-96" width="216" height="192" rx="46" fill="${T.led}" opacity=".45"/><rect x="-102" y="-78" width="204" height="180" rx="42" fill="${T.dark}" opacity=".5"/><rect x="-102" y="-90" width="204" height="180" rx="42" fill="${T.sign}" stroke="${T.led}" stroke-width="6"/><path d="M-70 -68H40" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".28"/><text x="0" y="44" text-anchor="middle" font-family="${NUM}" font-size="${String(text).length > 2 ? 92 : 124}" font-weight="800" fill="#fff">${text}</text></g>`;
 }
 // 十人小队：十个小乘客排成两排，坐在一个圆角的小台子上
-export function pod(x, y, base, badge) {
+export function pod(x, y, base, badge, who = null) {
   let s = `<g transform="translate(${x} ${y})"><rect x="-112" y="-62" width="224" height="130" rx="40" fill="${T.frame}" stroke="${T.frame}" stroke-width="7" opacity=".4" transform="translate(0 10)"/><rect x="-112" y="-62" width="224" height="130" rx="40" fill="url(#gcard)" stroke="${T.frame}" stroke-width="7"/>`;
-  for (let i = 0; i < 10; i++) s += mini(-80 + (i % 5) * 40, -24 + (i < 5 ? 0 : 50), 17, base + i);
+  for (let i = 0; i < 10; i++) s += mini(-80 + (i % 5) * 40, -24 + (i < 5 ? 0 : 50), 17, who && who[i] != null ? who[i] : base + i);
   if (badge) s += `<circle cx="96" cy="-56" r="34" fill="${T.sign}"/><text x="96" y="-40" text-anchor="middle" font-family="${NUM}" font-size="42" font-weight="800" fill="#fff">10</text>`;
   return s + `</g>`;
 }
