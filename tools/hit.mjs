@@ -1,5 +1,5 @@
 // 量站外面那些画面里能点的范围：首页每一段、线路图、家长页、清空进度的确认框、小伙伴的家、到站页、复习完了、六种站间小游戏。
-// 站里面的（每种玩法的每一步）一边自动玩一边量：HIT=1 VP=844x390 node tools/play.mjs kids 1 81
+// 站里面的（每种玩法的每一步）一边自动玩一边量：HIT=1 VP=844x390 node tools/play.mjs kids 1 96
 // 用法：node tools/hit.mjs [宽x高，默认 844x390] [en]
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
 import chromium from '@sparticuz/chromium'; import { chromium as pw } from 'playwright-core';
@@ -31,7 +31,7 @@ await js(`(() => { window.__game.startStation(3); const { P } = window.__game.st
 await js(`(() => { window.__game.startReview(); const { P } = window.__game.state(); P.ri = P.n; P.first = 4; P.marks = [true, true, false, true, true]; window.__game.nextRound(); })()`, 1800);
 for (const kind of ['whack', 'match', 'slice', 'sling', 'guard', 'stars']) for (const round of [1, 7, 13]) await js(`window.__game.startRide(${round}, '${kind}')`, 4200);
 // 坐了人的车：自动玩的孩子很少在车上留这么多人，这里专门摆出来量（两节坐满、第三节三位，“−10”的牌子也在）
-await page.evaluate(async () => { const g = window.__game; for (let i = 0; i < 81; i++) { g.startStation(i); const { P } = g.state(); for (let ri = 0; ri < P.st.rounds; ri++) { P.warm = false; P.ri = ri; P.lvl = 2; P.next = null; g.nextRound(); if (g.state().P.r.spec.kind !== 'build') continue; await new Promise((r) => setTimeout(r, 300)); for (let k = 0; k < 2; k++) document.querySelector('.act.ten').click(); for (let k = 0; k < 3; k++) document.querySelector('.act.one').click(); return; } } });
+await page.evaluate(async () => { const g = window.__game; for (let i = 0; i < 96; i++) { g.startStation(i); const { P } = g.state(); for (let ri = 0; ri < P.st.rounds; ri++) { P.warm = false; P.ri = ri; P.lvl = 2; P.next = null; g.nextRound(); if (g.state().P.r.spec.kind !== 'build') continue; await new Promise((r) => setTimeout(r, 300)); for (let k = 0; k < 2; k++) document.querySelector('.act.ten').click(); for (let k = 0; k < 3; k++) document.querySelector('.act.one').click(); return; } } });
 await page.waitForTimeout(2500);
 const t = await printHits(page, `${vw}×${vh} ${lang}　站外面的画面　`, kept); console.log('errors', errors.slice(0, 5));
 await browser.close(); server.close();

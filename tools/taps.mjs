@@ -18,7 +18,7 @@ const tapAt = async (x, y) => { if (touch) await page.touchscreen.tap(x, y); els
 const centre = (act, k) => page.evaluate(([act, k]) => { const g = document.querySelector(`#world [data-act="${act}"][data-k="${k}"]`); if (!g) return null; const r = g.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, in: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }; }, [act, k]);
 const state = () => page.evaluate(() => { const { P } = window.__game.state(); const r = P.r; return { kind: r.spec.kind, spec: r.spec, done: !!r.done, phase: r.phase, aboard: r.aboard, val: r.val, d: r.d }; });
 const tally = {}; const note = (kind, ok, why) => { const t = tally[kind] ||= { tried: 0, ok: 0, bad: [] }; t.tried++; if (ok) t.ok++; else t.bad.push(why); };
-for (let i = +(process.env.FROM || 0); i < +(process.env.TO || 81); i++) {   // FROM=52 只点二年级的站，TO=8 只点最前面的八站
+for (let i = +(process.env.FROM || 0); i < +(process.env.TO || STATIONS.length); i++) {   // FROM=52 只点二年级的站，TO=8 只点最前面的八站
   for (const ri of [0, 1, 2, 3, 4]) {
     await page.evaluate(([i, ri]) => { window.__game.startStation(i); const { P } = window.__game.state(); if (ri) { P.ri = ri; window.__game.nextRound(); } }, [i, ri]);
     await page.waitForTimeout(750);
@@ -87,7 +87,7 @@ for (let i = +(process.env.FROM || 0); i < +(process.env.TO || 81); i++) {   // 
       }
       await page.waitForTimeout(150);
       note(st.kind, (await state()).done && inside, `站${i + 1} 第${ri + 1}题 ${sp.show} 点完没过${inside ? '' : '，有的在窗口外'}`);
-    } else if (['dial', 'split', 'cmp3', 'zoom', 'bond', 'bar', 'fam'].includes(st.kind)) {
+    } else if (['dial', 'split', 'cmp3', 'zoom', 'bond', 'bar', 'fam', 'arr', 'sent'].includes(st.kind)) {
       // 二年级：数字轮的箭头、牌子、格子、数轴上的段和点、拆法、加减号，都按坐标真的点
       const box = (sel) => page.evaluate((sel) => { const e = document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, in: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }; }, sel);
       const choice = (v) => box(`#acts .choice[data-v="${v}"]`);
@@ -98,6 +98,8 @@ for (let i = +(process.env.FROM || 0); i < +(process.env.TO || 81); i++) {   // 
       else if (st.kind === 'zoom') { let lo = 0, size = 1000; for (let q = 0; q < sp.depth - 1; q++) { const k = Math.floor((sp.n - lo) / (size / 10)); await go(await centre('seg', k)); lo += k * (size / 10); size /= 10; await page.waitForTimeout(450); } await go(await centre('dotp', Math.round((sp.n - lo) / (size / 10)))); }
       else if (st.kind === 'bond') { const W = sp.ways || sp.pairs.map((pair, k) => ({ ok: k === sp.good })), okK = W.map((w, k) => (w.ok ? k : -1)).filter((k) => k >= 0); for (const k of sp.two ? okK : okK.slice(0, 1)) await go(await centre('sp', k)); await page.waitForTimeout(450); await go(await choice(sp.ans)); }
       else if (st.kind === 'fam') { for (let k = 0; k < sp.tix.length; k++) if (sp.tix[k].ok) await go(await centre('fam', k)); }
+      else if (st.kind === 'arr') { if (st.phase === 'count') for (let k = 0; k < sp.g; k++) await go(await centre('row', k)); await page.waitForTimeout(450); await go(await choice(sp.ans)); }
+      else if (st.kind === 'sent') { await go(await centre('sen', sp.good)); await page.waitForTimeout(450); await go(await choice(sp.ans)); }
       else { if (st.phase === 'model') { await go(await centre('md', sp.good)); await page.waitForTimeout(470); } await go(await centre('opc', sp.op === '+' ? 0 : 1)); await page.waitForTimeout(450); await go(await choice(sp.ans)); }
       await page.waitForTimeout(150);
       note(st.kind, (await state()).done && inside, `站${i + 1} 第${ri + 1}题 ${sp.show} 点完没过${inside ? '' : '，有的在窗口外'}`);
