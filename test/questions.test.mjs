@@ -209,6 +209,7 @@ function check(sp, where, hi = 40, carry = false) {
     assert.ok(sp.story.length === 3 && /Ask$/.test(sp.story[2][0]), `${where}: 故事要三句，最后一句是问句`);
     const said = sp.story.map(([, v]) => v && v.n).filter((v) => v != null), [a, , b] = sp.sen[sp.good].split(' ').map((x) => (/\d/.test(x) ? +x : x));
     assert.deepEqual(said.slice().sort((x, y) => x - y), [a, b].sort((x, y) => x - y), `${where}: 故事里的数和算式 ${sp.show} 对不上`); assert.ok(sp.ans <= 100 && a <= 100, where);
+    for (const e of sp.sen) for (const v of e.match(/\d+/g)) assert.ok(said.includes(+v), `${where}: 选项 ${e} 里的 ${v} 故事里没有说${+v === sp.ans ? '，它就是答案' : ''}`);
   }
   if (sp.kind === 'fam' && sp.pic.t === 'arr') {
     const [a, b, w] = sp.nums; assert.equal(a * b, w, where); assert.ok(a !== b, `${where}: 行和列一样多，两道乘法是同一道`); assert.deepEqual([sp.pic.r, sp.pic.c], [a, b], where);
@@ -247,11 +248,11 @@ test('到了第三档，“比多少”的三站也还有动手的题', () => {
   for (const [id, n] of [['1B11-1', 2], ['1B11-2', 2], ['1B11-4', 2]]) { const st = STATIONS.find((x) => x.id === id), k = Array.from({ length: st.rounds }, (_, ri) => st.gen(3, ri, false).kind); assert.equal(k.filter((x) => x === 'match').length, n, `${id} 第三档：${k}`); }
 });
 
-// 几组一样多、平分、分组：先动手的题（direct 是 false），答错两题降了一档（scaf）以后，也还是先动手
+// 几组一样多、平分、分组、排成几排：先动手的题（direct 是 false），答错两题降了一档（scaf）以后，也还是先动手
 test('答错两题降了档，原来先动手的题不会变成直接选答案', () => {
   let n = 0;
   for (const st of STATIONS) for (const lvl of [1, 2, 3]) for (let ri = 0; ri < st.rounds; ri++) {
-    const asks = (scaf) => new Set(Array.from({ length: 30 }, () => { const sp = st.gen(lvl, ri, scaf); return ['eq', 'share', 'grp'].includes(sp.kind) ? sp.kind + (sp.direct ? ' 直接问' : ' 先动手') : ''; }));
+    const asks = (scaf) => new Set(Array.from({ length: 30 }, () => { const sp = st.gen(lvl, ri, scaf); return ['eq', 'share', 'grp', 'arr'].includes(sp.kind) ? sp.kind + (sp.direct ? ' 直接问' : ' 先动手') : ''; }));
     const plain = asks(false); if ([...plain].some((x) => / 先动手$/.test(x))) n++;
     assert.deepEqual([...asks(true)].sort(), [...plain].sort(), `${st.id} 第 ${lvl} 档 第 ${ri + 1} 题`);
   }
@@ -284,6 +285,22 @@ test('第 2 章照课本样章：五站都在 20 以内，选隧道、点星星�
   // 三种讲法都出得来：合起来、分出来、比多少里要拐个弯的问法
   const tales = new Set(); for (const id of ['2A2-3', '2A2-4']) { const st = STATIONS.find((x) => x.id === id); for (let rep = 0; rep < 400; rep++) for (const lvl of [1, 2, 3]) for (let ri = 0; ri < 6; ri++) { const sp = st.gen(lvl, ri, false); if (sp.tale) tales.add(sp.tale); } }
   assert.deepEqual([...tales].sort(), ['bigF', 'bigM', 'both', 'came', 'first', 'gap', 'leave', 'part', 'smallF', 'smallM', 'sum', 'went']);
+});
+
+test('第 7 章：除以几都是 2、5、10，和站名对得上；“站了几排”的故事每一档都会出', () => {
+  const by = { '2A7-6': [2], '2A7-7': [5, 10], '2A7-8': [2, 5, 10], '2A7-9': [2, 5, 10] };
+  for (const [id, ok] of Object.entries(by)) {
+    const st = STATIONS.find((x) => x.id === id), seen = new Set();
+    for (const lvl of [1, 2, 3]) for (let ri = 0; ri < st.rounds; ri++) for (let i = 0; i < 80; i++) {
+      const sp = st.gen(lvl, ri, false), m = sp.kind === 'fam' ? null : / ÷ (\d+)$/.exec(sp.show);   // 一张图写几道算式的，10 ÷ 5 和 10 ÷ 2 都要写，不算
+      if (m) { assert.ok(ok.includes(+m[1]), `${id} 第 ${lvl} 档 第 ${ri + 1} 题：${sp.show}`); seen.add((sp.tale || sp.kind) + m[1]); }
+    }
+    for (const d of ok) assert.ok([...seen].some((x) => x === 'share' + d), `${id} 没有出过除以 ${d} 的平均分：${[...seen]}`);
+  }
+  for (const id of ['2A6-5', '2A7-2', '2A7-4']) for (const lvl of [1, 2, 3]) {
+    const st = STATIONS.find((x) => x.id === id), tales = new Set(); for (let ri = 0; ri < st.rounds; ri++) for (let i = 0; i < 80; i++) tales.add(st.gen(lvl, ri, false).tale);
+    assert.ok(tales.has('row'), `${id} 第 ${lvl} 档没有“站了几排”的故事`);
+  }
 });
 
 test('牌子上的算式：写出来只有一个等号，把答案填进去是对的', () => {

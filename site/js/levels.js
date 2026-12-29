@@ -632,10 +632,10 @@ const mulGK = (lvl, tab, small) => {
   for (;;) { const g = lvl === 1 ? R(2, 3) : R(2, 5), k = lvl === 1 ? R(2, 4) : R(2, 5); if (g * k <= 25) return { g, k }; }
 };
 const optsM = (ans, k, n) => optsN(ans, shuffle([ans + k, ans - k, ans + 1, ans - 1, ans + 2]), n, [], 100);
-// 一节一节数的小车，数完写成乘法
-const eqM = (tab) => (lvl, direct) => {
+// 一节一节数的小车，数完写成乘法。eqM、shareD、grpD 的 how 和前面的 eqS 一样，只认 'ask'
+const eqM = (tab) => (lvl, how) => {
   const { g, k } = mulGK(lvl, tab, true), ans = g * k;
-  return { kind: 'eq', g, k, mul: true, direct: direct || lvl === 3, ans, opts: optsM(ans, k, 3), show: `${g} ${TIMES} ${k}`, soon: true, lines: [['eqTell', { g, k }], ['eqTap'], ['mulSay', { g, k }], ['eqAsk'], ['think'], ['isN', { n: ans }]] };
+  return { kind: 'eq', g, k, mul: true, direct: how === 'ask' || lvl === 3, ans, opts: optsM(ans, k, 3), show: `${g} ${TIMES} ${k}`, soon: true, lines: [['eqTell', { g, k }], ['eqTap'], ['mulSay', { g, k }], ['eqAsk'], ['think'], ['isN', { n: ans }]] };
 };
 // 排成几排几列：最多 5 排，一排最多 10 位。by 是一排一排数（row）还是一列一列数（col）
 const arrRC = (lvl, tab) => {
@@ -654,13 +654,13 @@ const divND = (lvl, tab, share) => {
     if (n <= (share ? 20 : 40) && (!share || d <= 5) && (tab || n <= 25)) return { n, d, q };
   }
 };
-const shareD = (tab) => (lvl, direct) => {
+const shareD = (tab) => (lvl, how) => {
   const { n, d: g, q } = divND(lvl, tab, true);
-  return { kind: 'share', n, g, sign: true, ans: q, direct: direct || lvl === 3, opts: options(q, [q + 1, q - 1, g], 1, 12), show: `${n} ${DIV} ${g}`, soon: true, lines: [['shareTell', { n, g }], ['shareTap'], ['shareNo'], ['divSay', { n, d: g }], ['shareAsk'], ['think'], ['isN', { n: q }]] };
+  return { kind: 'share', n, g, sign: true, ans: q, direct: how === 'ask' || lvl === 3, opts: options(q, [q + 1, q - 1, g], 1, 12), show: `${n} ${DIV} ${g}`, soon: true, lines: [['shareTell', { n, g }], ['shareTap'], ['shareNo'], ['divSay', { n, d: g }], ['shareAsk'], ['think'], ['isN', { n: q }]] };
 };
-const grpD = (tab) => (lvl, direct) => {
+const grpD = (tab) => (lvl, how) => {
   const { n, d: k, q } = divND(lvl, tab, false);
-  return { kind: 'grp', n, k, sign: true, ans: q, direct: direct || lvl === 3, opts: options(q, [q + 1, q - 1, k], 1, 12), show: `${n} ${DIV} ${k}`, soon: true, lines: [['grpTell', { n, k }], ['grpTap'], ['divSay', { n, d: k }], ['grpAsk'], ['think'], ['isN', { n: q }]] };
+  return { kind: 'grp', n, k, sign: true, ans: q, direct: how === 'ask' || lvl === 3, opts: options(q, [q + 1, q - 1, k], 1, 12), show: `${n} ${DIV} ${k}`, soon: true, lines: [['grpTell', { n, k }], ['grpTap'], ['divSay', { n, d: k }], ['grpAsk'], ['think'], ['isN', { n: q }]] };
 };
 // 牌子上的算式：乘（mul）、除（div）、少一个数的乘法（miss，3 × ? = 12）
 const calcM = (tab, ops) => (lvl) => {
@@ -684,16 +684,20 @@ const famM = (tab, mode) => (lvl) => {
   return { kind: 'fam', pic: { t: 'arr', r, c }, nums: [r, c, n], tix: shuffle([...good.map((label) => ({ label, ok: true })), ...bad.map((label) => ({ label, ok: false }))]), soon: true, show: `${r} , ${c} , ${n}`, lines: FAM_LINES };
 };
 // 小故事：读一件事，挑出用哪道算式算，再算。mul 几节一样多的小车；share 平均分；grp 几个一份；row 排成几行
+// 错的算式也只用故事里说了的两个数。写出第三个数，就是把答案写在选项上了：“有 50 位乘客，每节车坐 5 位，要几节车”，错的写 10 × 5，一看就知道是 10
+const APART = (a, b) => { const x = Math.max(a, b), y = Math.min(a, b); return x % y ? `${x} − ${y}` : `${x} ${DIV} ${y}`; };   // 除得尽写除法，除不尽写减法：错的里面也有 ÷，不能看见 ÷ 就选
 const SENT = {
-  mul: (g, k) => ({ story: [['stCars', { n: g }], ['stEach', { n: k }], ['eqAsk']], sen: [`${g} ${TIMES} ${k}`, `${g} + ${k}`, `${g * k} ${DIV} ${g}`], ans: g * k }),
-  row: (g, k) => ({ story: [['arrRowG', { n: g }], ['arrRowK', { n: k }], ['eqAsk']], sen: [`${g} ${TIMES} ${k}`, `${g} + ${k}`, `${k} − ${g}`], ans: g * k }),
+  mul: (g, k) => ({ story: [['stCars', { n: g }], ['stEach', { n: k }], ['eqAsk']], sen: [`${g} ${TIMES} ${k}`, `${g} + ${k}`, APART(g, k)], ans: g * k }),
+  row: (g, k) => ({ story: [['arrRowG', { n: g }], ['arrRowK', { n: k }], ['eqAsk']], sen: [`${g} ${TIMES} ${k}`, `${g} + ${k}`, APART(g, k)], ans: g * k }),
   share: (g, k) => ({ story: [['stAll', { n: g * k }], ['stInto', { n: g }], ['shareAsk']], sen: [`${g * k} ${DIV} ${g}`, `${g * k} − ${g}`, `${g * k} ${TIMES} ${g}`], ans: k }),
-  grp: (g, k) => ({ story: [['stAll', { n: g * k }], ['stEach', { n: k }], ['grpAsk']], sen: [`${g * k} ${DIV} ${k}`, `${g * k} − ${k}`, `${g} ${TIMES} ${k}`], ans: g }),
+  grp: (g, k) => ({ story: [['stAll', { n: g * k }], ['stEach', { n: k }], ['grpAsk']], sen: [`${g * k} ${DIV} ${k}`, `${g * k} − ${k}`, `${g * k} ${TIMES} ${k}`], ans: g }),
 };
 const SENT_LINES = [['sentAsk'], ['sentNo'], ['barCalc'], ['think']];
+const ROW_K = [3, 4, 5, 10];   // “每排站几位”录了的数
 const sentS = (tab, kinds) => (lvl) => {
-  let g, k; do { ({ g, k } = mulGK(lvl, tab)); } while (g === k || (kinds.includes('row') && k - g < 1 && kinds.length === 1));
-  const kind = pick(kinds.filter((x) => x !== 'row' || k > g) .length ? kinds.filter((x) => x !== 'row' || k > g) : ['mul']), q = SENT[kind](g, k), order = shuffle([0, 1, 2]);
+  const kind = pick(kinds); let g, k; do { ({ g, k } = mulGK(lvl, tab)); } while (g === k || (kind === 'row' && !ROW_K.includes(Math.max(g, k))));
+  if (kind === 'row' ? g > k : kind === 'share' && tab) [g, k] = [k, g];   // 站成几排：排数少，每排人多。第 7 章的平均分，要除以的是 2、5、10，所以车有 2、5、10 节
+  const q = SENT[kind](g, k), order = shuffle([0, 1, 2]);
   return { kind: 'sent', tale: kind, story: q.story, sen: order.map((i) => q.sen[i]), good: order.indexOf(0), ans: q.ans, opts: optsN(q.ans, shuffle([q.ans + 1, q.ans - 1, q.ans + k, g + k]), 3, [], 100), show: q.sen[0], soon: true, lines: [...q.story, ...SENT_LINES, ['isN', { n: q.ans }]] };
 };
 const tunM = (g) => (lvl) => { const { mk, ...q } = g(lvl); return tunnel({ ...q, opts: mk(3) }); };
@@ -983,10 +987,10 @@ export const STATIONS = [
   { id: '2A5-3', unit: 15, rounds: 6, gen: seqOf([heavyS, (l) => tun3(twoQ('kg', '-')(l)), senseS('wt'), heavyS, (l) => fish3(twoQ('g', '+')(l)), (l) => fpm(twoQ('kg', '+')(l), l)]), quick: (l) => tun3(twoQ('kg', '-')(l)) },
   { id: '2A5-4', unit: 15, rounds: 10, big: true, gen: seqOf([balS('g'), heavyS, scT('kg'), senseS('wt'), scaleS('g'), (l) => tun3(twoQ('g', '-')(l)), balS('kg'), heavyS, scF('g'), (l) => fpm(twoQ('kg', '-')(l), l)]) },
   // 第 6 章：乘法和除法。几个几写成乘法，排成几行几列，平均分和几个一份写成除法
-  { id: '2A6-1', unit: 16, rounds: 6, gen: seqOf([eqM(), sentS(null, ['mul']), eqM(), tunM(calcM(null, ['mul'])), (l) => eqM()(l, true), fpM(calcM(null, ['mul']))]), quick: tunM(calcM(null, ['mul'])) },
+  { id: '2A6-1', unit: 16, rounds: 6, gen: seqOf([eqM(), sentS(null, ['mul']), eqM(), tunM(calcM(null, ['mul'])), (l) => eqM()(l, 'ask'), fpM(calcM(null, ['mul']))]), quick: tunM(calcM(null, ['mul'])) },
   { id: '2A6-2', unit: 16, rounds: 6, gen: seqOf([arrS(), arrS(null, 'col'), famM(null, 'mul'), arrS(), tunM(calcM(null, ['mul'])), arrS(null, 'col')]), quick: fishM(calcM(null, ['mul'])) },
-  { id: '2A6-3', unit: 16, rounds: 6, gen: seqOf([shareD(), shareD(), sentS(null, ['share']), (l) => shareD()(l, true), tunM(calcM(null, ['miss'])), (l) => shareD()(l, true)]), quick: (l) => shareD()(l, true) },
-  { id: '2A6-4', unit: 16, rounds: 6, gen: seqOf([grpD(), grpD(), sentS(null, ['grp']), (l) => grpD()(l, true), fishM(calcM(null, ['miss'])), (l) => grpD()(l, true)]), quick: (l) => grpD()(l, true) },
+  { id: '2A6-3', unit: 16, rounds: 6, gen: seqOf([shareD(), shareD(), sentS(null, ['share']), (l) => shareD()(l, 'ask'), tunM(calcM(null, ['miss'])), (l) => shareD()(l, 'ask')]), quick: (l) => shareD()(l, 'ask') },
+  { id: '2A6-4', unit: 16, rounds: 6, gen: seqOf([grpD(), grpD(), sentS(null, ['grp']), (l) => grpD()(l, 'ask'), fishM(calcM(null, ['miss'])), (l) => grpD()(l, 'ask')]), quick: (l) => grpD()(l, 'ask') },
   { id: '2A6-5', unit: 16, rounds: 6, gen: seqOf([famM(null, 'both'), sentS(null, ['mul', 'share', 'grp']), famM(null, 'both'), tunM(calcM(null, ['div'])), sentS(null, ['mul', 'share', 'grp', 'row']), fpM(calcM(null, ['mul', 'div']))]), quick: tunM(calcM(null, ['mul', 'div'])) },
   { id: '2A6-6', unit: 16, rounds: 10, big: true, gen: seqOf([eqM(), arrS(null, 'col'), shareD(), sentS(null, ['mul', 'share', 'grp']), famM(null, 'both'), grpD(), tunM(calcM(null, ['mul', 'miss'])), sentS(null, ['share', 'grp', 'row']), arrS(), fpM(calcM(null, ['mul', 'div']))]) },
   // 第 7 章：2、5、10 的乘法表和除法。先几个几个地数，再背得出来，再反过来除

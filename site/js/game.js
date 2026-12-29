@@ -1627,7 +1627,7 @@ const K = {
       const tix = r.spec.tix, n = tix.length, top = Math.ceil(n / 2), side = r.spec.pic.t === 'arr', W = side ? 420 : 440;   // side：图是排好队的乘客，要画大才数得清，放左边，算式在右边排两列
       let s = ground(720) + (side ? picSvg(r.spec, 400, 452) : picSvg(r.spec, 800, 318));
       tix.forEach((tk, k) => {
-        const row = k < top ? 0 : 1, cnt = row ? n - top : top, x = side ? 920 + (k % 2) * W : 800 + ((row ? k - top : k) - (cnt - 1) / 2) * W, y = side ? 300 + Math.floor(k / 2) * 158 : 520 + row * 150, on = r.on.includes(k), shut = r.out.includes(k), hintOn = r.reveal && tk.ok && !on, live = !on && !shut;
+        const row = k < top ? 0 : 1, cnt = row ? n - top : top, x = side ? 920 + (k % 2) * W : 800 + ((row ? k - top : k) - (cnt - 1) / 2) * W, y = side ? 338 + Math.floor(k / 2) * 148 : 520 + row * 150, on = r.on.includes(k), shut = r.out.includes(k), hintOn = r.reveal && tk.ok && !on, live = !on && !shut;
         s += `<g class="${live ? 'tap' : ''} ${r.bad === k ? 'shake' : ''}"${live ? ` data-act="fam" data-k="${k}"` : ''}><rect x="${x - 200}" y="${y - 54}" width="400" height="118" rx="40" fill="${T.frame}" opacity=".35"/><rect x="${x - 200}" y="${y - 64}" width="400" height="118" rx="40" fill="${on ? '#DDF8F0' : shut ? '#E4E7F5' : '#fff'}" stroke="${on ? '#14A98B' : hintOn ? '#FFC233' : shut ? '#C9CEE8' : T.frame}" stroke-width="${hintOn ? 14 : 7}"/>`
           + txt(x, y + 17, tk.label, 60, shut ? '#5A629F' : '#232A7A') + (live ? hit(x - W / 2 + 6, y - 72, W - 12, 136) : '') + `</g>`;
       });
