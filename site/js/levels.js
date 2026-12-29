@@ -68,6 +68,8 @@ const qNear = (lvl) => {
 };
 const qFindUp = (lvl) => (lvl === 1 ? qFind(1) : qNear(lvl));
 // 最难的一档不给选项，自己把答案按出来
+// 牌子上的算式写出来是什么样：“8 + 7”后面接“= ?”；算式里已经有问号的（“13 − ? = 5”）不再接，把问号换成答案或者孩子按的数
+export const cardEq = (card, v) => (String(card).includes('?') ? String(card).replace('?', v) : card + ' = ' + v);
 const pad = (q) => ({ kind: 'pad', ...q });
 const fp = (q, l) => (l >= 3 ? pad(q) : fish(q));
 const tunnel = (q) => ({ kind: 'tunnel', ...q, opts: q.opts || optsN(q.ans, q.extra || [], 3, q.skip || [], q.hi) });

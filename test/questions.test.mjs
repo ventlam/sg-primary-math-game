@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { STATIONS, V1_IDS, HEAR, numWord, setCur, fmt, breakup, SENSE } from '../site/js/levels.js';
+import { STATIONS, V1_IDS, HEAR, numWord, setCur, fmt, breakup, SENSE, cardEq } from '../site/js/levels.js';
 
 const value = (label) => label.split(' ').reduce((acc, tok, i, all) => (i % 2 ? acc : acc + (i && all[i - 1] !== '+' ? -1 : 1) * +tok), 0);
 const KINDS = new Set(['count', 'build', 'hop', 'compare', 'board', 'alight', 'fact', 'three', 'ask', 'tunnel', 'fish', 'pad', 'fix', 'order', 'ticket', 'pair', 'eq', 'share', 'grp', 'figs', 'paint', 'join', 'adj', 'chart', 'clock', 'pay', 'len', 'rope', 'units', 'match', 'graph', 'ruler', 'sense', 'scale', 'bal', 'heavy', 'dial', 'split', 'cmp3', 'zoom', 'bond', 'bar', 'fam', 'col', 'colfix', 'regroup']);
@@ -246,6 +246,21 @@ test('第 2 章照课本样章：五站都在 20 以内，选隧道、点星星�
   // 三种讲法都出得来：合起来、分出来、比多少里要拐个弯的问法
   const tales = new Set(); for (const id of ['2A2-3', '2A2-4']) { const st = STATIONS.find((x) => x.id === id); for (let rep = 0; rep < 400; rep++) for (const lvl of [1, 2, 3]) for (let ri = 0; ri < 6; ri++) { const sp = st.gen(lvl, ri, false); if (sp.tale) tales.add(sp.tale); } }
   assert.deepEqual([...tales].sort(), ['bigF', 'bigM', 'both', 'came', 'first', 'gap', 'leave', 'part', 'smallF', 'smallM', 'sum', 'went']);
+});
+
+test('牌子上的算式：写出来只有一个等号，把答案填进去是对的', () => {
+  assert.equal(cardEq('8 + 7', '?'), '8 + 7 = ?'); assert.equal(cardEq('8 + 7', 15), '8 + 7 = 15');
+  assert.equal(cardEq('13 − ? = 5', '?'), '13 − ? = 5'); assert.equal(cardEq('13 − ? = 5', 8), '13 − 8 = 5');
+  let holes = 0;
+  for (const st of STATIONS) for (let rep = 0; rep < 60; rep++) for (const lvl of [1, 2, 3]) for (let ri = 0; ri < st.rounds; ri++) for (const sp of [st.gen(lvl, ri, false), st.quick && st.quick(lvl)]) {
+    if (!sp || typeof sp.card !== 'string' || !['tunnel', 'fish', 'pad'].includes(sp.kind)) continue;
+    const open = cardEq(sp.card, '?'), done = cardEq(sp.card, sp.ans), where = `${st.id} 第 ${lvl} 档 ${sp.card}`;
+    assert.ok((open.match(/=/g) || []).length <= 1 && (open.match(/\?/g) || []).length === 1, `${where}: 写出来是“${open}”`);
+    if (!sp.card.includes('?')) continue; holes++;
+    const m = done.match(/^(\d+) ([+−]) (\d+) = (\d+)$/); assert.ok(m, `${where}: 填上答案是“${done}”`);
+    assert.equal(m[2] === '+' ? +m[1] + +m[3] : +m[1] - +m[3], +m[4], `${where}: 填上答案是“${done}”，算式不对`);
+  }
+  assert.ok(holes > 0, '没有出到少一个数的算式');
 });
 
 test('第 3 章：每一站的进位、退位和站名对得上', () => {

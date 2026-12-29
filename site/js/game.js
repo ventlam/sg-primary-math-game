@@ -1,7 +1,7 @@
 import { T, SKIN_IDS, setSkin, TRAINS, NUM, INK, BLOB, BLOB_D, defs, blob, mini, train, engine, carriage, PITCH, PITCH_C, backdrop, rail, platform, station, ground, signBoard, pod, group, star, sparkle } from './art.js';
 import { STR, tr, timeText } from './i18n.js';
 import * as A from './audio.js';
-import { STATIONS, V1_IDS, BOOKS, bookOf, partNo, R, options, fmt, setCur, breakup } from './levels.js';
+import { STATIONS, V1_IDS, BOOKS, bookOf, partNo, R, options, fmt, setCur, breakup, cardEq } from './levels.js';
 import * as RD from './rides.js';
 import { PETS, WEAR, TOP, petOf, grown, petDefs, petArt, eggArt, wearIcon, roomArt } from './pets.js';
 import { CUTS, parts, apart, outline, cutLines, fig } from './shapes.js';
@@ -652,7 +652,7 @@ const K = {
     intro: (sp) => [sp.sayk, ['tunnelGo']],
     start(r) { r.out = []; say(this.intro(r.spec)); el.acts.innerHTML = ''; },
     draw(r) {
-      let s = ground(600) + (r.spec.pic ? picSvg(r.spec, 800, 372) : numCard(r.spec.card + ' = ' + (r.done ? r.spec.ans : '?'), 400)), front = '';
+      let s = ground(600) + (r.spec.pic ? picSvg(r.spec, 800, 372) : numCard(cardEq(r.spec.card, r.done ? r.spec.ans : '?'), 400)), front = '';
       r.spec.opts.forEach((v, k) => {
         const x = 290 + k * 510, shut = r.out.includes(k), hintOn = r.reveal && v === r.spec.ans && !r.done;
         s += `<g class="tap ${r.bad === k ? 'shake' : ''}" data-act="tun" data-k="${k}"><path d="M${x - 200} 960V770A200 200 0 0 1 ${x + 200} 770V960z" fill="${T.frame}"/><path d="M${x - 160} 960V772A160 160 0 0 1 ${x + 160} 772V960z" fill="${T.dark}" stroke="${T.dim}" stroke-width="8"/><ellipse cx="${x}" cy="960" rx="150" ry="70" fill="${T.led}" opacity=".16"/><path d="M${x - 78} 960L${x - 34} 820M${x + 78} 960L${x + 34} 820" stroke="${T.rail}" stroke-width="8" stroke-linecap="round" opacity=".6"/><path d="M${x - 180} 800V770A180 180 0 0 1 ${x - 96} 618" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" opacity=".28"/>`;
@@ -679,7 +679,7 @@ const K = {
         s += `<g class="tap" data-act="fish" data-k="${k}"><g class="${r.done ? 'pop' : face ? 'bob' : 'sway'}" style="animation-duration:${3.1 + k * 0.6}s;animation-delay:${-k * 0.8}s"><g transform="translate(${x} ${y})">${body}</g>${hit(x - 150, y - 150, 300, 300)}</g></g>`;
       });
       if (r.done) for (let k = 0; k < 6; k++) s += `<g transform="translate(${R(300, 1300)} ${R(260, 560)})"><g class="pop">${star(0, 0, R(22, 40))}</g></g>`;
-      el.world.innerHTML = (r.spec.face ? ground(700) : '') + s + (r.spec.pic ? picSvg(r.spec, 800, r.spec.face ? 836 : 800) : r.spec.card ? numCard(r.spec.card + ' = ' + (r.done ? r.spec.ans : '?'), 830) : '');
+      el.world.innerHTML = (r.spec.face ? ground(700) : '') + s + (r.spec.pic ? picSvg(r.spec, 800, r.spec.face ? 836 : 800) : r.spec.card ? numCard(cardEq(r.spec.card, r.done ? r.spec.ans : '?'), 830) : '');
     },
     act(r, a, k) { if (r.done || a !== 'fish' || r.out.includes(k)) return; const v = r.spec.opts[k]; if (v === r.spec.ans) return win(); r.out.push(k); oops(r, v); draw(); },
   },
@@ -915,7 +915,7 @@ const K = {
     start(r) { r.val = ''; say(this.intro(r.spec)); el.acts.innerHTML = ''; },
     draw(r) {
       const shown = r.done ? r.spec.ans : r.val || '?';
-      let s = ground(470) + (r.spec.pic ? `<g transform="translate(590 334) scale(${r.spec.pic.t === 'purse' ? Math.min(1, 1040 / (150 + 190 * r.spec.pic.items.length)).toFixed(3) : 0.86})">${picSvg(r.spec, 0, 0)}</g>` + `<g transform="translate(1362 334)"><rect x="-150" y="-82" width="300" height="140" rx="60" fill="${T.frame}" opacity=".4" transform="translate(0 10)"/><rect x="-150" y="-82" width="300" height="140" rx="60" fill="url(#gcard)" stroke="${T.frame}" stroke-width="8"/><text y="22" text-anchor="middle" font-family="${NUM}" font-size="${labSize(lab(r, shown), 104, 250)}" font-weight="800" fill="#232A7A">${shown === '?' ? '?' : lab(r, shown)}</text></g>` : numCard(r.spec.card + ' = ' + shown, 334));
+      let s = ground(470) + (r.spec.pic ? `<g transform="translate(590 334) scale(${r.spec.pic.t === 'purse' ? Math.min(1, 1040 / (150 + 190 * r.spec.pic.items.length)).toFixed(3) : 0.86})">${picSvg(r.spec, 0, 0)}</g>` + `<g transform="translate(1362 334)"><rect x="-150" y="-82" width="300" height="140" rx="60" fill="${T.frame}" opacity=".4" transform="translate(0 10)"/><rect x="-150" y="-82" width="300" height="140" rx="60" fill="url(#gcard)" stroke="${T.frame}" stroke-width="8"/><text y="22" text-anchor="middle" font-family="${NUM}" font-size="${labSize(lab(r, shown), 104, 250)}" font-weight="800" fill="#232A7A">${shown === '?' ? '?' : lab(r, shown)}</text></g>` : numCard(cardEq(r.spec.card, shown), 334));
       if (r.reveal && !r.done) s += r.spec.pic ? `<g class="pop"><rect x="1210" y="420" width="260" height="110" rx="50" fill="#FFC233"/><text x="1340" y="${502 - (84 - labSize(lab(r, r.spec.ans), 84, 220)) * 0.34}" text-anchor="middle" font-family="${NUM}" font-size="${labSize(lab(r, r.spec.ans), 84, 220)}" font-weight="800" fill="#232A7A">${lab(r, r.spec.ans)}</text></g>` : `<g class="pop"><rect x="1270" y="252" width="200" height="140" rx="60" fill="#FFC233"/><text x="1370" y="358" text-anchor="middle" font-family="${NUM}" font-size="100" font-weight="800" fill="#232A7A">${r.spec.ans}</text></g>`;
       const key = (x, y, w, label, k, fill, ink) => `<g class="tap ${r.bad === k ? 'shake' : ''}" data-act="key" data-k="${k}"><rect x="${x}" y="${y + 12}" width="${w}" height="150" rx="46" fill="${T.frame}" opacity=".35"/><rect x="${x}" y="${y}" width="${w}" height="150" rx="46" fill="${fill}" stroke="${T.edge}" stroke-width="5"/><text x="${x + w / 2}" y="${y + 108}" text-anchor="middle" font-family="${NUM}" font-size="96" font-weight="800" fill="${ink}">${label}</text>${hit(x - 8, y - 8, w + 16, 176)}</g>`;
       [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].forEach((d, i) => { s += key(250 + (i % 5) * 180, 560 + Math.floor(i / 5) * 190, 160, d, d, '#fff', '#232A7A'); });
