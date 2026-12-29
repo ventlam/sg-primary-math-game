@@ -23,7 +23,9 @@ const drag = async (a, b) => {
   await page.waitForTimeout(250);
 };
 const S = () => page.evaluate(() => window.__game.state().S), r = (k) => page.evaluate((k) => window.__game.state().P.r[k], k), text = () => page.evaluate(() => window.__game.lastText());
-const go = (i, kind, lvl = 1) => page.evaluate(([i, kind, lvl]) => { for (let q = 0; q < 60; q++) { window.__game.startStation(i); const { P } = window.__game.state(); P.warm = false; P.n = P.st.rounds; P.lvl = lvl; P.ri = q % P.n; window.__game.nextRound(); const s = P.r.spec; if (s.kind === kind && !s.direct) return true; } return false; }, [i, kind, lvl]);
+// 刚点过一下就换出来的题，头 450 毫秒点了不算（game.js 的 HOLD）：用代码换题之前先停一停
+const rest = () => page.waitForTimeout(460);
+const go = async (i, kind, lvl = 1) => await rest() || page.evaluate(([i, kind, lvl]) => { for (let q = 0; q < 60; q++) { window.__game.startStation(i); const { P } = window.__game.state(); P.warm = false; P.n = P.st.rounds; P.lvl = lvl; P.ri = q % P.n; window.__game.nextRound(); const s = P.r.spec; if (s.kind === kind && !s.direct) return true; } return false; }, [i, kind, lvl]);
 const base = { lang: 'zh', music: false, voice: false };
 
 // 第一站：十位一组的会摇，有小手
@@ -85,7 +87,7 @@ await open({ ...base, v: 2, at: '', st: { '1B12-2': { plays: 1, first: 6, total:
 await finish(STATIONS.length - 1); check('玩完最后一站，记的是最后一站', (await S()).at === STATIONS[STATIONS.length - 1].id, (await S()).at);
 // 二年级：听一听答错了还听得到那个数；牌子装得下字；做到一半换语言，题目跟着换；到站页的号是这一册里的第几站
 await open({ ...base, v: 2 });
-const dialOf = (src, lvl) => page.evaluate(([i, src, lvl]) => { for (let q = 0; q < 60; q++) { window.__game.startStation(i); const { P } = window.__game.state(); P.warm = false; P.n = P.st.rounds; P.lvl = lvl; P.ri = q % P.n; window.__game.nextRound(); if (P.r.spec.src === src) return true; } return false; }, [ix('2A1-2'), src, lvl]);
+const dialOf = async (src, lvl) => await rest() || page.evaluate(([i, src, lvl]) => { for (let q = 0; q < 60; q++) { window.__game.startStation(i); const { P } = window.__game.state(); P.warm = false; P.n = P.st.rounds; P.lvl = lvl; P.ri = q % P.n; window.__game.nextRound(); if (P.r.spec.src === src) return true; } return false; }, [ix('2A1-2'), src, lvl]);
 { await dialOf('hear', 1); const { hear } = await r('spec'), said = []; for (let k = 0; k < 3; k++) { await tap('#acts .act.go'); said.push(await text()); } check('听一听，答错几次都还念那个数', said.length === 3 && said.every((x) => x.includes(hear)), JSON.stringify([hear, said])); }
 { let worst = -1e9, bad = ''; for (const lang of ['zh', 'en']) { await open({ ...base, v: 2, lang }); for (let k = 0; k < 12; k++) { await dialOf('words', 1 + k % 3); const x = await page.evaluate(() => { const c = window.__game.state().P.r.spec.card, e = [...document.querySelectorAll('#world text')].find((q) => q.textContent === c), b = e.getBBox(), m = [...e.parentNode.children].find((q) => q.tagName === 'rect').getBBox(); return { c, over: Math.round(Math.max(m.x - b.x, b.x + b.width - m.x - m.width)) }; }); if (x.over > worst) { worst = x.over; bad = x.c; } } } check('牌子上的字不出牌子，两头还留着空', worst <= -20, `${bad} 超出 ${worst}`); }
 await open({ ...base, v: 2 });
@@ -94,7 +96,7 @@ await open({ ...base, v: 2 });
 { const no = async (id) => { await finish(ix(id)); return page.evaluate(() => document.querySelector('#r-next svg text').textContent); }, a = await no('2A1-1'), b = await no('1B10-1'); check('到站页“下一站”的号是这一册里的第几站', a === '2' && b === '2', `${a} ${b}`); }
 // 三位数加减法：数字键连点两下，第二下不算；点错了地方，说的话和这道题对得上；替孩子写上一位的那句话听得到
 await open({ ...base, v: 2 });
-const g3 = async (id, kind, lvl, want = 'true') => { const sp = await page.evaluate(([i, kind, lvl, want]) => { const ok = new Function('s', 'return ' + want); for (let q = 0; q < 600; q++) { if (q % 10 === 0) window.__game.startStation(i); const { P } = window.__game.state(); P.warm = false; P.next = null; P.n = P.st.rounds; P.lvl = lvl; P.ri = q % P.n; window.__game.nextRound(); if (P.r.spec.kind === kind && ok(P.r.spec)) return P.r.spec; } return null; }, [ix(id), kind, lvl, want]); await page.waitForTimeout(250); return sp; };
+const g3 = async (id, kind, lvl, want = 'true') => { await rest(); const sp = await page.evaluate(([i, kind, lvl, want]) => { const ok = new Function('s', 'return ' + want); for (let q = 0; q < 600; q++) { if (q % 10 === 0) window.__game.startStation(i); const { P } = window.__game.state(); P.warm = false; P.next = null; P.n = P.st.rounds; P.lvl = lvl; P.ri = q % P.n; window.__game.nextRound(); if (P.r.spec.kind === kind && ok(P.r.spec)) return P.r.spec; } return null; }, [ix(id), kind, lvl, want]); await page.waitForTimeout(250); return sp; };
 const keyAt = (d) => `#world [data-act="key"][data-k="${d}"]`, press = async (c) => { if (touch) await page.touchscreen.tap(c.x, c.y); else await page.mouse.click(c.x, c.y); };
 const twoTaps = async (sel, gap) => { const c = await at(sel); await press(c); await page.waitForTimeout(gap); await press(c); await page.waitForTimeout(60); };
 { const bad = []; for (const id of ['2A3-1', '2A3-5']) for (const gap of [80, 180, 300]) { const sp = await g3(id, 'col', 1, 's.ans > 99'); await twoTaps(keyAt(sp.ans % 10), gap); if (await r('tries') || await r('c') !== 1) bad.push(`${sp.show} 隔 ${gap}`); } check('竖式：按对了连点两下，第二下不算', !bad.length, bad.join('，')); }
