@@ -161,6 +161,21 @@ const glows = () => page.evaluate(() => [...document.querySelectorAll('#world .w
   await page.emulateMedia({ reducedMotion: 'no-preference' });
 }
 
+/* ───────── 五、做到一半换语言：画面里的字跟着换，不留着原来的 ───────── */
+{
+  await open({ ...base, unlockAll: true });
+  const got = await page.evaluate(() => {
+    const g = window.__game, seen = new Set(), bad = [], lang = () => document.querySelector('#b-lang').click(), zh = /[\u4e00-\u9fff]/;
+    const left = (sel) => [...document.querySelectorAll(sel)].map((e) => e.textContent).filter((x) => zh.test(x));
+    for (let i = 0; i < 81; i++) for (const lvl of [1, 2, 3]) { g.startStation(i); const n = g.state().P.st.rounds; for (let ri = 0; ri < n; ri++) {
+      const { P } = g.state(); P.warm = false; P.n = n; P.lvl = lvl; P.ri = ri; P.next = null; g.nextRound(); const r = g.state().P.r, sp = r.spec, key = [sp.kind, r.phase, sp.pic && sp.pic.t, sp.tale, sp.type, lvl].join(); if (seen.has(key)) continue; seen.add(key);
+      lang(); const x = [...left('#world text'), ...left('#acts button'), ...left('#ptext')]; if (x.length) bad.push(key + '：' + x[0]); lang();
+    } }
+    return { n: seen.size, bad };
+  });
+  check(`做到一半换成英文，画面、按钮、题目条里都没有留着中文（${got.n} 种题）`, got.n > 60 && !got.bad.length, `${got.bad.length} 种：${got.bad.slice(0, 5).join('；')}`);
+}
+
 console.log(touch ? '竖着拿的手机，手指' : '电脑，鼠标'); for (const x of res) console.log('  ', x);
 console.log('不对的', res.filter((x) => x.startsWith('不对')).length, 'errors', errors);
 await browser.close(); server.close();

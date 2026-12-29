@@ -195,7 +195,7 @@ function win() {
   if (r.src != null) { log.rq++; if (first) log.rf++; RV.attempt(recOf(r.src).rv, today(), first); }   // 回头看的一题：到了日子的，答对往后排，答错明天再来
   if (first) { rec.first++; P.first++; P.combo = Math.min(5, P.combo + 1); S.stars++; } else P.combo = Math.max(0, P.combo - 1);
   if (!r.spec.warm) {
-    const fast = { ruler: 25000, sense: 15000, scale: 25000, bal: 40000, heavy: 15000, col: 45000, colfix: 25000, regroup: 40000, dial: 25000, split: 22000, cmp3: 16000, zoom: 25000, bond: 25000, bar: 25000, len: 16000, rope: 20000, units: 20000, match: 20000, graph: 20000, clock: 30000, pay: 40000, adj: 30000, chart: 15000, count: 30000, board: 30000, alight: 30000, three: 30000, build: 25000, hop: 25000, ticket: 30000, order: 25000, pair: 30000, fix: 15000, pad: 20000, eq: 30000, share: 40000, grp: 30000, figs: 15000, paint: 20000, join: 15000 }[r.spec.kind] || 12000;
+    const fast = { ruler: 25000, sense: 15000, scale: 25000, bal: 40000, heavy: 15000, col: 45000, colfix: 25000, regroup: 40000, dial: 25000, split: 22000, cmp3: 16000, zoom: 25000, bond: 25000, bar: 25000, len: 16000, rope: 20000, units: 20000, match: 20000, graph: 20000, clock: 30000, pay: 40000, adj: 30000, chart: 15000, count: 30000, board: 30000, alight: 30000, three: 30000, build: 25000, hop: 25000, ticket: 30000, fam: 30000, order: 25000, pair: 30000, fix: 15000, pad: 20000, eq: 30000, share: 40000, grp: 30000, figs: 15000, paint: 20000, join: 15000 }[r.spec.kind] || 12000;
     if (first && dt < fast) { P.streak++; P.miss = 0; if (P.streak >= 2) { P.lvl = Math.min(3, P.lvl + 1); P.streak = 0; P.scaf = false; } }
     else if (!first) { P.miss++; P.streak = 0; if (P.miss >= 2) { P.lvl = Math.max(1, P.lvl - 1); P.miss = 0; P.scaf = true; } }
     else P.streak = 0;
@@ -1153,9 +1153,13 @@ const K = {
   len: {
     intro: (sp) => (sp.mode === 'gap' ? [['fixTell'], ['gapAsk']] : sp.mode === 'order' ? [[sp.desc ? 'ordLenDown' : 'ordLen']] : [[(sp.ask === 'long' ? 'lenLong' : 'lenShort') + (sp.L.length === 2 ? '2' : '')]]),
     start(r) {
-      const sp = r.spec; r.off = sp.off.slice(); r.out = []; r.seq = []; say(this.intro(sp)); el.acts.innerHTML = '';
-      // 一头没对齐的时候，给一个“排整齐”的按钮：课本上比长短，就是先把一头对齐
-      if (sp.mode === 'pick' && sp.off.some((v) => v)) actionButtons([{ label: t('lineUp'), tip: 'lineUp', cls: 'soft', fn: (b) => { if (r.done || r.lined) return; r.lined = true; r.off = r.off.map(() => 0); b.disabled = true; A.sfx('tap'); say('lenLined'); draw(); } }]);
+      const sp = r.spec; r.off = sp.off.slice(); r.out = []; r.seq = []; say(this.intro(sp)); el.acts.innerHTML = ''; this.ui(r);
+    },
+    // 一头没对齐的时候，给一个“排整齐”的按钮：课本上比长短，就是先把一头对齐
+    ui(r) {
+      if (r.spec.mode !== 'pick' || r.spec.off.every((v) => !v)) return;
+      actionButtons([{ label: t('lineUp'), tip: 'lineUp', cls: 'soft', fn: (b) => { if (r.done || r.lined) return; r.lined = true; r.off = r.off.map(() => 0); b.disabled = true; A.sfx('tap'); say('lenLined'); draw(); } }]);
+      if (r.lined) el.acts.querySelector('button').disabled = true;
     },
     want(r) { // 现在该点哪一条
       const sp = r.spec, L = sp.L;
@@ -2145,7 +2149,7 @@ $('#b-lang').onclick = () => {
   S.lang = S.lang === 'zh' ? 'en' : 'zh'; save(); wantVoice(); document.documentElement.lang = S.lang === 'zh' ? 'zh-CN' : 'en';
   if (screen === 'home') goHome('keep');
   else if (screen === 'play' && P && P.r && (P.r.spec.set || (P.r.spec.pic && P.r.spec.pic.set) || P.r.spec.kind === 'dial') && !P.r.done) nextRound();   // 钱、拨数的题里带着语言：换一题
-  else if (screen === 'play' && P && P.r) { if (lastSay) { const isAsk = lastSay === P.r.ask; say(lastSay[0], lastSay[1], true); if (isAsk) P.r.ask = lastSay; } const k = K[P.r.spec.kind]; if (k.ui && !P.r.done && P.r.phase !== 'ask') { relang = true; try { k.ui(P.r); } finally { relang = false; } } if (['cmp3', 'col', 'colfix', 'regroup', 'ruler', 'sense', 'scale', 'bal', 'units'].includes(P.r.spec.kind) || (P.r.spec.pic && ['ruler', 'rcmp', 'est', 'scale', 'two'].includes(P.r.spec.pic.t))) draw(); refreshTop(); }
+  else if (screen === 'play' && P && P.r) { if (lastSay) { const isAsk = lastSay === P.r.ask; say(lastSay[0], lastSay[1], true); if (isAsk) P.r.ask = lastSay; } const k = K[P.r.spec.kind]; if (k.ui && !P.r.done && P.r.phase !== 'ask') { relang = true; try { k.ui(P.r); } finally { relang = false; } } draw(); }   // 画面里的字（牌子、单位、故事）也要换，所以不管哪种玩法都重画一遍，和换皮肤一样
   else if (lastSay) say(lastSay[0], lastSay[1], true);
   refreshTop();
 };

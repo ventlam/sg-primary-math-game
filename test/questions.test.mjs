@@ -1,6 +1,7 @@
 // 用真的出题代码，每一站、每一档各出很多题，看题目本身对不对
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { STATIONS, V1_IDS, HEAR, numWord, setCur, fmt, breakup, SENSE } from '../site/js/levels.js';
 
 const value = (label) => label.split(' ').reduce((acc, tok, i, all) => (i % 2 ? acc : acc + (i && all[i - 1] !== '+' ? -1 : 1) * +tok), 0);
@@ -287,4 +288,11 @@ test('第 4、5 章：尺子、估一估、秤、天平出的题都对，答案�
     else assert.fail(`${where}: 这两章不该出这种题`);
   }
   for (const k of ['ruler', 'units', 'sense', 'scale', 'bal', 'heavy', 'tunnel:ruler', 'fish:rcmp', 'pad:ruler', 'tunnel:est', 'fish:est', 'tunnel:scale', 'fish:scale', 'tunnel:two', 'fish:two', 'pad:two']) assert.ok(seen.has(k), `这两章里没出过 ${k}`);
+});
+
+test('每种玩法都写了多少秒以内一次答对算又快又对；没写的按 12 秒算，只有选一个数就完的几种可以不写', () => {
+  const src = fs.readFileSync(new URL('../site/js/game.js', import.meta.url), 'utf8'), m = src.match(/const fast = \{([^}]*)\}/); assert.ok(m, '找不到 game.js 里的时限表');
+  const has = new Set([...m[1].matchAll(/(\w+): \d+/g)].map((x) => x[1])), short = new Set(['tunnel', 'fish', 'ask', 'compare', 'fact']), miss = new Set();
+  for (const st of STATIONS) for (const lvl of [1, 2, 3]) for (let ri = 0; ri < st.rounds; ri++) for (let q = 0; q < 5; q++) { const k = st.gen(lvl, ri, false).kind; if (!has.has(k) && !short.has(k)) miss.add(k); }
+  assert.deepEqual([...miss], [], '这几种玩法要好几步，时限表里没写');
 });
