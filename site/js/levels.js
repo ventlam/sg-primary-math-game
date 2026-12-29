@@ -143,7 +143,9 @@ const EQK = [2, 3, 4, 5, 10];
 const terms = (g, k) => Array(g).fill(k).join(' + ');
 const eqGK = (lvl) => { for (;;) { const k = lvl === 1 ? R(2, 3) : lvl === 2 ? R(2, 5) : pick(EQK), g = lvl === 1 ? R(2, 3) : lvl === 2 ? R(2, 4) : R(3, 6); if (g * k <= 40) return { g, k }; } };
 const eqQ = (lvl) => { const { g, k } = eqGK(lvl), ans = g * k; return { sayk: ['eqQ', { g, k }], card: terms(g, k), ans, show: terms(g, k).replace(/ /g, ''), extra: [ans + k, ans - k, g + k] }; };
-const eqS = (lvl, direct) => { const { g, k } = eqGK(lvl), ans = g * k; return { kind: 'eq', g, k, direct: direct || lvl === 3, ans, opts: options(ans, [ans + k, ans - k, g + k], 0, 60), show: terms(g, k).replace(/ /g, ''), lines: [['eqTell', { g, k }], ['eqTap'], ['eqAsk'], ['think'], ['isN', { n: ans }]] }; };
+// 这三种平时先动手（一节一节点、一位一位分、一节一节叫车），再问一共多少；how 写 'ask' 就不动手，直接问，第三档也直接问。
+// how 要认准 'ask'：直接写在车站单子里的时候，第二个参数是 scaf（答错两题、降了一档才是 true），那时候更该动手
+const eqS = (lvl, how) => { const { g, k } = eqGK(lvl), ans = g * k; return { kind: 'eq', g, k, direct: how === 'ask' || lvl === 3, ans, opts: options(ans, [ans + k, ans - k, g + k], 0, 60), show: terms(g, k).replace(/ /g, ''), lines: [['eqTell', { g, k }], ['eqTap'], ['eqAsk'], ['think'], ['isN', { n: ans }]] }; };
 const ticketEq = (lvl) => {
   for (let guard = 0; guard < 80; guard++) {
     const n = pick(lvl === 1 ? [12, 16, 20] : lvl === 2 ? [12, 16, 18, 20, 24] : [12, 18, 20, 24]), good = [], bad = [];
@@ -155,13 +157,13 @@ const ticketEq = (lvl) => {
   }
   return { kind: 'ticket', n: 12, tix: shuffle([{ label: '6 + 6', ok: true }, { label: '4 + 4 + 4', ok: true }, { label: '5 + 5', ok: false }, { label: '3 + 3 + 3', ok: false }]), show: '→12' };
 };
-const shareS = (lvl, direct) => {
+const shareS = (lvl, how) => {
   let n, g, q; do { g = lvl === 1 ? 2 : lvl === 2 ? R(2, 4) : R(2, 5); q = lvl === 3 ? R(3, 10) : R(2, 5); n = g * q; } while (n > (lvl === 3 ? 30 : 20));
-  return { kind: 'share', n, g, ans: q, direct: direct || lvl === 3, opts: options(q, [q + 1, q - 1, g], 1, 12), show: n + '÷' + g, lines: [['shareTell', { n, g }], ['shareTap'], ['shareNo'], ['shareAsk'], ['think'], ['isN', { n: q }]] };
+  return { kind: 'share', n, g, ans: q, direct: how === 'ask' || lvl === 3, opts: options(q, [q + 1, q - 1, g], 1, 12), show: n + '÷' + g, lines: [['shareTell', { n, g }], ['shareTap'], ['shareNo'], ['shareAsk'], ['think'], ['isN', { n: q }]] };
 };
-const grpS = (lvl, direct) => {
+const grpS = (lvl, how) => {
   let n, k, c; do { k = lvl === 1 ? 2 : lvl === 2 ? R(2, 5) : pick(EQK); c = lvl === 3 ? R(3, 6) : R(2, 4); n = k * c; } while (n > 40);
-  return { kind: 'grp', n, k, ans: c, direct: direct || lvl === 3, opts: options(c, [c + 1, c - 1, k], 1, 12), show: n + '÷' + k, lines: [['grpTell', { n, k }], ['grpTap'], ['grpAsk'], ['think'], ['isN', { n: c }]] };
+  return { kind: 'grp', n, k, ans: c, direct: how === 'ask' || lvl === 3, opts: options(c, [c + 1, c - 1, k], 1, 12), show: n + '÷' + k, lines: [['grpTell', { n, k }], ['grpTap'], ['grpAsk'], ['think'], ['isN', { n: c }]] };
 };
 
 /* ───────── 第 15 章：一半和四分之一 ───────── */
@@ -771,7 +773,7 @@ const scT = (u) => (l) => tun3(scaleQ(u)(l)), scF = (u) => (l) => fish3(scaleQ(u
 // 往秤上加：加到牌子上写的那么重。adds 是每按一下加多少
 const scaleS = (u) => (lvl) => {
   const v = u === 'g' ? [0, R(2, 5) * 100, R(4, 9) * 100, R(3, 9) * 100 + 50][lvl] : [0, R(2, 5), R(4, 9), R(11, 19)][lvl], adds = u === 'g' ? (lvl === 3 ? [100, 50] : [100]) : lvl === 3 ? [5, 1] : [1];
-  return { kind: 'scale', u, v, adds, max: u === 'g' ? 1000 : lvl === 3 ? 20 : 10, half: u === 'g' && lvl === 3, ans: v, big: v > 109, opts: optsStep(v, adds[adds.length - 1], 3, [], u === 'g' ? 1000 : lvl === 3 ? 20 : 10), lines: [['fillTell'], ['fillLess'], ['fillMore'], ['fillHelp'], [u === 'g' ? 'scaleG' : 'scaleKg'], ['think']], show: '→ ' + v + ' ' + u };
+  return { kind: 'scale', u, v, adds, max: u === 'g' ? 1000 : lvl === 3 ? 20 : 10, half: u === 'g' && lvl === 3, ans: v, big: v > 109, opts: optsStep(v, adds[adds.length - 1], 3, [], u === 'g' ? 1000 : lvl === 3 ? 20 : 10), lines: [['fillTell'], ['sandLess'], ['sandMore'], ['fillHelp'], [u === 'g' ? 'scaleG' : 'scaleKg'], ['think']], show: '→ ' + v + ' ' + u };
 };
 // 天平：左边一个包裹，往右边放砝码，放到一样平。ws 是有哪几种砝码
 const balS = (u) => (lvl) => {
@@ -830,13 +832,13 @@ export const STATIONS = [
   { id: '1B13-8', unit: 4, rounds: 10, big: true, gen: seqOf([(l) => tunnel(fAdd(addNo)(l)), (l) => fp(fSub(subNo)(l), l), (l) => ticket('mix', l), pairQ, (l) => tunnel(fAdd(addCross)(l)), (l) => fp(fSub(subTen)(l), l), (l) => ticket('add', l), thr, (l) => tunnel(fAdd(chainAdd)(l)), (l) => fp(fSub(chainSub)(l), l)]) },
   // 第 14 章：分组和平分
   { id: '1B14-1', unit: 5, rounds: 6, gen: seqOf([eqS, eqS, (l) => tunnel(eqQ(l)), eqS, ticketEq, (l) => fp(eqQ(l), l)]), quick: (l) => tunnel(eqQ(l)) },
-  { id: '1B14-2', unit: 5, rounds: 6, gen: seqOf([shareS, shareS, (l) => shareS(l, true), shareS, (l) => tunnel(eqQ(l)), (l) => shareS(l, true)]), quick: (l) => shareS(l, true) },
-  { id: '1B14-3', unit: 5, rounds: 6, gen: seqOf([grpS, grpS, (l) => grpS(l, true), grpS, ticketEq, (l) => grpS(l, true)]), quick: (l) => grpS(l, true) },
-  { id: '1B14-4', unit: 5, rounds: 10, big: true, gen: seqOf([(l) => tunnel(eqQ(l)), (l) => shareS(l, true), (l) => grpS(l, true), ticketEq, (l) => fp(eqQ(l), l), (l) => shareS(l, true), (l) => grpS(l, true), (l) => eqS(l, true), (l) => tunnel(eqQ(l)), (l) => fp(eqQ(l), l)]) },
+  { id: '1B14-2', unit: 5, rounds: 6, gen: seqOf([shareS, shareS, (l) => shareS(l, 'ask'), shareS, (l) => tunnel(eqQ(l)), (l) => shareS(l, 'ask')]), quick: (l) => shareS(l, 'ask') },
+  { id: '1B14-3', unit: 5, rounds: 6, gen: seqOf([grpS, grpS, (l) => grpS(l, 'ask'), grpS, ticketEq, (l) => grpS(l, 'ask')]), quick: (l) => grpS(l, 'ask') },
+  { id: '1B14-4', unit: 5, rounds: 10, big: true, gen: seqOf([(l) => tunnel(eqQ(l)), (l) => shareS(l, 'ask'), (l) => grpS(l, 'ask'), ticketEq, (l) => fp(eqQ(l), l), (l) => shareS(l, 'ask'), (l) => grpS(l, 'ask'), (l) => eqS(l, 'ask'), (l) => tunnel(eqQ(l)), (l) => fp(eqQ(l), l)]) },
   // 第 15 章：一半和四分之一
   { id: '1B15-1', unit: 6, rounds: 6, gen: seqOf([(l) => paintS(2, l, true), (l) => cutPick(2, l), (l) => paintS(2, l), (l) => shadePick(2, l), (l) => cutPick(2, l), () => joinS(2)]), quick: (l) => cutPick(2, l) },
   { id: '1B15-2', unit: 6, rounds: 6, gen: seqOf([(l) => paintS(4, l, true), (l) => cutPick(4, l), (l) => paintS(4, l), (l) => shadePick(4, l), (l) => cutPick(4, l), () => joinS(4)]), quick: (l) => cutPick(4, l) },
-  { id: '1B15-3', unit: 6, rounds: 10, big: true, gen: seqOf([(l) => cutPick(2, l), (l) => shadePick(2, l), (l) => paintS(4, l), (l) => cutPick(4, l), (l) => tunnel(eqQ(l)), (l) => shadePick(4, l), (l) => shareS(l, true), (l) => paintS(2, Math.max(l, 3)), () => joinS(4), (l) => cutPick(4, l)]) },
+  { id: '1B15-3', unit: 6, rounds: 10, big: true, gen: seqOf([(l) => cutPick(2, l), (l) => shadePick(2, l), (l) => paintS(4, l), (l) => cutPick(4, l), (l) => tunnel(eqQ(l)), (l) => shadePick(4, l), (l) => shareS(l, 'ask'), (l) => paintS(2, Math.max(l, 3)), () => joinS(4), (l) => cutPick(4, l)]) },
   // 第 16 章：100 以内的数
   { id: '1B16-1', unit: 7, rounds: 6, gen: seqOf([bldT, (l) => fix100(l, 'tens'), hopT, (l) => fish(qFindT(l)), bldT, (l) => fix100(l, 'tens')]), quick: (l) => fix100(l, 'tens') },
   { id: '1B16-2', unit: 7, rounds: 6, gen: seqOf([bld100, ticketT, bld100, (l) => fp(qTens100(l), l), bld100, ticketT]), quick: (l) => fish(qTens100(l)) },
