@@ -32,6 +32,9 @@ if (await round(page, at('1B18-3'), 'clock')) { for (const k of [0, 2, 2]) { awa
 if (await round(page, at('1B19-4'), 'pay')) { for (const k of [0, 1]) { await tap(page, 'coin', k); await page.waitForTimeout(250); } await page.waitForTimeout(500); await shot(page, 'pay'); }
 if (await round(page, at('2A1-1'), 'dial')) { for (const k of [0, 0, 1, 2, 2, 2]) { await tap(page, 'up', k); await page.waitForTimeout(150); } await page.waitForTimeout(400); await shot(page, 'dial'); }
 if (await round(page, at('2A2-3'), 'bar')) await shot(page, 'bar');
+// 排好队的乘客：点过两排；小故事：三道算式等着挑
+if (await round(page, at('2A6-2'), 'arr', 2)) { for (const k of [0, 1]) { await tap(page, 'row', k); await page.waitForTimeout(250); } await page.waitForTimeout(400); await shot(page, 'arr'); }
+if (await round(page, at('2A6-5'), 'sent', 2)) await shot(page, 'sent');
 // 竖式：先从十位借一个十，再写上个位；方块：个位满了十个，还没换
 if (await round(page, at('2A3-5'), 'col', 2)) { await tap(page, 'bor', 1); await page.waitForTimeout(600); await tap(page, 'key', await page.evaluate(() => window.__game.state().P.r.exp[2])); await page.waitForTimeout(900); await shot(page, 'col'); }
 if (await round(page, at('2A3-2'), 'regroup', 2)) await shot(page, 'regroup');
