@@ -145,6 +145,9 @@ button:focus-visible { outline: calc(.4 * var(--cq)) solid #FF6BB5; outline-offs
 .card .bk th { background: #EEF0FF; font-size: calc(2.1 * var(--cq)); }
 .dim { color: #9AA0C8; }
 /* 清空进度单独放在家长页最下面，和开关分开；点了先问一遍 */
+.today { background: #F3F5FF; border-radius: calc(2 * var(--cq)); padding: calc(1.2 * var(--cq)) calc(1.8 * var(--cq)) calc(1.4 * var(--cq)); margin: calc(1 * var(--cq)) 0 calc(1.4 * var(--cq)); }
+.today h3 { margin-top: 0; } .today p { margin: calc(.5 * var(--cq)) 0; } .today ul { margin: 0 0 calc(.6 * var(--cq)); }
+.today .rev { display: flex; align-items: center; gap: calc(1.6 * var(--cq)); margin-top: calc(1 * var(--cq)); padding-top: calc(1 * var(--cq)); border-top: 2px dashed #DADFF5; } .today .rev p { flex: 1; margin: 0; } .today .rev .act { flex: none; height: calc(7 * var(--cq)); }
 .wipe { margin-top: calc(2.4 * var(--cq)); padding-top: calc(1.2 * var(--cq)); border-top: 2px dashed #E3E6FA; }
 .tog.warn, .act.warn { color: #B4233C; }
 .tog.warn { background: #FFECEF; }
@@ -307,6 +310,51 @@ button:focus-visible { outline: calc(.4 * var(--cq)) solid #FF6BB5; outline-offs
 @keyframes winglow { 0% { opacity: 0; } 16% { opacity: .9; } 45% { opacity: .55; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .winglow { animation: none; opacity: .75; } }
 @media (prefers-reduced-motion: reduce) { .bob, .bobslow, .hover, .sway, .drift, .blink, .blinkdot, .tw, #b-express.ready, .nudge, .glow, .tapme, .breathe, .jump, .wob, .born, .call, .want, .item.fresh svg { animation: none; } }
+
+/* ───────── 给小手留余地（docs/design-spec.md “点得准”）─────────
+   画面跟着窗口缩，手机横着拿时一个圆按钮只有三十来像素。这里定两条底线，窗口再小也不往下缩：
+   能点的范围至少 48 像素，孩子经常按的（答题的按钮）至少 56 像素。大屏幕上这些 max() 都取前一个数，样子不变。
+   按钮画出来可以比 48 小一点：button::after 是一块看不见的垫子，把能点的范围四边补到 48；挨着的按钮之间留够空，垫子不叠在一起。 */
+:root { --ic: max(5.2 * var(--cq), 42px); --icgap: max(.8 * var(--cq), 8px); }
+button { position: relative; }
+button::after { content: ''; position: absolute; inset: min(0px, (100% - 48px) / 2); }
+.ic { width: var(--ic); height: var(--ic); font-size: max(2.1 * var(--cq), 15px); }
+#corner { gap: var(--icgap); } #starcount { height: var(--ic); border-radius: calc(var(--ic) / 2); font-size: max(2.3 * var(--cq), 15px); }
+#hud { right: calc(14 * var(--cq) + 3 * (var(--ic) + var(--icgap)) + var(--ir)); }
+#b-say { width: max(4 * var(--cq), 34px); height: max(4 * var(--cq), 34px); }
+#steam { top: calc(1.2 * var(--cq) + var(--ic) + max(2.4 * var(--cq), 12px) + var(--it)); } #b-express { height: max(4.4 * var(--cq), 36px); font-size: max(1.9 * var(--cq), 14px); }
+#acts .act, #acts .zone.slim .act { min-height: 56px; } #acts .choice { min-height: 56px; }
+.homebtns .act { height: max(6.4 * var(--cq), 48px); } .homebtns { gap: max(1.2 * var(--cq), 8px); }
+.pg { width: max(5.6 * var(--cq), 42px); height: max(5.6 * var(--cq), 42px); } .chapnav { gap: max(1.6 * var(--cq), 12px); }
+.chap { max-width: min(64 * var(--cq), 77 * var(--cq) - 2 * (max(5.6 * var(--cq), 42px) + max(1.6 * var(--cq), 12px))); }   /* 箭头和间隔撑大以后，段名再长也不把右边的箭头顶到线路图按钮上 */
+.tiles { gap: max(1 * var(--cq), 6px); } .tiles.many { gap: max(.7 * var(--cq), 6px); }
+.tiles .stn { width: max(6.3 * var(--cq), 43px); height: max(7.6 * var(--cq), 46px); } .tiles.many .stn { width: max(5.4 * var(--cq), 43px); height: max(6.4 * var(--cq), 46px); }
+.mbk { height: max(4.6 * var(--cq), 40px); } .mbooks { gap: max(.8 * var(--cq), 9px); }
+.tog { min-height: max(4 * var(--cq), 40px); } .togs { gap: max(1 * var(--cq), 9px); }
+.today .rev .act, .confirm .act, .card .row .act { min-height: 48px; } .tab, #g-tell { min-height: 48px; }
+/* 小屏幕上站牌画大了，一排只放五个：一段超过五站就排成两排 */
+@media (max-height: 576px) and (orientation: landscape), (max-width: 576px) and (orientation: portrait) {
+  .chap.two .tiles { max-width: calc(5 * 49px); gap: 6px; } .chap.two { max-width: calc(5 * 49px + 4px); } .chap.two .cbook { display: none; }   /* 这一段超过五站（.two）就排两排；段名不比站牌宽，右边的箭头才不会顶到线路图按钮 */
+  .chap.two .chead { margin-bottom: 4px; padding: 2px 6px 2px 2px; border-radius: 16px; background: rgba(255,255,255,.82); }   /* 段名压在站台的边线上，垫一块浅底才看得清 */
+}
+.hstars { height: var(--ic); line-height: var(--ic); }   /* 小伙伴的家：星星数这一行和右上角的关闭按钮一样高，下面的三个标签不会钻到关闭按钮底下 */
+#stage[data-skin="city"] #home h1 { text-shadow: 0 calc(.45 * var(--cq)) 0 var(--title-sh), 0 0 calc(.6 * var(--cq)) rgba(40,28,110,.75), 0 0 calc(1.6 * var(--cq)) rgba(40,28,110,.6); }   /* 未来城的天是紫的，白标题四周垫一圈深色的影子才够清楚 */
+
+/* ───────── 颜色深浅要拉开（docs/design-spec.md “看得清”）─────────
+   文字和底色的对比至少 4.5 比 1，关键图形（星星、图标）至少 3 比 1；变灰、点过的样子也按这条线量（tools/contrast.mjs）。
+   改法：浅橙、浅灰的字换成深一号的；粉色、青绿色底上的白字换成深蓝字；以前靠整个调淡来表示“点过了、点不了”的，改成换一个灰底、字仍然看得清。 */
+#starcount, .gain, .hstars, .item em span { color: #9A5800; }
+.cprog, .mst { color: #8A5200; }
+.dim, .item em span.no { color: #5F67A3; }
+.stn span { color: #6F78BC; } .stn i.on { color: #FFC233; -webkit-text-stroke: .09em #A86C00; paint-order: stroke fill; }
+.stn.lock b, .mc.lock .mnum, .mc.lock em, .mc.lock .mst, .mnum .lk, .act.feed.poor { color: #5A629F; }
+#b-express { color: #565E9B; } #b-express.ready, .act.bell, .want { color: var(--navy); }
+.choice.yes { color: var(--navy); }
+.choice.no { opacity: 1; background: #E4E7F5; color: #5A629F; }
+.act:disabled { opacity: 1; } .act:disabled:not(.zone *) { background: #E4E7F5; color: #5A629F; box-shadow: none; }
+.zone .act[data-tool]:disabled { opacity: 1; background: #E4E7F5; color: #5A629F; }
+.pg:disabled { opacity: 1; background: #E9ECF9; color: #7780C2; border-color: #C3C9EE; box-shadow: none; }
+.ic.off { opacity: 1; background: #E9ECF9; color: #6B73B0; }
 </style>
 </head>
 <body>

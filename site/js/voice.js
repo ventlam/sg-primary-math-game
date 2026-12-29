@@ -1,7 +1,7 @@
 // 整句录音按需要装。每种语言十几个文件（voice/zh-*.js），另有一份目录（voice/index-zh.json）记着每句话在哪个文件的第几个字节。
 // 马上要念的几句，只取文件里的那一小段；孩子玩着的时候，再在后台把这一站和下一站会念到的一段一段装好。没玩到的站不装。
 // 只取一段要服务器支持（HTTP Range）。不支持、或者取回来的不是这一句，就装整个文件。
-export const FILES = ['base', 'pet', 'ride', 'lv', 'c14', 'more', 'num', 'add', 'sub', 'c16', 'c18', 'tip', 'tip2', 'map', 'c10', 'g2a', 'g2c', 'g2d', 'spec'];
+export const FILES = ['base', 'pet', 'ride', 'lv', 'c14', 'more', 'num', 'add', 'sub', 'c16', 'c18', 'tip', 'tip2', 'map', 'c10', 'g2a', 'g2c', 'g2d', 'spec', 'gaps'];
 const clips = {}, books = {}, whole = {}, piece = {};
 let ranged = true, cutting = 0;
 export const count = () => Object.keys(clips).length;

@@ -110,12 +110,23 @@ const boardAndCompare = async (name, sel, n) => {
   const on = async () => (await seats()).filter(Boolean), cut = (a, k, n = 1) => a.filter((_, i) => i < k || i >= k + n);
   await tap('.act.ten'); await tap('.act.ten'); for (let k = 0; k < 4; k++) await tap('.act.one'); await page.waitForTimeout(300);
   const c0 = await on(); let k = 2; while (k < 9 && same(cut(c0, k), cut(c0, c0.length - 1))) k++;   // 挑一位：他走和最后一位走，看得出不一样
-  await tap(`#world [data-act="off"][data-k="${k}"]`, 900); const c1 = await on();
-  check(`安排乘客：点第 ${k + 1} 个座位上的那一位，走的就是他，后面的往前坐`, c0.length === 24 && same(c1, cut(c0, k)), JSON.stringify({ k, c0, c1 }));
-  await tap('#acts [data-tool]', 300); check('安排乘客：退回一步，他回到原来的座位', same(await on(), c0));
-  { let j = 12; while (j < 20 && same(cut(c0, j), cut(c0, c0.length - 1))) j++;
-    const a = await at(`#world [data-act="off"][data-k="${j}"]`), rail = await at('#acts .act.ten'); await drag(a, touch ? { x: rail.x + 90, y: a.y } : { x: a.x, y: rail.y - 90 });
-    check(`安排乘客：把第 ${j + 1} 个座位上的那一位拖下来，走的就是他`, same(await on(), cut(c0, j)), JSON.stringify({ j, c0, now: await on() })); await tap('#acts [data-tool]', 300); }
+  // 屏幕小（竖着拿的手机）时一个座位不到 48 像素，点不准：改成没坐满的那一节整节能点，点一下请最后上车的那一位下来
+  const seatPx = await page.evaluate(() => { const e = document.querySelector('#world [data-act="off"]').getBoundingClientRect(); return Math.min(e.width, e.height); }), perSeat = await page.evaluate(() => document.querySelectorAll('#world [data-act="off"]').length > 1);
+  check(`安排乘客：车上能点的地方不小于 48 像素（现在 ${Math.round(seatPx)} 像素，${perSeat ? '一位一位点' : '整节点'}）`, seatPx >= 47.5);
+  if (perSeat) {
+    await tap(`#world [data-act="off"][data-k="${k}"]`, 900); const c1 = await on();
+    check(`安排乘客：点第 ${k + 1} 个座位上的那一位，走的就是他，后面的往前坐`, c0.length === 24 && same(c1, cut(c0, k)), JSON.stringify({ k, c0, c1 }));
+    await tap('#acts [data-tool]', 300); check('安排乘客：退回一步，他回到原来的座位', same(await on(), c0));
+    { let j = 12; while (j < 20 && same(cut(c0, j), cut(c0, c0.length - 1))) j++;
+      const a = await at(`#world [data-act="off"][data-k="${j}"]`), rail = await at('#acts .act.ten'); await drag(a, touch ? { x: rail.x + 90, y: a.y } : { x: a.x, y: rail.y - 90 });
+      check(`安排乘客：把第 ${j + 1} 个座位上的那一位拖下来，走的就是他`, same(await on(), cut(c0, j)), JSON.stringify({ j, c0, now: await on() })); await tap('#acts [data-tool]', 300); }
+  } else {
+    await tap('#world [data-act="off"]', 900); const c1 = await on();
+    check('安排乘客（小屏幕）：点没坐满的那一节，下来的是最后上车的那一位', c0.length === 24 && same(c1, cut(c0, 23)), JSON.stringify({ c0, c1 }));
+    await tap('#acts [data-tool]', 300); check('安排乘客（小屏幕）：退回一步，他回到原来的座位', same(await on(), c0));
+    { const a = await at('#world [data-act="off"]'), rail = await at('#acts .act.ten'); await drag(a, touch ? { x: rail.x + 90, y: a.y } : { x: a.x, y: rail.y - 90 });
+      check('安排乘客（小屏幕）：从那一节往下拖，下来的也是最后上车的那一位', same(await on(), cut(c0, 23)), JSON.stringify({ c0, now: await on() })); await tap('#acts [data-tool]', 300); }
+  }
   await tap('#world [data-act="off10"]', 900); const c2 = await on();
   check('安排乘客：−10，下来的是那一节的十位，剩下的还是原来的人', same(c2, cut(c0, 10, 10)), JSON.stringify({ c0, c2 }));
   await tap('#acts [data-tool]', 300); check('安排乘客：退回一步，十位回到原来的座位', same(await on(), c0));

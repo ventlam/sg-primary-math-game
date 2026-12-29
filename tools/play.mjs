@@ -6,6 +6,7 @@ import chromium from '@sparticuz/chromium';
 import { chromium as pw } from 'playwright-core';
 import { handler } from '../serve.mjs';
 import { fmt, STATIONS } from '../site/js/levels.js';
+import { watchHits, printHits } from './hitwatch.mjs';
 const here = path.dirname(new URL(import.meta.url).pathname), root = path.join(here, '..', 'site');
 const server = http.createServer(handler(root)).listen(0);
 const port = server.address().port;
@@ -240,7 +241,9 @@ if (mode === 'shots') {
 }
 if (mode === 'kids') {   // 两种孩子：每题都先错好几次的，和每题都想很久的。看会不会卡住、错题本记得对不对
   // 用法：node tools/play.mjs kids [从第几站] [到第几站]　　SLOW=3000 是想很久的孩子（不故意选错）；KLANG=en 用英文玩
-  const page = await mk({ width: 1024, height: 768 }, true);
+  // VP=844x390 换窗口大小；HIT=1 一边玩一边量能点的范围（见 hitwatch.mjs）
+  const [vw, vh] = (process.env.VP || '1024x768').split('x').map(Number), page = await mk({ width: vw, height: vh }, true);
+  if (process.env.HIT) await watchHits(page);
   const from = +(process.argv[3] || 36) - 1, to = +(process.argv[4] || STATIONS.length), slow = +(process.env.SLOW || 0);
   if (process.env.KLANG === 'en') { await page.evaluate(() => document.querySelector('#b-lang').click()); await page.waitForTimeout(400); }   // KLANG=en：用英文玩
   // 答对后旧提示要撤掉：在页面里每 20 毫秒看一眼上面的题目条。答错那一下换上去的话记作提示；到答对的那一刻，上面要是还是那句提示，就记下来
@@ -255,7 +258,7 @@ if (mode === 'kids') {   // 两种孩子：每题都先错好几次的，和每�
       prev = text;
     }, 20);
   });
-  const st = () => page.evaluate(() => { const { P, S, screen } = window.__game.state(); const r = P && P.r; return r && screen !== 'result' ? { kind: r.spec.kind, spec: r.spec, phase: r.phase || '', done: !!r.done, reveal: !!r.reveal, total: r.total, i: P.i, ri: P.ri, lvl: P.lvl, now: Date.now(), mist: S.mist, clk: r.now, d: r.d, c: r.c, lang: S.lang } : null; });
+  const st = () => page.evaluate(() => { const { P, S, screen } = window.__game.state(); const r = P && P.r; return r && screen !== 'result' ? { kind: r.spec.kind, spec: r.spec, phase: r.phase || '', done: !!r.done, reveal: !!r.reveal, total: r.total, i: P.i, src: r.src != null ? r.src : P.i, ri: P.ri, lvl: P.lvl, now: Date.now(), mist: S.mist, clk: r.now, d: r.d, c: r.c, lang: S.lang } : null; });
   const tapW = (act, k) => page.evaluate(([act, k]) => { const g = document.querySelector(`#world [data-act="${act}"][data-k="${k}"]`); if (g) g.dispatchEvent(new MouseEvent('click', { bubbles: true })); return !!g; }, [act, k]);
   const btn = (k) => page.evaluate((k) => { const b = document.querySelectorAll('#acts .act')[k]; if (b && !b.disabled) b.click(); }, k);
   const pickBtn = (v) => page.evaluate((v) => { const b = document.querySelector(`#acts .choice[data-v="${v}"]`); if (b && !b.disabled) { b.click(); return true; } return false; }, v);
@@ -306,7 +309,7 @@ if (mode === 'kids') {   // 两种孩子：每题都先错好几次的，和每�
         if (wrong.length) {
           await page.waitForTimeout(150); const s2 = await st();
           const fresh = s2 ? s2.mist.filter((m) => m.d >= s.now) : [];
-          const okLog = !logs || (fresh.length === wrong.length && fresh.every((m) => m.s === STATIONS[i].id && m.q === sp.show) && String(fresh[0].a) === String(wrong[wrong.length - 1]));
+          const okLog = !logs || (fresh.length === wrong.length && fresh.every((m) => m.s === STATIONS[s.src].id && m.q === sp.show) && String(fresh[0].a) === String(wrong[wrong.length - 1]));
           note(s.kind + (s.phase ? '/' + s.phase : ''), s2 && (!s2.done || s.kind === 'col') && okLog, where + (s2 && s2.done ? ' 选错了却算过了' : ` 错题本记了 ${fresh.length} 条，应当 ${wrong.length} 条：${JSON.stringify(fresh.slice(0, 2))}`));
           if (s.kind === 'adj' && s.phase === 'move') note('adj 错三次以后替孩子安排', s2 && s2.phase === 'ask' && s2.total === sp.ans, where + ' 错三次以后没有替孩子安排好');
           if (s.kind === 'clock' && s.phase === 'move') note('clock 错三次以后替孩子拨好', s2 && s2.phase === 'ask' && s2.clk === sp.ans, where + ' 错三次以后没有替孩子拨好');
@@ -327,6 +330,7 @@ if (mode === 'kids') {   // 两种孩子：每题都先错好几次的，和每�
   const calm = await page.evaluate(() => window.__calm); for (const x of calm.stale) bad.push('答对了，旧提示还留着：' + x);
   console.log(`答错再答对的 ${calm.seen} 题里，答对那一刻上面还留着旧提示的 ${calm.stale.length} 题，旧提示的声音还在念的 ${calm.talk} 题`);
   console.log('不对的地方', bad.length, bad.slice(0, 12)); console.log('errors', errors.slice(0, 5));
+  if (process.env.HIT) await printHits(page, `${vw}×${vh}　`);
 }
 if (mode === 'new') {   // 第 14、15 章每种玩法各截一张：刚开始、做到一半、答错两次以后
   const page = await mk(process.env.PHONE ? { width: 390, height: 844 } : { width: 1280, height: 800 }, !!process.env.PHONE);

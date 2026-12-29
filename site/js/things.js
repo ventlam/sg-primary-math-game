@@ -15,10 +15,11 @@ export function clock(cx, cy, r, m, o = {}) {
     const big = k % 5 === 0, [x1, y1] = at(r * 0.86, k * 6), [x2, y2] = at(r * (big ? 0.78 : 0.82), k * 6);
     s += `<path d="M${f1(x1)} ${f1(y1)}L${f1(x2)} ${f1(y2)}" stroke="${big ? NAVY : '#A9B2EA'}" stroke-width="${f1(r * (big ? 0.028 : 0.014))}" stroke-linecap="round"/>`;
   }
-  for (let k = 1; k <= 12; k++) { const [x, y] = at(r * 0.63, k * 30); s += `<text x="${f1(x)}" y="${f1(y + r * 0.075)}" text-anchor="middle" font-family="${NUM}" font-size="${f1(r * 0.215)}" font-weight="800" fill="${NAVY}">${k}</text>`; }
   const hand = (deg, len, w, c) => { const [x, y] = at(r * len, deg), [bx, by] = at(-r * 0.1, deg); return `<path d="M${f1(bx)} ${f1(by)}L${f1(x)} ${f1(y)}" stroke="${c}" stroke-width="${f1(r * w)}" stroke-linecap="round"/>`; };
-  s += `<g class="${o.cls || ''}">${hand(hDeg, 0.42, 0.085, NAVY)}${hand(mDeg, 0.7, 0.05, PINK)}</g><circle r="${f1(r * 0.075)}" fill="${NAVY}"/><circle r="${f1(r * 0.03)}" fill="#fff"/></g>`;
-  return s;
+  s += `<g class="${o.cls || ''}">${hand(hDeg, 0.42, 0.085, NAVY)}${hand(mDeg, 0.7, 0.05, PINK)}</g><circle r="${f1(r * 0.075)}" fill="${NAVY}"/><circle r="${f1(r * 0.03)}" fill="#fff"/>`;
+  // 数字画在针的上面，垫一圈白边：长针指着 12 的时候，12 还看得清（和秤一样，针从数字底下过）
+  for (let k = 1; k <= 12; k++) { const [x, y] = at(r * 0.63, k * 30); s += `<text x="${f1(x)}" y="${f1(y + r * 0.075)}" text-anchor="middle" font-family="${NUM}" font-size="${f1(r * 0.215)}" font-weight="800" fill="${NAVY}" stroke="#fff" stroke-width="${f1(r * 0.05)}" stroke-linejoin="round" paint-order="stroke" pointer-events="none">${k}</text>`; }
+  return s + '</g>';
 }
 
 /* ───────── 钱。四套：zc 是角（1 角、5 角、1 元硬币），zy 是元，ec 是美分硬币，eb 是美元纸币 ───────── */

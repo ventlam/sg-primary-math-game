@@ -102,7 +102,7 @@ export function eggArt(id, at = 0) {
   let s = `<path d="${EGG}" fill="url(#${p ? 'pt-' + id : 'pt-egg'})" stroke="${d}" stroke-width="5"/><path d="M-70 52C-58 88 -32 102 0 102S58 88 70 52C44 78 -44 78 -70 52z" fill="${d}" opacity=".22"/>`;
   s += star(-34, -26, 17, '#fff').replace(/#F59B0B/g, '#fff') + star(38, -44, 12, '#fff').replace(/#F59B0B/g, '#fff') + `<circle cx="8" cy="-64" r="8" fill="#fff" opacity=".75"/><circle cx="-52" cy="22" r="7" fill="#fff" opacity=".75"/><circle cx="54" cy="2" r="9" fill="#fff" opacity=".75"/>`;
   s += `<ellipse cx="-30" cy="-62" rx="9" ry="20" fill="#fff" opacity=".7" transform="rotate(28 -30 -62)"/>`;
-  if (!id) return s + `<text x="0" y="66" text-anchor="middle" font-family="Arial Rounded MT Bold,Nunito,Arial,sans-serif" font-size="84" font-weight="800" fill="#7C86C4">?</text>`;
+  if (!id) return s + `<text x="0" y="66" text-anchor="middle" font-family="Arial Rounded MT Bold,Nunito,Arial,sans-serif" font-size="84" font-weight="800" fill="#5F69B5">?</text>`;
   // 喂过一次，壳裂开一道，里面的小家伙睁开眼
   if (at > 0) s += `<path d="M-72 14L-48 -4L-28 16L-6 -6L16 16L38 -4L56 14L74 4" fill="none" stroke="${INK}" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/><g transform="translate(0 56) scale(.8)">${eyes()}<ellipse cx="-58" cy="6" rx="10" ry="6" fill="#FF7A9A" opacity=".6"/><ellipse cx="58" cy="6" rx="10" ry="6" fill="#FF7A9A" opacity=".6"/>${mouth('', 8)}</g>`;
   return s;

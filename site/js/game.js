@@ -6,6 +6,7 @@ import * as RD from './rides.js';
 import { PETS, WEAR, TOP, petOf, grown, petDefs, petArt, eggArt, wearIcon, roomArt } from './pets.js';
 import { CUTS, parts, apart, outline, cutLines, fig } from './shapes.js';
 import { clock, money, moneyRow, moneyW, good, tag, board } from './things.js';
+import * as RV from './review.js';
 
 /* ───────── 存档 ───────── */
 const KEY = 'number-train-v1';
@@ -23,6 +24,13 @@ function migrate(o) {
 function load() { try { return Object.assign(fresh(), migrate(JSON.parse(localStorage.getItem(KEY))) || {}); } catch (e) { return fresh(); } }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* 存不了就只在这一次里记着 */ } }
 let S = load();
+// 今天是第几天。dayShift 只给检查用：往后拨几天，看到了日子的站会不会出来
+let dayShift = 0; const today = () => RV.dayOf(Date.now()) + dayShift;
+// 旧存档没有记日子：玩过的站从今天起排复习，原来的进度一样不动
+const adoptOld = () => RV.adopt(STATIONS.filter((x) => x.quick && !x.big && S.st[x.id]).map((x) => S.st[x.id]), today());
+if (adoptOld()) save();
+// 今天的记录：做了几题、自己一次答对几题、回头看了几题、到了哪几站。换了一天就从头记
+const dayLog = () => { const d = today(); if (!S.day || S.day.d !== d) S.day = { d, q: 0, f: 0, rq: 0, rf: 0, done: [] }; return S.day; };
 const t = (k, v) => tr(S.lang, k, v);
 const IDX = Object.fromEntries(STATIONS.map((x, i) => [x.id, i])), sid = (i) => STATIONS[i].id, recOf = (i) => S.st[sid(i)];
 // 开到了第几站：存档里记着的那一站（at），或者玩过的最后一站的下一站，两个里靠后的那个。它前面的站都开着
@@ -52,7 +60,7 @@ const el = { stage: $('#stage'), scene: $('#scene'), bg: $('#bg'), night: $('#ni
 function applySkin() { S.skin = setSkin(S.skin); el.stage.dataset.skin = S.skin; $('#defs').innerHTML = defs() + petDefs(); }
 applySkin();
 // 读题的声音开着，就先取录音的目录；在哪一站里，就在后台把这一站和下一站要用的录音装好
-function wantVoice() { if (S.voice) P ? A.fill(S.lang, P.i) : A.ready(S.lang); }
+function wantVoice() { if (S.voice) P && !P.review ? A.fill(S.lang, P.i) : A.ready(S.lang); }
 let P = null, tok = 0, screen = 'home', lastSay = null, lastText = '', bgCalm = null;
 const later = (fn, ms) => { const k = tok; setTimeout(() => { if (k === tok) fn(); }, ms); };
 function setBg(calm) { if (bgCalm !== calm) { el.bg.innerHTML = backdrop(calm); bgCalm = calm; } }
@@ -119,9 +127,18 @@ const seatXY = (i, small) => (small ? { x: Math.floor(i / 10) * PITCH_C + 67 + M
 // 一只小手，点在 (x, y) 上，告诉孩子点这里
 const HAND = `<path d="M26 34V12a6 6 0 0 1 12 0v16l12 3a8 8 0 0 1 6 9l-2 12a10 10 0 0 1-10 8H32a10 10 0 0 1-8-4L12 42a5.5 5.5 0 0 1 8-7.5z" fill="#fff" stroke="#232A7A" stroke-width="4" stroke-linejoin="round"/>`;
 const handAt = (x, y, z = 1.6) => `<g transform="translate(${x - 32 * z} ${y - 6 * z}) scale(${z})" pointer-events="none"><g class="tapme">${HAND}</g></g>`;
+// 给小手留余地（docs/design-spec.md）：画面跟着窗口缩，手机横着拿时一个画面单位只有 0.39 像素。
+// tapU(px) 是屏幕上的 px 像素合画面里多少单位；spread 给一排东西定间隔：原来隔 pitch，屏幕小就隔开一点，隔到够点（常按的 56 像素）为止，但不排出窗口
+const tapU = (px = 56) => px / view().u, roomW = () => { const v = view(); return v.x1 - v.x0 - 120; };
+const spread = (pitch, n, px = 56) => Math.max(pitch, Math.min(tapU(px), roomW() / n));
 const hit = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="30" fill="#fff" fill-opacity="0"/>`;
 // 孩子常常连点两下：前一下做完了动手的一步，后一下就落在刚出来的答案上。所以刚开始问的这一小会儿（毫秒），点了不算
 const HOLD = 450;
+// 一题要是刚点了一下才出来的（“再开一次”“现在复习”“再来一组”，或者小游戏玩完手还在点），连点的第二下会落在题上，记成答错。
+// 所以记着上一回点是什么时候：这样出来的一题，刚出来的这一小会儿，点画面里的东西、点下面的按钮都不算
+let lastTap = -1e9;
+window.addEventListener('click', () => { lastTap = performance.now(); }, true);
+el.stage.addEventListener('click', (e) => { if (screen === 'play' && P && P.r && performance.now() - P.r.born < HOLD && e.target.closest('#world, #acts')) e.stopPropagation(); }, true);
 function choiceButtons(opts, onPick, lab) {
   const t0 = performance.now();
   // 选项一出来，就是换到了问答这一步：记下现在问的这一句。游戏替孩子做完一步时念的是两句（“我来帮你……”加下一步），只记后一句
@@ -155,7 +172,7 @@ function actionButtons(list) {
 }
 
 /* ───────── 一题的对错 ───────── */
-function logMistake(q, a) { S.mist.unshift({ s: sid(P.i), q, a: String(a), d: Date.now() }); S.mist = S.mist.slice(0, 30); save(); }
+function logMistake(q, a) { S.mist.unshift({ s: sid(P.r.src != null ? P.r.src : P.i), q, a: String(a), d: Date.now() }); S.mist = S.mist.slice(0, 30); save(); }
 function miss(wrong) {
   const r = P.r; r.tries++; r.mood = 'oops'; A.sfx('wrong');
   if (wrong !== undefined) logMistake(r.spec.show, wrong);
@@ -173,8 +190,9 @@ function answer(v, btn) {
 function win() {
   const r = P.r; if (r.done) return; r.done = true; P.marks.push(r.tries === 0);
   calmPrompt(r);
-  const first = r.tries === 0, dt = performance.now() - r.t0, rec = recOf(P.i);
-  rec.total++;
+  const first = r.tries === 0, dt = performance.now() - r.t0, rec = recOf(r.src != null ? r.src : P.i), log = dayLog();   // 回头看的一题，记回它自己的那一站
+  rec.total++; log.q++; if (first) log.f++;
+  if (r.src != null) { log.rq++; if (first) log.rf++; RV.attempt(recOf(r.src).rv, today(), first); }   // 回头看的一题：到了日子的，答对往后排，答错明天再来
   if (first) { rec.first++; P.first++; P.combo = Math.min(5, P.combo + 1); S.stars++; } else P.combo = Math.max(0, P.combo - 1);
   if (!r.spec.warm) {
     const fast = { ruler: 25000, sense: 15000, scale: 25000, bal: 40000, heavy: 15000, col: 45000, colfix: 25000, regroup: 40000, dial: 25000, split: 22000, cmp3: 16000, zoom: 25000, bond: 25000, bar: 25000, len: 16000, rope: 20000, units: 20000, match: 20000, graph: 20000, clock: 30000, pay: 40000, adj: 30000, chart: 15000, count: 30000, board: 30000, alight: 30000, three: 30000, build: 25000, hop: 25000, ticket: 30000, order: 25000, pair: 30000, fix: 15000, pad: 20000, eq: 30000, share: 40000, grp: 30000, figs: 15000, paint: 20000, join: 15000 }[r.spec.kind] || 12000;
@@ -197,7 +215,7 @@ const lent3 = (a, b, j) => { const da = dg3(a), db = dg3(b), bu = da[2] < db[2];
 // 数字键连点两下，第二下不算：前一下写好一位，就走到下一位了，第二下会落在下一位上
 const twice = (r, k) => { const now = performance.now(); if (r.lk === k && now - r.lt < HOLD) return true; r.lk = k; r.lt = now; return false; };
 // 一排数字键
-const digitRow = (r, y) => [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((d, i) => { const x = 186 + i * 124, hint = r.hintKey === d; return `<g class="tap ${r.badKey === d ? 'shake' : ''}" data-act="key" data-k="${d}"><rect x="${x}" y="${y + 10}" width="112" height="120" rx="38" fill="${T.frame}" opacity=".35"/><rect x="${x}" y="${y}" width="112" height="120" rx="38" fill="#fff" stroke="${hint ? '#FFC233' : T.edge}" stroke-width="${hint ? 12 : 5}"/>${txt(x + 56, y + 90, d, 88)}${hit(x - 6, y - 6, 124, 142)}</g>`; }).join('');
+const digitRow = (r, y) => [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((d, i) => { const p = spread(124, 10), x = 800 - 5 * p + (p - 112) / 2 + i * p, hint = r.hintKey === d; return `<g class="tap ${r.badKey === d ? 'shake' : ''}" data-act="key" data-k="${d}"><rect x="${x}" y="${y + 10}" width="112" height="120" rx="38" fill="${T.frame}" opacity=".35"/><rect x="${x}" y="${y}" width="112" height="120" rx="38" fill="#fff" stroke="${hint ? '#FFC233' : T.edge}" stroke-width="${hint ? 12 : 5}"/>${txt(x + 56, y + 90, d, 88)}${hit(x - (p - 112) / 2, y - 6, p, Math.max(142, Math.min(tapU(), 994 - y)))}</g>`; }).join('');
 // 竖式的牌子。算的时候（col）：正在算的一位有底色，借过的数划掉、新的写在上头，进上来的一写在上头。找错的时候（colfix）：答案的三个数字能点
 function colSvg(r) {
   const sp = r.spec, X = [700, 860, 1020], lab = STR[S.lang].places, sub = sp.op === '-', da = dg3(sp.a), db = dg3(sp.b), lead = sp.b < 10 ? 2 : sp.b < 100 ? 1 : 0, fixm = sp.kind === 'colfix';
@@ -207,9 +225,9 @@ function colSvg(r) {
     if (cur) s += `<rect x="${x - 76}" y="242" width="152" height="444" rx="38" fill="${c[0]}" opacity=".22"/>`;
     s += `<rect x="${x - 54}" y="188" width="108" height="44" rx="22" fill="${c[0]}" stroke="${c[1]}" stroke-width="4"/>${txt(x, 221, lab[k], S.lang === 'zh' ? 30 : 24)}`;
     const moved = !fixm && r.top[k] !== da[k], canBor = sub && !fixm && !r.done && sp.help !== 'auto' && k < 2 && r.out[k + 1] == null;
-    const topd = txt(x, 410, da[k], 108) + (moved ? `<path d="M${x - 42} 396L${x + 42} 344" stroke="#FF6BB5" stroke-width="9" stroke-linecap="round"/>${txt(x, 306, r.top[k], 54, '#E0407F')}` : '');
+    const topd = txt(x, 410, da[k], 108) + (moved ? `<path d="M${x - 42} 396L${x + 42} 344" stroke="#FF6BB5" stroke-width="9" stroke-linecap="round"/>${txt(x, 306, r.top[k], 54, '#B81456')}` : '');
     s += canBor ? `<g class="tap" data-act="bor" data-k="${k}">${topd}${hit(x - 74, 246, 148, 178)}</g>` : topd;
-    if (!sub && !fixm && k < 2) s += r.cry[k] ? txt(x, 306, 1, 54, '#E0407F') : (sp.help === 'tap' && !r.done ? `<g class="tap ${r.badCry === k ? 'shake' : ''}" data-act="cry" data-k="${k}"><rect class="${r.pend === k ? 'nudge' : ''}" x="${x - 28}" y="254" width="56" height="56" rx="16" fill="#FFF6D8" stroke="#E39A0B" stroke-width="5" stroke-dasharray="10 8"/>${hit(x - 60, 240, 120, 80)}</g>` : '');
+    if (!sub && !fixm && k < 2) s += r.cry[k] ? txt(x, 306, 1, 54, '#B81456') : (sp.help === 'tap' && !r.done ? `<g class="tap ${r.badCry === k ? 'shake' : ''}" data-act="cry" data-k="${k}"><rect class="${r.pend === k ? 'nudge' : ''}" x="${x - 28}" y="254" width="56" height="56" rx="16" fill="#FFF6D8" stroke="#E39A0B" stroke-width="5" stroke-dasharray="10 8"/>${hit(x - 60, 240, 120, 80)}</g>` : '');
     if (k >= lead) s += txt(x, 520, db[k], 108);
     const v = fixm ? (r.done ? r.exp[k] : r.phase === 'fix' && k === sp.k ? null : sp.shown[k]) : r.out[k];
     const ring = fixm && r.reveal && r.phase === 'find' && k === sp.k, ok = fixm && r.tried.includes(k);
@@ -221,10 +239,12 @@ function colSvg(r) {
 /* ───────── 各种玩法 ───────── */
 const WAIT_Y = 750;
 function waitingRow(items, hand) { // items: {w, svg(x), act, k, gone, nudge 摇一摇}；hand 为真时，小手点在第一个会摇的上面
-  const W = items.reduce((a, it) => a + it.w, 0); let x = (1600 - W) / 2, s = '', tip = '';
-  for (const it of items) {
-    const cx = x + it.w / 2;
-    if (!it.gone) s += `<g class="tap" data-act="${it.act}" data-k="${it.k}"><g class="${it.nudge ? 'nudge' : 'bob'}" style="animation-delay:${(it.k % 5) * (it.nudge ? 0.22 : 0.13)}s">${it.nudge ? `<rect class="glow" x="${cx - 120}" y="${WAIT_Y - 70}" width="240" height="152" rx="48" fill="none" stroke="#FFC233" stroke-width="12"/>` : ''}${it.svg(cx)}</g>${hit(x, WAIT_Y - 110, it.w, 220)}</g>`;
+  // 屏幕小的时候站得开一点，每一位（一队）占的地方够点；排不下就按比例少让一点
+  const W0 = items.reduce((a, it) => a + it.w, 0), need = tapU(), W1 = items.reduce((a, it) => a + Math.max(it.w, need), 0), f = W1 > W0 ? Math.max(0, Math.min(1, (roomW() - W0) / (W1 - W0))) : 0;
+  const ws = items.map((it) => it.w + (Math.max(it.w, need) - it.w) * f), W = ws.reduce((a, w) => a + w, 0); let x = (1600 - W) / 2, s = '', tip = '';
+  for (const [q, it0] of items.entries()) {
+    const it = { ...it0, w: ws[q] }, cx = x + it.w / 2;
+    if (!it.gone) s += `<g class="tap" data-act="${it.act}" data-k="${it.k}"><g class="${it.nudge ? 'nudge' : 'bob'}" style="animation-delay:${(it.k % 5) * (it.nudge ? 0.22 : 0.13)}s">${it.nudge ? `<rect class="glow" x="${cx - 120}" y="${WAIT_Y - 70}" width="240" height="152" rx="48" fill="none" stroke="#FFC233" stroke-width="12"/>` : ''}${it.svg(cx)}</g>${hit(x, WAIT_Y - 130, it.w, 190)}</g>`;   // 能点的范围到脚底为止，不伸到下面的答案按钮底下
     if (!it.gone && it.nudge && hand && !tip) tip = handAt(cx + 30, WAIT_Y + 34, 2);
     x += it.w;
   }
@@ -263,7 +283,7 @@ const txt = (x, y, v, fs, fill = '#232A7A') => `<text x="${x}" y="${y}" text-anc
 // 线段图上的一段：知道的写数，不知道的画成虚线框、写问号
 const seg = (x, y, w, h, v, ci) => (v == null
   ? `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="16" fill="#FFF6D8" stroke="#E39A0B" stroke-width="5" stroke-dasharray="12 9"/>${txt(x + w / 2, y + h / 2 + 18, '?', 52, '#B36B00')}`
-  : `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="16" fill="${BLOB[ci]}" stroke="${BLOB_D[ci]}" stroke-width="5"/>${txt(x + w / 2, y + h / 2 + 18, v, Math.min(52, Math.round(w / (String(v).length * 0.68))), '#fff')}`);
+  : `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="16" fill="${BLOB[ci]}" stroke="${BLOB_D[ci]}" stroke-width="5"/>${txt(x + w / 2, y + h / 2 + 18, v, Math.min(52, Math.round(w / (String(v).length * 0.68))), '#141A5C')}`);
 // pw：一条分成红、蓝两段，上面的括号是一整条。cmpb：红的长、蓝的短，蓝的后面虚线框是差的那一截
 function barModel(p, cx, cy) {
   if (p.t === 'pw') {
@@ -282,7 +302,7 @@ const uw = (u) => t({ cm: 'uCm', m: 'uM', g: 'uG', kg: 'uKg' }[u]);
 const rulerSvg = (x0, y, U, n, hi) => {
   let s = `<rect x="${x0 - 26}" y="${y + 7}" width="${n * U + 136}" height="84" rx="14" fill="#B8791A" opacity=".4"/><rect x="${x0 - 26}" y="${y}" width="${n * U + 136}" height="84" rx="14" fill="#FFE9A8" stroke="#D99A1C" stroke-width="5"/>`;
   for (let i = 0; i <= n; i++) s += `<path d="M${x0 + i * U} ${y + 3}v26" stroke="#7A5200" stroke-width="5" stroke-linecap="round"/>${i < n ? `<path d="M${x0 + i * U + U / 2} ${y + 3}v13" stroke="#7A5200" stroke-width="3" stroke-linecap="round"/>` : ''}${hi === i ? `<circle cx="${x0 + i * U}" cy="${y + 56}" r="${Math.round(U * 0.42)}" fill="#fff" stroke="#FF5AAB" stroke-width="6"/>` : ''}<text x="${x0 + i * U}" y="${y + 68}" text-anchor="middle" font-family="${NUM}" font-size="${Math.round(U * 0.56)}" font-weight="800" fill="#5B3D00">${i}</text>`;
-  return s + `<text x="${x0 + n * U + 70}" y="${y + 66}" text-anchor="middle" font-family="${NUM}" font-size="${Math.round(U * 0.46)}" font-weight="800" fill="#9A6A0A">${uw('cm')}</text>`;
+  return s + `<text x="${x0 + n * U + 70}" y="${y + 66}" text-anchor="middle" font-family="${NUM}" font-size="${Math.round(U * 0.46)}" font-weight="800" fill="#7A5200">${uw('cm')}</text>`;
 };
 // 包裹：ci 是颜色，底边的中点在 (x, y)。dim 是点错了的，hi 是圈出来的
 const parcel = (x, y, ci, z = 1, o = {}) => `<g transform="translate(${x} ${y}) scale(${z})"${o.dim ? ' opacity=".38"' : ''}>${o.hi ? `<rect x="-68" y="-124" width="136" height="136" rx="30" fill="#FFF6D8" stroke="#FF5AAB" stroke-width="9"/>` : ''}<rect x="-52" y="-84" width="104" height="90" rx="14" fill="${BLOB_D[ci]}" opacity=".4"/><rect x="-52" y="-90" width="104" height="90" rx="14" fill="${BLOB[ci]}" stroke="${BLOB_D[ci]}" stroke-width="5"/><path d="M0 -88V-2M-50 -46H50" stroke="#fff" stroke-width="13" opacity=".8"/><path d="M0 -90C-24 -118 -42 -96 0 -90C42 -96 24 -118 0 -90z" fill="#fff" stroke="${BLOB_D[ci]}" stroke-width="4" stroke-linejoin="round"/></g>`;
@@ -305,7 +325,8 @@ function scaleSvg(cx, cy, p, z = 1, o = {}) {
   }
   if (o.hint != null) { const [hx, hy] = at(o.hint / p.max, R0 - 15); s += `<circle class="tw" cx="${hx}" cy="${hy}" r="14" fill="#FF5AAB" stroke="#fff" stroke-width="4"/>`; }
   // 指针从数字底下过去（数字带一圈白边），箭头伸到刻度上：指着哪个数，那个数都看得清
-  s += `<text y="${fy + 40}" text-anchor="middle" font-family="${NUM}" font-size="${g ? 26 : 22}" font-weight="800" fill="#2C8FD0">${uw(p.u)}</text><g transform="translate(0 ${fy}) rotate(${(p.v / p.max * 360).toFixed(1)})"><path d="M-5 16L-4 ${-(R0 - 30)}H-11L0 ${-(R0 - 9)}L11 ${-(R0 - 30)}H4L5 16z" fill="#FF5A5A" stroke="#D83A3A" stroke-width="2" stroke-linejoin="round"/></g><circle cy="${fy}" r="10" fill="#232A7A"/>` + nums;
+  s += `<g transform="translate(0 ${fy}) rotate(${(p.v / p.max * 360).toFixed(1)})"><path d="M-5 16L-4 ${-(R0 - 30)}H-11L0 ${-(R0 - 9)}L11 ${-(R0 - 30)}H4L5 16z" fill="#FF5A5A" stroke="#D83A3A" stroke-width="2" stroke-linejoin="round"/></g><circle cy="${fy}" r="10" fill="#232A7A"/>` + nums
+    + `<text y="${fy + 40}" text-anchor="middle" font-family="${NUM}" font-size="${g ? 26 : 22}" font-weight="800" fill="#1B6FAE" stroke="#fff" stroke-width="6" stroke-linejoin="round" paint-order="stroke">${uw(p.u)}</text>`;   // 单位写在指针上面、垫一圈白边：指针转到下半圈也盖不住它
   if (p.sand != null) { if (p.sand > 0) { const w = 40 + 70 * p.sand, h = 14 + 36 * p.sand; s += `<path d="M${-w} -114Q${-w * 0.5} ${-114 - h * 1.5} 0 ${-114 - h}Q${w * 0.5} ${-114 - h * 1.5} ${w} -114z" fill="#F2C879" stroke="#C99A3A" stroke-width="5" stroke-linejoin="round"/>`; } }
   else s += parcel(0, -114, p.ci || 0, 0.62);
   return `<g transform="translate(${cx} ${cy}) scale(${z})">${s}</g>`;
@@ -402,7 +423,7 @@ const I_BLOCK = `<svg class="pic" viewBox="-44 -44 88 88"><rect x="-32" y="-32" 
 const I_RED = `<svg class="pic" viewBox="-66 -84 132 146">${blob(0, 0, 50, 0, { feet: true })}</svg>`, I_BLUE = `<svg class="pic" viewBox="-66 -84 132 146">${blob(0, 0, 50, 4, { feet: true })}</svg>`;
 // 红队在上，蓝队在下，一位对一位排着。r 里记着拉了手的、后来请来的
 function teamRows(sp, r) {
-  const big = Math.max(sp.red, sp.blue), small = Math.min(sp.red, sp.blue), add = r.add || 0, wide = Math.max(big, small + add), pitch = Math.min(125, 1280 / wide), x0 = 800 - (wide - 1) * pitch / 2, R0 = Math.min(46, pitch * 0.4), yR = 392, yB = 588;
+  const big = Math.max(sp.red, sp.blue), small = Math.min(sp.red, sp.blue), add = r.add || 0, wide = Math.max(big, small + add), pitch = Math.min(spread(125, wide + 0.6), 150, Math.max(1280, roomW()) / wide), x0 = 800 - (wide - 1) * pitch / 2, R0 = Math.min(46, pitch * 0.4), yR = 392, yB = 588;
   const links = r.links || [], ask = r.phase !== 'move', nums = ask && (sp.tag || r.reveal), first = Array.from({ length: small }, (_, j) => j).find((j) => !links.includes(j));
   let s = ground(446), top = '';
   const one = (j, y, i, o = {}) => `<g${o.cls ? ` class="${o.cls}"` : ''}>${o.ring ? `<circle cx="${x0 + j * pitch}" cy="${y}" r="${R0 + 12}" fill="#FFEFB8" stroke="#FFC233" stroke-width="6" stroke-dasharray="${o.dash ? '12 10' : '0'}"/>` : ''}${blob(x0 + j * pitch, y, R0, i, { feet: true })}${o.n ? `<text x="${x0 + j * pitch}" y="${y - R0 - 22}" text-anchor="middle" font-family="${NUM}" font-size="46" font-weight="800" fill="#232A7A">${o.n}</text>` : ''}</g>`;
@@ -476,12 +497,14 @@ const K = {
     draw(r) {
       let x = '';
       if (!r.done) {
-        const at = trainAt(r.total, this.opt(r)), sm = at.small, pad = sm ? 0 : 8;
-        // 小一号的车厢里座位太小，点不准：没坐满的那一节整节都能点，点一下请最后上车的那一位下来
+        const at = trainAt(r.total, this.opt(r)), sm = at.small, pad = sm ? 0 : 8, big = Math.max(1, tapU() / at.s), need = tapU(48) / at.s, tiny = !sm && 108 + pad * 2 < need, sp = tiny ? Math.ceil((need - 108) / 2) + 2 : pad;   // tiny：手机上一个座位不到 48 像素。sp：每个座位的点击范围往外放到 48 像素，和旁边的座位叠着一点；“−10”的牌子跟着往上挪一点，不和上面一排座位抢
+        // 小一号的车厢里座位太小，点不准：没坐满的那一节整节都能点，点一下请最后上车的那一位下来。
         if (sm) { if (r.total % 10) x += `<rect class="tap" data-act="off" data-k="${r.total - 1}" x="${Math.floor(r.total / 10) * PITCH_C}" y="430" width="296" height="322" rx="62" fill="${T.dim}" fill-opacity="0"/>`; }
-        else for (let i = 0; i < r.total; i++) { const q = seatXY(i); x += `<rect class="tap" data-act="off" data-k="${i}" x="${q.x - pad}" y="${q.y - pad}" width="${q.w + pad * 2}" height="${q.h + pad * 2}" rx="40" fill="${T.dim}" fill-opacity="0"/>`; }
+        // 大车厢里一位一位点：点谁谁下车。手机上一个座位不到 48 像素（tiny），还是一位一位点，点偏了是旁边那位下车，人数一样；
+        // data-tapgroup 告诉量点击范围的工具：这一车的座位合起来算一处
+        else for (let i = 0; i < r.total; i++) { const q = seatXY(i); x += `<rect class="tap" data-act="off" data-k="${i}"${tiny ? ' data-tapgroup="seats"' : ''} x="${q.x - sp}" y="${q.y - sp}" width="${q.w + sp * 2}" height="${q.h + sp * 2}" rx="40" fill="${T.dim}" fill-opacity="0"/>`; }
         // 小一号的车厢顶上已经标着 10、20……，“−10”就挂在最后一节坐满的车厢下面
-        const full = Math.floor(r.total / 10); if (full) x += `<g class="tap" data-act="off10" data-k="${full - 1}" transform="translate(${sm ? (full - 1) * PITCH_C + 148 : full * PITCH - 140} ${sm ? 848 : 398})${sm ? ' scale(1.5)' : ''}"><rect x="-86" y="-50" width="172" height="96" rx="48" fill="#fff" stroke="${T.frame}" stroke-width="8"/><text x="0" y="22" text-anchor="middle" font-family="${NUM}" font-size="66" font-weight="800" fill="${T.sign}">−10</text>${hit(-110, -80, 220, 150)}</g>`;
+        const full = Math.floor(r.total / 10); if (full) x += `<g class="tap" data-act="off10" data-k="${full - 1}" transform="translate(${sm ? (full - 1) * PITCH_C + 148 : full * PITCH - 140} ${sm ? 848 : 398 - (tiny ? sp - 6 : 0)})${sm ? ' scale(1.5)' : ''}"><rect x="-86" y="-50" width="172" height="96" rx="48" fill="#fff" stroke="${T.frame}" stroke-width="8"/><text x="0" y="22" text-anchor="middle" font-family="${NUM}" font-size="66" font-weight="800" fill="${T.sign}">−10</text>${hit(-Math.max(110, big / (sm ? 3 : 2)), sm ? -Math.max(80, big / 3) - 2 : 54 - Math.max(150, big), Math.max(220, big / (sm ? 1.5 : 1)), Math.max(150, big / (sm ? 1.5 : 1)))}</g>`;   // 大车厢上的牌子：点击范围只往上放，不压到下面的座位
         if (r.hand && r.total) { const q = seatXY(r.total - 1, sm), z = 1.7 / at.s; x += handAt(q.x + q.w * 0.65, q.y + q.h * 0.6, z); }
       }
       el.world.innerHTML = base() + placeTrain(r.total, { ...this.opt(r), extra: x, glow: r }) + signBoard(150, 800, r.spec.n, 0.95); syncTools(r);
@@ -634,7 +657,7 @@ const K = {
         const x = 290 + k * 510, shut = r.out.includes(k), hintOn = r.reveal && v === r.spec.ans && !r.done;
         s += `<g class="tap ${r.bad === k ? 'shake' : ''}" data-act="tun" data-k="${k}"><path d="M${x - 200} 960V770A200 200 0 0 1 ${x + 200} 770V960z" fill="${T.frame}"/><path d="M${x - 160} 960V772A160 160 0 0 1 ${x + 160} 772V960z" fill="${T.dark}" stroke="${T.dim}" stroke-width="8"/><ellipse cx="${x}" cy="960" rx="150" ry="70" fill="${T.led}" opacity=".16"/><path d="M${x - 78} 960L${x - 34} 820M${x + 78} 960L${x + 34} 820" stroke="${T.rail}" stroke-width="8" stroke-linecap="round" opacity=".6"/><path d="M${x - 180} 800V770A180 180 0 0 1 ${x - 96} 618" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" opacity=".28"/>`;
         if (shut) s += `<path d="M${x - 120} 790L${x + 120} 930M${x + 120} 790L${x - 120} 930" stroke="#FF8FB8" stroke-width="26" stroke-linecap="round"/>`;
-        s += `<rect x="${x - 105}" y="${560}" width="210" height="136" rx="46" fill="${hintOn ? '#FFC233' : T.frame}" stroke="${hintOn ? '#FFC233' : T.frame}" stroke-width="${hintOn ? 16 : 8}" opacity=".4" transform="translate(0 10)"/><rect x="${x - 105}" y="${560}" width="210" height="136" rx="46" fill="url(#gcard)" stroke="${hintOn ? '#FFC233' : T.frame}" stroke-width="${hintOn ? 16 : 8}"/><text x="${x}" y="${664 - (104 - labSize(lab(r, v), 104, 176)) * 0.34}" text-anchor="middle" font-family="${NUM}" font-size="${labSize(lab(r, v), 104, 176)}" font-weight="800" fill="${shut ? '#B9BEDD' : T.sign}">${lab(r, v)}</text>${hit(x - 215, 545, 430, 420)}</g>`;
+        s += `<rect x="${x - 105}" y="${560}" width="210" height="136" rx="46" fill="${hintOn ? '#FFC233' : T.frame}" stroke="${hintOn ? '#FFC233' : T.frame}" stroke-width="${hintOn ? 16 : 8}" opacity=".4" transform="translate(0 10)"/><rect x="${x - 105}" y="${560}" width="210" height="136" rx="46" fill="url(#gcard)" stroke="${hintOn ? '#FFC233' : T.frame}" stroke-width="${hintOn ? 16 : 8}"/><text x="${x}" y="${664 - (104 - labSize(lab(r, v), 104, 176)) * 0.34}" text-anchor="middle" font-family="${NUM}" font-size="${labSize(lab(r, v), 104, 176)}" font-weight="800" fill="${shut ? '#5F67A3' : T.sign}">${lab(r, v)}</text>${hit(x - 215, 545, 430, 420)}</g>`;
         if (r.done && v === r.spec.ans) front = `<g class="trainwrap"><g class="pop"><g transform="translate(${x - 92} ${952 - 772 * 0.37}) scale(0.37)">${engine(skin(), 0, 'happy')}</g></g></g>`;
       });
       el.world.innerHTML = s + rail(944) + front;
@@ -896,7 +919,7 @@ const K = {
       if (r.reveal && !r.done) s += r.spec.pic ? `<g class="pop"><rect x="1210" y="420" width="260" height="110" rx="50" fill="#FFC233"/><text x="1340" y="${502 - (84 - labSize(lab(r, r.spec.ans), 84, 220)) * 0.34}" text-anchor="middle" font-family="${NUM}" font-size="${labSize(lab(r, r.spec.ans), 84, 220)}" font-weight="800" fill="#232A7A">${lab(r, r.spec.ans)}</text></g>` : `<g class="pop"><rect x="1270" y="252" width="200" height="140" rx="60" fill="#FFC233"/><text x="1370" y="358" text-anchor="middle" font-family="${NUM}" font-size="100" font-weight="800" fill="#232A7A">${r.spec.ans}</text></g>`;
       const key = (x, y, w, label, k, fill, ink) => `<g class="tap ${r.bad === k ? 'shake' : ''}" data-act="key" data-k="${k}"><rect x="${x}" y="${y + 12}" width="${w}" height="150" rx="46" fill="${T.frame}" opacity=".35"/><rect x="${x}" y="${y}" width="${w}" height="150" rx="46" fill="${fill}" stroke="${T.edge}" stroke-width="5"/><text x="${x + w / 2}" y="${y + 108}" text-anchor="middle" font-family="${NUM}" font-size="96" font-weight="800" fill="${ink}">${label}</text>${hit(x - 8, y - 8, w + 16, 176)}</g>`;
       [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].forEach((d, i) => { s += key(250 + (i % 5) * 180, 560 + Math.floor(i / 5) * 190, 160, d, d, '#fff', '#232A7A'); });
-      s += key(1170, 560, 200, '←', -1, '#EEF0FF', '#232A7A') + (r.done ? '' : key(1170, 750, 200, '✓', -2, r.val ? '#2FD3B0' : '#DADFF5', '#fff'));
+      s += key(1170, 560, 200, '←', -1, '#EEF0FF', '#232A7A') + (r.done ? '' : key(1170, 750, 200, '✓', -2, r.val ? '#2FD3B0' : '#E4E7F5', r.val ? '#141A5C' : '#5A629F'));
       el.world.innerHTML = s;
     },
     act(r, a, k) {
@@ -1041,7 +1064,7 @@ const K = {
       s += `<rect x="${X0 - 26}" y="${Y0 - 14}" width="${10 * W + 52}" height="${5 * H + 44}" rx="46" fill="${T.frame}" opacity=".35" transform="translate(0 12)"/><rect x="${X0 - 26}" y="${Y0 - 22}" width="${10 * W + 52}" height="${5 * H + 44}" rx="46" fill="${T.sign}"/>`;
       for (let i = 0; i < 50; i++) {
         const rr = Math.floor(i / 10), cc = i % 10, n = r0 * 10 + i + 1, x = X0 + cc * W + 6, y = Y0 + rr * H + 6, me = rr === row && cc === col, near = r.reveal && rr === row && Math.abs(cc - col) === 1 || r.reveal && cc === col && Math.abs(rr - row) === 1;
-        if (me && !r.done) s += `<rect x="${x}" y="${y}" width="${W - 12}" height="${H - 12}" rx="22" fill="#FFE9A8" stroke="#FF6BB5" stroke-width="8" stroke-dasharray="20 12"/><text x="${x + W / 2 - 6}" y="${y + 57}" text-anchor="middle" font-family="${NUM}" font-size="54" font-weight="800" fill="#FF6BB5">?</text>`;
+        if (me && !r.done) s += `<rect x="${x}" y="${y}" width="${W - 12}" height="${H - 12}" rx="22" fill="#FFE9A8" stroke="#FF6BB5" stroke-width="8" stroke-dasharray="20 12"/><text x="${x + W / 2 - 6}" y="${y + 57}" text-anchor="middle" font-family="${NUM}" font-size="54" font-weight="800" fill="#B01560">?</text>`;
         else if (me) s += `<g class="pop"><rect x="${x}" y="${y}" width="${W - 12}" height="${H - 12}" rx="22" fill="#FFE9A8" stroke="#E8C76A" stroke-width="6"/><text x="${x + W / 2 - 6}" y="${y + 57}" text-anchor="middle" font-family="${NUM}" font-size="54" font-weight="800" fill="#232A7A">${n}</text></g>`;
         else if (hide.includes(i) && !near) s += `<rect x="${x}" y="${y}" width="${W - 12}" height="${H - 12}" rx="22" fill="#fff" opacity=".22"/>`;
         else s += `<rect x="${x}" y="${y}" width="${W - 12}" height="${H - 12}" rx="22" fill="url(#gcard)"/><text x="${x + W / 2 - 6}" y="${y + 57}" text-anchor="middle" font-family="${NUM}" font-size="${n > 99 ? 46 : 54}" font-weight="800" fill="#232A7A">${n}</text>`;
@@ -1150,17 +1173,17 @@ const K = {
         L.forEach((w, k) => {
           if (r.done && k === want) { s += `<g class="pop">${plank(gx, 328, w)}</g>`; return; }
           if (sp.up) { const x = 420 + k * 380; s += tapG(k, `<g transform="translate(${x} 900) rotate(-90)">${plank(0, 0, w, hint(k))}</g>`, hit(x - 130, 880 - w, 260, w + 40)); }
-          else { const y = 520 + k * 125, x = 230 + sp.off[k]; s += tapG(k, plank(x, y, w, hint(k)), hit(150, y - 58, 1300, 116)); }
+          else { const gp = L.length <= 3 ? Math.min(Math.max(125, tapU() + 2), 152) : 125, y = 520 + k * gp, x = 230 + sp.off[k]; s += tapG(k, plank(x, y, w, hint(k)), hit(150, y - gp / 2 + 1, 1300, gp - 2)); }
         });
         el.world.innerHTML = s; return;
       }
-      const ys = n === 2 ? [430, 610] : n === 3 ? [350, 510, 670] : [310, 440, 570, 700], X0 = 220;
+      const rp = Math.min(Math.max(130, tapU() + 2), 152), ys = n === 2 ? [430, 610] : n === 3 ? [350, 510, 670] : [0, 1, 2, 3].map((k) => 505 + (k - 1.5) * rp), X0 = 220;   // 四条彩带：屏幕小就上下隔开一点
       s = `<rect x="110" y="${ys[0] - 96}" width="1380" height="${ys[n - 1] - ys[0] + 192}" rx="60" fill="${T.frame}" opacity=".3" transform="translate(0 10)"/><rect x="110" y="${ys[0] - 96}" width="1380" height="${ys[n - 1] - ys[0] + 192}" rx="60" fill="url(#gcard)" stroke="${T.frame}" stroke-width="8"/>`;
       if (r.off.every((v) => !v)) s += `<path d="M${X0 - 8} ${ys[0] - 70}V${ys[n - 1] + 70}" stroke="${T.frame}" stroke-width="6" stroke-dasharray="14 12" stroke-linecap="round"/>`;
       L.forEach((w, k) => {
         const y = ys[k], at = r.seq.indexOf(k), hi = hint(k) || (r.done && sp.mode === 'pick' && k === want);
         const badge = at >= 0 ? `<circle cx="${X0 - 58}" cy="${y}" r="34" fill="#2FD3B0"/><text x="${X0 - 58}" y="${y + 17}" text-anchor="middle" font-family="${NUM}" font-size="48" font-weight="800" fill="#fff">${at + 1}</text>` : '';
-        s += tapG(k, ribbon(X0 + r.off[k], y, w, [0, 3, 2, 4][k], { hi }) + badge, hit(130, y - 62, 1340, 124));
+        s += tapG(k, ribbon(X0 + r.off[k], y, w, [0, 3, 2, 4][k], { hi }) + badge, hit(130, y - (n === 4 ? rp : 152) / 2 + 1, 1340, (n === 4 ? rp : 152) - 2));
       });
       el.world.innerHTML = s;
     },
@@ -1309,15 +1332,15 @@ const K = {
       } }]);
     },
     draw(r) {
-      const sp = r.spec, X = [560, 800, 1040], lab = STR[S.lang].places;
+      const sp = r.spec, X = [560, 800, 1040], lab = STR[S.lang].places, tall = Math.max(86, Math.min(tapU(), 150));   // 上下两个箭头能点的范围：屏幕小就往外多让一点
       let s = ground(600);
       if (sp.src === 'blocks') { const m = hto(sp.n, 0, 0), z = Math.min(1, 176 / m.H, 1240 / m.W); s += hto(sp.n, 800, 300, z).svg; }
       else s += numCard(sp.card || '? ? ?', 316);
       X.forEach((x, k) => {
         const c = HTO_C[k], bad = r.bad.includes(k), arrow = (y, d) => `<path d="M${x - 46} ${y + 23 * d}L${x} ${y - 23 * d}L${x + 46} ${y + 23 * d}" fill="none" stroke="${c[1]}" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>`;
-        s += `<g class="tap" data-act="up" data-k="${k}">${arrow(448, 1)}${hit(x - 100, 404, 200, 86)}</g>`
+        s += `<g class="tap" data-act="up" data-k="${k}">${arrow(448, 1)}${hit(x - 100, 490 - tall, 200, tall)}</g>`
           + `<g class="${bad ? 'shake' : ''}"><rect x="${x - 96}" y="498" width="192" height="208" rx="44" fill="${T.frame}" opacity=".35" transform="translate(0 10)"/><rect x="${x - 96}" y="498" width="192" height="208" rx="44" fill="#fff" stroke="${bad ? '#FF6BB5' : c[1]}" stroke-width="${bad ? 12 : 8}"/><rect x="${x - 56}" y="514" width="112" height="44" rx="22" fill="${c[0]}" stroke="${c[1]}" stroke-width="4"/>${txt(x, 548, lab[k], S.lang === 'zh' ? 32 : 26)}${txt(x, 682, r.d[k], 124)}</g>`
-          + `<g class="tap" data-act="dn" data-k="${k}">${arrow(758, -1)}${hit(x - 100, 716, 200, 86)}</g>`;
+          + `<g class="tap" data-act="dn" data-k="${k}">${arrow(758, -1)}${hit(x - 100, 802 - tall, 200, tall)}</g>`;
       });
       el.world.innerHTML = s;
     },
@@ -1384,14 +1407,14 @@ const K = {
     intro: () => [['zoomTell']],
     start(r) { r.step = 0; r.lo = 0; r.size = 1000; r.bad = -1; say(this.intro(r.spec)); el.acts.innerHTML = ''; },
     draw(r) {
-      const sp = r.spec, sz = r.size / 10, last = r.step === sp.depth - 1, X0 = 160, U = 128, Y = 690, want = Math.floor((sp.n - r.lo) / sz);
+      const sp = r.spec, sz = r.size / 10, last = r.step === sp.depth - 1, U = Math.min(spread(128, 10.6), 150), X0 = 800 - 5 * U, Y = 690, want = Math.floor((sp.n - r.lo) / sz);
       let s = ground(840) + numCard(String(sp.n), 400) + `<g class="${r.pop ? 'pop' : ''}"><rect x="${X0 - 34}" y="${Y - 14}" width="${U * 10 + 68}" height="28" rx="14" fill="${T.frame}"/>`;
       for (let k = 0; k <= 10; k++) {
         const x = X0 + k * U, v = r.lo + k * sz;
-        s += `<path d="M${x} ${Y - 48}V${Y + 48}" stroke="${T.frame}" stroke-width="${k % 5 ? 8 : 12}" stroke-linecap="round"/>` + (!sp.bare || r.step === 0 || k % 5 === 0 ? txt(x, Y + 112, v, String(v).length > 3 ? 40 : 46) : '');
+        s += `<path d="M${x} ${Y - 48}V${Y + 48}" stroke="${T.frame}" stroke-width="${k % 5 ? 8 : 12}" stroke-linecap="round"/>` + (!sp.bare || r.step === 0 || k % 5 === 0 ? txt(x, Y + 112, v, String(v).length > 3 ? 40 : 46, T.ink).replace('<text ', T.id === 'night' ? '<text ' : '<text stroke="#fff" stroke-width="9" stroke-linejoin="round" paint-order="stroke" ') : '');   // 这一排数字写在天上：夜空用白字，另外三套用深色字垫一圈白边，天深天浅都看得清
       }
       if (!last) for (let k = 0; k < 10; k++) { const x = X0 + k * U, hint = r.reveal && k === want; s += `<g class="tap ${r.bad === k ? 'shake' : ''}" data-act="seg" data-k="${k}"><rect x="${x + 9}" y="${Y - 60}" width="${U - 18}" height="120" rx="26" fill="${hint ? '#FFC233' : k % 2 ? '#DDF4FF' : '#fff'}" fill-opacity="${hint ? 0.8 : 0.6}" stroke="${hint ? '#E39A0B' : '#9EC9F0'}" stroke-width="5"/>${hit(x, Y - 76, U, 210)}</g>`; }
-      else for (let k = 0; k <= 10; k++) { const x = X0 + k * U, v = r.lo + k * sz, on = r.done && v === sp.n, hint = r.reveal && !r.done && v === sp.n; s += `<g class="${r.done ? '' : 'tap'} ${r.bad === k ? 'shake' : ''}" data-act="dotp" data-k="${k}"><circle cx="${x}" cy="${Y}" r="34" fill="${on ? '#2FD3B0' : hint ? '#FFC233' : '#fff'}" stroke="${on ? '#149C80' : hint ? '#E39A0B' : T.frame}" stroke-width="8"/>${hit(x - 60, Y - 70, 120, 200)}</g>`; }
+      else for (let k = 0; k <= 10; k++) { const x = X0 + k * U, v = r.lo + k * sz, on = r.done && v === sp.n, hint = r.reveal && !r.done && v === sp.n; s += `<g class="${r.done ? '' : 'tap'} ${r.bad === k ? 'shake' : ''}" data-act="dotp" data-k="${k}"><circle cx="${x}" cy="${Y}" r="34" fill="${on ? '#2FD3B0' : hint ? '#FFC233' : '#fff'}" stroke="${on ? '#149C80' : hint ? '#E39A0B' : T.frame}" stroke-width="8"/>${hit(x - U / 2, Y - 70, U, 200)}</g>`; }
       el.world.innerHTML = s + '</g>'; r.pop = false;
     },
     act(r, a, k) {
@@ -1439,7 +1462,7 @@ const K = {
     draw(r) {
       const sp = r.spec, sg = sp.op === '+' ? '+' : '−';
       let s = ground(720) + picSvg(sp, 800, 340);
-      if (r.phase === 'op') ['+', '−'].forEach((c, k) => { if (r.out === k) return; const x = 800 + (k ? 190 : -190); s += `<g class="tap" data-act="opc" data-k="${k}"><circle cx="${x}" cy="640" r="98" fill="${T.frame}" opacity=".35" transform="translate(0 10)"/><circle cx="${x}" cy="640" r="98" fill="#fff" stroke="${T.frame}" stroke-width="8"/>${txt(x, 692, c, 156, k ? '#FF6BB5' : '#2FB8D3')}${hit(x - 112, 528, 224, 224)}</g>`; });
+      if (r.phase === 'op') ['+', '−'].forEach((c, k) => { if (r.out === k) return; const x = 800 + (k ? 190 : -190); s += `<g class="tap" data-act="opc" data-k="${k}"><circle cx="${x}" cy="640" r="98" fill="${T.frame}" opacity=".35" transform="translate(0 10)"/><circle cx="${x}" cy="640" r="98" fill="#fff" stroke="${T.frame}" stroke-width="8"/>${txt(x, 692, c, 156, k ? '#E0348C' : '#128AA3')}${hit(x - 112, 528, 224, 224)}</g>`; });
       else s += numCard(`${sp.x} ${sg} ${sp.y} = ${r.done ? sp.ans : '?'}`, 640);
       el.world.innerHTML = s;
     },
@@ -1556,7 +1579,7 @@ const K = {
           else { const x = cx + (j % 5 - 2) * 34 - 12, y = 328 + Math.floor(j / 5) * 34 + (j >= 10 ? 16 : 0); b += `<rect${pop(j)} x="${x}" y="${y}" width="24" height="24" rx="7" fill="${c[0]}" stroke="${c[1]}" stroke-width="4"/>`; }
         }
         if (full && sp.frame) b += k === 1 ? `<rect x="${cx - 156}" y="318" width="312" height="116" rx="18" fill="none" stroke="#FF6BB5" stroke-width="5" stroke-dasharray="12 9"/>` : `<rect x="${cx - 90}" y="318" width="180" height="78" rx="16" fill="none" stroke="#FF6BB5" stroke-width="5" stroke-dasharray="12 9"/>`;
-        if (sub && work) { const lack = n < r.bt[k]; b += `<rect x="${cx - 70}" y="694" width="140" height="62" rx="31" fill="${lack && sp.frame ? '#FFE3F0' : '#EEF0FF'}" stroke="${lack && sp.frame ? '#FF6BB5' : T.frame}" stroke-width="5"/>${txt(cx, 742, '− ' + r.bt[k], 46, lack && sp.frame ? '#E0407F' : '#232A7A')}`; }
+        if (sub && work) { const lack = n < r.bt[k]; b += `<rect x="${cx - 70}" y="694" width="140" height="62" rx="31" fill="${lack && sp.frame ? '#FFE3F0' : '#EEF0FF'}" stroke="${lack && sp.frame ? '#FF6BB5' : T.frame}" stroke-width="5"/>${txt(cx, 742, '− ' + r.bt[k], 46, lack && sp.frame ? '#B81456' : '#232A7A')}`; }
         const can = work && (sub || k > 0);
         s += can ? `<g class="tap ${r.badCol === k ? 'shake' : ''}" data-act="rg" data-k="${k}">${b}${hit(XL[k] + 10, 258, XL[k + 1] - XL[k] - 20, sub ? 430 : 506)}</g>` : `<g class="${r.badCol === k ? 'shake' : ''}">${b}</g>`;
       });
@@ -1602,6 +1625,10 @@ const K = {
 function draw() { if (P && P.r) K[P.r.spec.kind].draw(P.r); }
 
 /* ───────── 一站 ───────── */
+// 玩过、能拿来回头看的站
+const played = () => STATIONS.map((st, i) => ({ i, rec: recOf(i) })).filter((x) => x.rec && x.rec.total && STATIONS[x.i].quick && !STATIONS[x.i].big);
+// 这一站开头回头看哪一站：这一册里到了日子的先来；没有到日子的，就看以前一次答对最少的那一站
+function lookBack(i) { const due = RV.queue(played().filter((x) => BK[x.i] === BK[i] && x.i !== i), today()); return due.length ? due[0].i : weakest(i); }
 function weakest(i) {
   let best = -1, low = 2;
   for (let j = FIRST[i]; j < i; j++) { if (!STATIONS[j].quick || STATIONS[j].big) continue; const rec = recOf(j); if (!rec || !rec.total) continue; const acc = rec.first / rec.total; if (acc < low) { low = acc; best = j; } }   // 没玩过的站不拿来复习
@@ -1618,10 +1645,19 @@ function startStation(i) {
   tok++; show('play'); setBg(true); nextRound();
   wantVoice();
 }
+// 一组复习题，从家长页开始：先出今天弄混的，再出到了日子的，一站一题，最多五题。不算哪一站的星星，只把每一题记回它自己的那一站
+function reviewList() { const day = today(), mixed = [...new Set(S.mist.filter((m) => RV.dayOf(m.d) + dayShift === day && IDX[m.s] != null).map((m) => IDX[m.s]))]; return RV.pick(played(), day, mixed); }
+function startReview() {
+  const list = reviewList(); if (!list.length) return false;
+  A.initAudio(); A.setMusic(S.music);
+  P = { i: list[0], review: true, list, st: STATIONS[list[0]], ri: 0, n: list.length, warm: false, lvl: 1, streak: 0, miss: 0, first: 0, combo: 0, scaf: false, marks: [], s0: S.stars };
+  tok++; el.panel.hidden = true; show('play'); setBg(true); nextRound(); wantVoice();
+  return true;
+}
 // 这一站的第 ri 题。上一题没做完就先出好了，好提前取录音；难度、语言后来变了，就重出
 function specAt(ri) {
   const key = [ri, P.lvl, P.scaf, S.lang].join();
-  if (!P.next || P.next.key !== key) P.next = { key, spec: P.st.gen(P.lvl, ri - (P.warm ? 1 : 0), P.scaf) };
+  if (!P.next || P.next.key !== key) P.next = { key, spec: P.review ? Object.assign(STATIONS[P.list[ri]].quick((recOf(P.list[ri]) && recOf(P.list[ri]).lvl) || 1), { warm: true }) : P.st.gen(P.lvl, ri - (P.warm ? 1 : 0), P.scaf) };
   return P.next.spec;
 }
 // 孩子还在做这一题，先把接下来会念的话取来：这一题里还要问的、答完以后说的、下一题开头说的
@@ -1637,10 +1673,13 @@ function nextRound() {
   tok++; el.world.classList.remove('depart'); setCur(S.lang);
   if (P.ri >= P.n) return finishStation();
   let spec;
-  if (P.warm && P.ri === 0) { const j = weakest(P.i); spec = STATIONS[j].quick((recOf(j) && recOf(j).lvl) || 1); spec.warm = true; }
+  let src = null;
+  if (P.review) { src = P.list[P.ri]; spec = specAt(P.ri); }
+  else if (P.warm && P.ri === 0) { src = lookBack(P.i); spec = STATIONS[src].quick((recOf(src) && recOf(src).lvl) || 1); spec.warm = true; if (src === P.i) src = null; }
   else spec = specAt(P.ri);
   P.next = null;
-  P.r = { spec, tries: 0, t0: performance.now(), mood: 'smile' };
+  const now = performance.now();
+  P.r = { spec, tries: 0, t0: now, born: now - lastTap < HOLD ? now : -1e9, mood: 'smile' }; if (src != null) P.r.src = src;
   el.dots.innerHTML = Array(P.n).fill(0).map((_, k) => `<i class="${k < P.ri ? 'done' : k === P.ri ? 'now' : ''}"></i>`).join('');
   el.acts.innerHTML = ''; refreshTop();
   K[spec.kind].start(P.r); if (!P.r.ask) P.r.ask = lastSay; draw(); ahead();
@@ -1649,9 +1688,18 @@ function nextRound() {
 }
 function finishStation() {
   tok++;
-  const rec = recOf(P.i); rec.lvl = P.lvl;
   const q = P.n, stars = P.first >= q - 1 ? 3 : P.first >= Math.ceil(q / 2) ? 2 : 1, green = P.first >= Math.ceil(q * 2 / 3);
+  if (P.review) {   // 一组复习题做完了：不动哪一站的星星和难度，告诉孩子还有没有等着看的
+    save(); res = { review: true, n: q, first: P.first, stars, green: true, last: true, gain: S.stars - P.s0, marks: P.marks.slice(), left: RV.queue(played(), today()).length };
+    A.sfx('win'); A.hush(); drawResult(); show('result');
+    later(() => { if (S.voice && el.garage.hidden) resSay(); }, 1100);
+    return;
+  }
+  const rec = recOf(P.i), day = today(), log = dayLog(); rec.lvl = P.lvl;
   rec.best = Math.max(rec.best || 0, stars);
+  if (!log.done.includes(sid(P.i))) log.done.push(sid(P.i));
+  // 排复习的日子：第一次到站，明天回头看；以后再玩，到了日子的算一次回头看，没亮绿灯的明天再来
+  if (P.st.quick && !P.st.big) { if (!rec.rv) rec.rv = RV.begin(day, !green); else if (!RV.attempt(rec.rv, day, green) && !green) RV.slip(rec.rv, day); }
   markOpen(); save();   // 下一站开了
   const last = P.i === LASTI[P.i];   // 这一册的最后一站
   res = { i: P.i, n: q, first: P.first, stars, green, last, gain: S.stars - P.s0, marks: P.marks.slice() };
@@ -1660,23 +1708,25 @@ function finishStation() {
 }
 // 到站页：六岁的孩子还认不得几个字，所以星星、小乘客、信号灯都是图，按钮带图标，下一步该点哪个有小手指着，还念出来。
 let res = null;   // 刚开完的那一站。从这里去看小伙伴，回来还要照着重画
-const resText = () => t(res.last && res.green ? 'done' : res.green ? 'resGreen' : 'resAgain');
-const resSay = () => A.speak(t('resTitle') + (S.lang === 'zh' ? '' : ' ') + resText(), S.lang);
+const resText = () => t(res.review ? (res.left ? 'revLeft' : 'revDone') : res.last && res.green ? 'done' : res.green ? 'resGreen' : 'resAgain');
+const resHead = () => t(res.review ? 'revTitle' : 'resTitle');
+const resSay = () => A.speak(resHead() + (S.lang === 'zh' ? '' : ' ') + resText(), S.lang);
 function drawResult() {
-  const { i, n, first, stars, green, last, gain, marks } = res, best = last && green ? 'home' : green ? 'next' : 'again';   // 黄色的大按钮，和念的话对得上
-  const btn = (k, icon, label) => `<button class="act ${k === best ? 'go call' : 'soft'}" id="r-${k}" data-tip="${{ next: 'next', again: 'replay', home: 'home' }[k]}">${icon}<span>${label}</span>${k === best ? `<svg class="hand" viewBox="0 0 70 70"><g class="tapme">${HAND}</g></svg>` : ''}</button>`;
+  const { i, n, first, stars, green, last, gain, marks, review, left } = res, best = review ? (left ? 'again' : 'home') : last && green ? 'home' : green ? 'next' : 'again';   // 黄色的大按钮，和念的话对得上
+  const btn = (k, icon, label) => `<button class="act ${k === best ? 'go call' : 'soft'}" id="r-${k}" data-tip="${{ next: 'next', again: review ? 'revAgain' : 'replay', home: 'home' }[k]}">${icon}<span>${label}</span>${k === best ? `<svg class="hand" viewBox="0 0 70 70"><g class="tapme">${HAND}</g></svg>` : ''}</button>`;
   const goPic = `<svg class="ico long" viewBox="0 0 62 24"><path d="M3 12h20M16 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/><rect x="32" y="1.5" width="28" height="21" rx="7" fill="#232A7A"/><text x="46" y="17.5" text-anchor="middle" font-family="${NUM}" font-size="16" font-weight="800" fill="#fff">${last ? '' : numIn(i + 1)}</text></svg>`;
   const lamp = (y, c, on) => `${on ? `<circle class="tw" cx="32" cy="${y}" r="27" fill="${c}" fill-opacity=".35"/>` : ''}<circle cx="32" cy="${y}" r="16" fill="${on ? c : '#59609E'}"/>${on ? `<circle cx="26" cy="${y - 6}" r="4.5" fill="#fff" opacity=".8"/>` : ''}`;
   el.result.innerHTML = `<div class="card res"><div class="top">
       <button class="rpet" id="r-pet" data-tip="house" aria-label="${t('garage')}">${petSvg({ mood: 'happy' })}${petWants() ? `<i class="want">${S.pet ? '★' : '?'}</i>` : ''}<b class="gain" data-tip="won">★ +${gain}</b></button>
-      <div class="rmain"><h2>${t('resTitle')}</h2>
+      <div class="rmain"><h2>${resHead()}</h2>
         <div class="bigstars" data-tip="got${stars}">${[0, 1, 2].map((k) => `<svg class="${k < stars ? 'pop' : ''}" style="animation-delay:${0.15 + k * 0.2}s" viewBox="0 0 100 100">${star(50, 52, 44, k < stars ? '#FFC233' : '#DADFF5')}</svg>`).join('')}</div>
         <div class="marks">${marks.map((ok, k) => `<svg class="${ok ? '' : 'off'}" data-tip="${ok ? 'mark' : 'markOff'}" viewBox="-54 -62 108 124">${blob(0, 0, 44, k, { feet: true })}</svg>`).join('')}</div>
         <p class="small dim">${t('resStars', { a: first, b: n })}</p></div></div>
-    <div class="rmsg"><svg class="light" data-tip="${green ? 'green' : 'yellow'}" viewBox="0 0 64 104"><rect x="8" y="4" width="48" height="96" rx="24" fill="#232A7A"/>${lamp(30, '#FFC233', !green)}${lamp(74, '#3BE08F', green)}</svg><p>${resText()}</p><button class="ic" id="r-say" data-tip="say" aria-label="${t('pSay')}">${$('#b-say').innerHTML}</button></div>
-    <div class="row">${last ? '' : btn('next', goPic, t('next'))}${btn('again', I_REDO, t('again'))}${btn('home', I_HOME, t('back'))}</div></div>`;
+    <div class="rmsg">${review ? '' : `<svg class="light" data-tip="${green ? 'green' : 'yellow'}" viewBox="0 0 64 104"><rect x="8" y="4" width="48" height="96" rx="24" fill="#232A7A"/>${lamp(30, '#FFC233', !green)}${lamp(74, '#3BE08F', green)}</svg>`}<p>${resText()}</p><button class="ic" id="r-say" data-tip="say" aria-label="${t('pSay')}">${$('#b-say').innerHTML}</button></div>
+    <div class="row">${last ? '' : btn('next', goPic, t('next'))}${review && !left ? '' : btn('again', I_REDO, t(review ? 'revAgain' : 'again'))}${btn('home', I_HOME, t('back'))}</div></div>`;
   if (!last) $('#r-next').onclick = () => startRide(i + 1);
-  $('#r-again').onclick = () => startStation(i); $('#r-home').onclick = goHome; $('#r-pet').onclick = openHouse;
+  if (!review) $('#r-again').onclick = () => startStation(i); else if (left) $('#r-again').onclick = startReview;
+  $('#r-home').onclick = goHome; $('#r-pet').onclick = openHouse;
   $('#r-say').onclick = () => { A.initAudio(); resSay(); };
 }
 
@@ -1782,7 +1832,7 @@ let homeCh = 0, mapBook = 0;   // 首页正放着第几段，线路图正翻在�
 function goHome(pg) {
   tok++; P = null; stopRide(); A.hush(); el.world.classList.remove('depart', 'arrive'); show('home'); setBg(false); el.fx.innerHTML = ''; el.steam.style.visibility = '';
   el.world.innerHTML = station(600) + `<g class="hover">${placeTrain(7, { maxScale: 0.62, x: 330, mood: 'smile' })}</g>` + `<g class="tap" data-act="buddy"><g transform="translate(176 552) scale(.84)"><g class="breathe">${petPic()}</g></g>` +
-    (petWants() ? `<g transform="translate(276 400)"><g class="bob"><path d="M0 -40C30 -40 48 -22 48 2S30 42 0 42C-8 42 -16 41 -22 38L-46 50L-40 24C-46 17 -48 9 -48 2C-48 -22 -30 -40 0 -40z" fill="#fff" stroke="#A9B2EA" stroke-width="5" stroke-linejoin="round"/>${S.pet ? star(0, 2, 24) : `<text x="0" y="20" text-anchor="middle" font-family="${NUM}" font-size="54" font-weight="800" fill="#FF6BB5">?</text>`}</g></g>` : '') + `${hit(56, 370, 270, 290)}</g>`;
+    (petWants() ? `<g transform="translate(276 400)"><g class="bob"><path d="M0 -40C30 -40 48 -22 48 2S30 42 0 42C-8 42 -16 41 -22 38L-46 50L-40 24C-46 17 -48 9 -48 2C-48 -22 -30 -40 0 -40z" fill="#fff" stroke="#A9B2EA" stroke-width="5" stroke-linejoin="round"/>${S.pet ? star(0, 2, 24) : `<text x="0" y="20" text-anchor="middle" font-family="${NUM}" font-size="54" font-weight="800" fill="#B01560">?</text>`}</g></g>` : '') + `${hit(56, 370, 270, 290)}</g>`;
   const names = STR[S.lang].names, ch = chapters(), cur0 = curOf(curBook());
   // 没说看哪一段，就打开下一个要去的站在的那一段。换语言、换皮肤、从小伙伴的家回来（'keep'），留在原来那一段
   const ci = typeof pg === 'number' ? Math.max(0, Math.min(ch.length - 1, pg)) : pg === 'keep' ? Math.min(homeCh, ch.length - 1) : Math.max(0, ch.findIndex((c) => c.idx.includes(cur0))), c = ch[ci]; homeCh = ci;
@@ -1791,7 +1841,7 @@ function goHome(pg) {
   el.home.innerHTML = `<h1>${t('title')}</h1>
     <button id="h-go" class="act go huge" data-i="${cur}"><span>${t('goTo', { name: names[cur] })}</span></button>
     <div class="chapnav"><button class="pg prev" data-tip="pgPrev" aria-label="${t('pgPrev')}" ${ci === 0 ? 'disabled' : ''}>‹</button>
-      <div class="chap"><div class="chead"><b class="cnum">${c.no}</b><em style="font-size:calc(${Math.min(2.7, 32 / [...c.name].reduce((w, ch) => w + (ch >= '\u2e80' ? 1 : 0.52), 0)).toFixed(2)} * var(--cq))">${c.name}</em>${STR[S.lang].books.length > 1 ? `<span class="cbook">${STR[S.lang].books[c.book]}</span>` : ''}<span class="cprog">★ ${c.stars}/${c.tot}</span></div><div class="tiles${c.idx.length > 8 ? ' many' : ''}">${c.idx.map(btn).join('')}</div></div>
+      <div class="chap${c.idx.length > 5 ? ' two' : ''}"><div class="chead"><b class="cnum">${c.no}</b><em style="font-size:calc(${Math.min(2.7, 32 / [...c.name].reduce((w, ch) => w + (ch >= '\u2e80' ? 1 : 0.52), 0)).toFixed(2)} * var(--cq))">${c.name}</em>${STR[S.lang].books.length > 1 ? `<span class="cbook">${STR[S.lang].books[c.book]}</span>` : ''}<span class="cprog">★ ${c.stars}/${c.tot}</span></div><div class="tiles${c.idx.length > 8 ? ' many' : ''}">${c.idx.map(btn).join('')}</div></div>
       <button class="pg next" data-tip="pgNext" aria-label="${t('pgNext')}" ${ci === ch.length - 1 ? 'disabled' : ''}>›</button></div>
     <button id="h-map" class="act soft" data-tip="map">${I_MAP}<span>${t('map')}</span></button>
     <div class="homebtns"><button id="h-garage" class="act soft withpet" data-tip="house">${petSvg()}<span>${t('garage')}</span></button><button id="h-parents" class="act soft small" data-tip="parents"><span>${t('parents')}</span></button></div>`;
@@ -1899,8 +1949,16 @@ function openPanel() {
   const names = STR[S.lang].names, books = STR[S.lang].books, two = books.length > 1;   // 不止一册的时候，每一册前面写册名；站名会重（两册都有“第一大站”），错题前面也写
   const rows = STATIONS.map((st, i) => { const r = recOf(i); return (two && i === FIRST[i] ? `<tr class="bk"><th colspan="4">${books[BK[i]]}</th></tr>` : '') + `<tr><td>${numIn(i)}　${names[i]}</td>` + (r && r.total ? `<td>${t('times', { n: r.plays })}</td><td>${r.first} / ${r.total}</td><td>${STR[S.lang].lvl[r.lvl || 1]}</td>` : `<td colspan="3" class="dim">${t('pNone')}</td>`) + `</tr>`; }).join('');
   const mist = S.mist.length ? S.mist.filter((m) => IDX[m.s] != null).slice(0, 12).map((m) => `<li>${two ? `<span class="dim">${books[BK[IDX[m.s]]]}</span>　` : ''}${names[IDX[m.s]]}：${m.q}　→　${m.a}</li>`).join('') : `<li class="dim">${t('pMistNone')}</li>`;
+  // 先说今天：孩子今天自己做到了什么，刚弄混了哪几题，再给一个马上能开始的复习
+  const day = today(), log = S.day && S.day.d === day ? S.day : null, any = played().length > 0, due = RV.queue(played(), day).length;
+  const mixed = S.mist.filter((m) => IDX[m.s] != null && RV.dayOf(m.d) + dayShift === day).slice(0, 3), gone = S.day ? day - S.day.d : 0;
+  const todayHtml = `<div class="today"><h3>${t('pToday')}</h3>` + (log && log.q
+    ? `<p>${t('pTodayQ', { a: log.f, b: log.q })}</p>` + (log.done.filter((id) => IDX[id] != null).length ? `<p>${t('pTodayDone', { list: log.done.filter((id) => IDX[id] != null).map((id) => names[IDX[id]]).join(S.lang === 'zh' ? '、' : ', ') })}</p>` : '') + (log.rq ? `<p>${t('pTodayRev', { a: log.rf, b: log.rq })}</p>` : '')
+      + (mixed.length ? `<p>${t('pTodayMix')}</p><ul>${mixed.map((m) => `<li>${names[IDX[m.s]]}：${m.q}　→　${m.a}</li>`).join('')}</ul>` : '')
+    : `<p class="dim">${any || S.day ? t('pTodayNone') + (gone > 0 ? (S.lang === 'zh' ? '' : ' ') + t(gone === 1 ? 'pLast1' : 'pLast', { n: gone }) : '') : t('pNever')}</p>`)
+    + `<div class="rev"><p class="small">${!any ? t('pRevEmpty') : (due ? t('pRevDue', { n: due }) : t('pRevNone')) + (mixed.length ? (S.lang === 'zh' ? '' : ' ') + t('pRevMix') : '')}</p>${any ? `<button class="act go" id="p-review" data-tip="pRevGo"><span>${t('pRevGo', { n: reviewList().length })}</span></button>` : ''}</div></div>`;
   const tog = (id, tip, label, on) => `<button class="tog" id="${id}" data-tip="${tip}">${label}：<b>${on ? t('on') : t('off')}</b></button>`;
-  el.panel.innerHTML = `<div class="card wide scroll"><div class="body"><h2>${t('pTitle')}</h2><p class="small">${t('pIntro')}</p>
+  el.panel.innerHTML = `<div class="card wide scroll"><div class="body"><h2>${t('pTitle')}</h2>${todayHtml}<p class="small">${t('pIntro')}</p>
     <div class="togs">${tog('p-say', 'pSay', t('pSay'), S.voice)}${tog('p-music', 'music', t('pMusic'), S.music)}${tog('p-unlock', 'pUnlock', t('pUnlock'), S.unlockAll)}</div>
     <table><tr><th>${t('pSt')}</th><th>${t('pPlays')}</th><th>${t('pFirst')}</th><th>${t('pLvl')}</th></tr>${rows}</table>
     <h3>${t('pMist')}</h3><ul>${mist}</ul>
@@ -1909,6 +1967,7 @@ function openPanel() {
   $('#p-say').onclick = () => { S.voice = !S.voice; if (!S.voice) A.hush(); save(); wantVoice(); openPanel(); };
   $('#p-music').onclick = () => { S.music = !S.music; A.initAudio(); A.setMusic(S.music); save(); refreshTop(); openPanel(); };
   $('#p-unlock').onclick = () => { S.unlockAll = !S.unlockAll; save(); openPanel(); };
+  if ($('#p-review')) $('#p-review').onclick = startReview;
   // 清空进度：先问一遍。默认停在“保留进度”上；按 Esc、点到外面、点“保留进度”都什么也不删，只有点“清空”才清
   $('#p-reset').onclick = () => {
     const box = document.createElement('div'); box.className = 'confirm'; box.tabIndex = -1; box.setAttribute('role', 'alertdialog');
@@ -2023,4 +2082,4 @@ $('#b-skin').onclick = () => {
 $('#b-music').onclick = () => { S.music = !S.music; save(); A.initAudio(); A.setMusic(S.music); refreshTop(); };
 document.documentElement.lang = S.lang === 'zh' ? 'zh-CN' : 'en';
 goHome(); wantVoice();
-window.__game = { nextRound, startStation, state: () => ({ P, S, screen }), express, startRide, ride: () => rideCtl && { kind: rideCtl.kind, d: rideCtl.debug() }, voiceMissing: A.missing, clipCount: A.clipCount, lastText: () => lastText, tipOf, talking: A.talking };
+window.__game = { nextRound, startStation, startReview, finishStation, shiftDay: (n) => { dayShift += n; }, today,  state: () => ({ P, S, screen }), express, startRide, ride: () => rideCtl && { kind: rideCtl.kind, d: rideCtl.debug() }, voiceMissing: A.missing, clipCount: A.clipCount, lastText: () => lastText, tipOf, talking: A.talking };
