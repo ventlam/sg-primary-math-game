@@ -247,6 +247,17 @@ test('到了第三档，“比多少”的三站也还有动手的题', () => {
   for (const [id, n] of [['1B11-1', 2], ['1B11-2', 2], ['1B11-4', 2]]) { const st = STATIONS.find((x) => x.id === id), k = Array.from({ length: st.rounds }, (_, ri) => st.gen(3, ri, false).kind); assert.equal(k.filter((x) => x === 'match').length, n, `${id} 第三档：${k}`); }
 });
 
+// 几组一样多、平分、分组：先动手的题（direct 是 false），答错两题降了一档（scaf）以后，也还是先动手
+test('答错两题降了档，原来先动手的题不会变成直接选答案', () => {
+  let n = 0;
+  for (const st of STATIONS) for (const lvl of [1, 2, 3]) for (let ri = 0; ri < st.rounds; ri++) {
+    const asks = (scaf) => new Set(Array.from({ length: 30 }, () => { const sp = st.gen(lvl, ri, scaf); return ['eq', 'share', 'grp'].includes(sp.kind) ? sp.kind + (sp.direct ? ' 直接问' : ' 先动手') : ''; }));
+    const plain = asks(false); if ([...plain].some((x) => / 先动手$/.test(x))) n++;
+    assert.deepEqual([...asks(true)].sort(), [...plain].sort(), `${st.id} 第 ${lvl} 档 第 ${ri + 1} 题`);
+  }
+  assert.ok(n >= 18, `先动手的题只找到 ${n} 处`);
+});
+
 STATIONS.forEach((st, si) => {
   test(`第 ${si + 1} 站：三档难度出的题都对`, () => {
     // 认钱的几站，中文出人民币，英文出美元，两种都查

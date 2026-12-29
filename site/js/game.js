@@ -75,7 +75,15 @@ function promptText(key, vars) {
   lastSay = [key, vars];
   const text = Array.isArray(key) ? key.map(([k, v]) => t(k, v)).join(S.lang === 'zh' ? '' : ' ') : t(key, vars); lastText = text;
   if (S.lang === 'zh') el.ptext.innerHTML = A.sentences(text).map((x) => `<span>${x}</span>`).join(''); else el.ptext.textContent = text;
+  clearTimeout(backT); backT = setTimeout(backToAsk, Math.max(2500, 1500 + text.length * (S.lang === 'zh' ? 200 : 70)));
   return text;
+}
+// 提示（“再想一想”）只写一会儿：够看完一遍、声音也念完了，就换回这一题问的那一句，不出声。有的题只写在这一句里，一直留着提示，孩子就不知道问的是什么了
+let backT = 0;
+function backToAsk(waited = 0) {
+  const r = screen === 'play' && P && P.r; if (!r || r.done || !r.ask || lastSay === r.ask) return;
+  if (A.talking() && waited < 40) { backT = setTimeout(backToAsk, 300, waited + 1); return; }   // 最多再等 12 秒：有的浏览器念完了也一直说自己在念
+  reAsk(r);
 }
 function say(key, vars, quiet) {
   clearTimeout(tipT); const text = promptText(key, vars);
@@ -83,10 +91,14 @@ function say(key, vars, quiet) {
   if (S.voice && !quiet) A.speak(text, S.lang);
 }
 // 这一题现在问的是哪一句（P.r.ask）：开头的那一句，换到下一步时的那一句。别的都算提示。
-// 答对的那一刻，上面要是还留着提示（“再数一数”），就换回问的那一句，声音也停，免得和下面的“就是这样”一起出现
+// 提示说完就换回问的那一句（backToAsk），小喇叭念的也一直是问的那一句。
+// 答对的那一刻，上面要是还留着提示（“再数一数”），马上换回来，声音也停，免得和下面的“就是这样”一起出现
 function ask(key, vars) { say(key, vars); if (P && P.r) P.r.ask = lastSay; }
 let relang = false;   // 正在换语言：按钮重画一遍，问的还是原来那一句
-function calmPrompt(r) { A.hush(); if (r.ask && lastSay !== r.ask) promptText(r.ask[0], r.ask[1]); }
+function reAsk(r) { if (r.ask && lastSay !== r.ask) { promptText(r.ask[0], r.ask[1]); r.ask = lastSay; } }
+function calmPrompt(r) { A.hush(); reAsk(r); }
+// 还没做完，刚做对了一步：上面要是还留着提示，就撤掉。没有提示的时候不去打断正在念的题
+const unhint = (r) => { if (r.ask && lastSay !== r.ask) calmPrompt(r); };
 function toast(text) { el.toast.textContent = text; el.toast.classList.remove('on'); void el.toast.offsetWidth; el.toast.classList.add('on'); }
 function refreshTop() {
   el.stars.textContent = '★ ' + S.stars;
@@ -547,7 +559,7 @@ const K = {
         const np = r.pos + d; A.sfx(d === 10 ? 'hop10' : 'hop');
         if (np > r.spec.b) { r.busy = true; this.move(r, Math.min(np, (r.spec.max || 40) + 1)); miss(np); say('hopOver'); later(() => { r.busy = false; this.move(r, r.pos); }, 650); return; }
         r.hist.push(d); r.pos = np; r.hops++; this.move(r, r.pos); this.note(r);
-        if (r.pos === r.spec.b) { later(() => win(), 450); return; }
+        if (r.pos === r.spec.b) { r.busy = true; later(() => win(), 450); return; }   // 到站了，等车停稳再算答对：这中间再点大步小步、退回、重来都不算
         if (r.spec.fuel && r.hops >= r.spec.fuel) { r.busy = true; miss(r.pos); say('hopOut'); later(() => { r.busy = false; r.pos = r.spec.a; r.hops = 0; r.hist = []; this.move(r, r.pos); this.note(r); }, 900); }
       };
       const arc = (w, d) => `<svg class="pic" viewBox="0 0 110 60"><path d="M${55 - w} 48Q55 ${48 - w * 1.5} ${55 + w} 48" fill="none" stroke="#2FB8D3" stroke-width="8" stroke-linecap="round" stroke-dasharray="${d}"/><circle cx="${55 - w}" cy="50" r="8" fill="#232A7A"/><circle cx="${55 + w}" cy="50" r="8" fill="#FFC233" stroke="#232A7A" stroke-width="3"/></svg>`;
@@ -655,7 +667,7 @@ const K = {
       r.on.push(k); r.popFrom = r.aboard; r.aboard += r.spec.g[k]; A.sfx('board');
       if (r.on.length === 2) {
         if (r.aboard % 10 === 0) { A.sfx('ten'); toast(t('threeTen')); S.stars++; refreshTop(); ask('threeLast'); }
-        else { r.tries++; say('threeNo'); }
+        else { r.tries++; ask('threeNo'); }
       } else if (r.on.length === 3) { r.phase = 'ask'; r.t0 = performance.now(); say('threeAsk'); choiceButtons(r.spec.opts, answer); }
       draw();
     },
@@ -864,7 +876,7 @@ const K = {
     start(r) { r.cur = 0; r.hist = []; r.phase = 'move'; say(this.intro(r.spec)); this.ui(r); },
     ui(r) {
       if (r.phase !== 'move') return; const sp = r.spec;
-      const go = (d) => () => { if (r.done) return; if (r.cur + d >= sp.max) { A.sfx('wrong'); if (r.cur > sp.v) say('fillMore'); return; } r.hist.push(r.cur); r.cur += d; A.sfx('board'); draw(); };
+      const go = (d) => () => { if (r.done) return; if (r.cur + d >= sp.max) { A.sfx('wrong'); if (r.cur > sp.v) say('sandMore'); return; } r.hist.push(r.cur); r.cur += d; A.sfx('board'); draw(); };
       zoneButtons(sp.adds.map((d) => ({ big: '+' + d, label: uw(sp.u), tip: 'add' + d + sp.u, cls: 'one', fn: go(d) })), [
         ...undoTools(() => { if (r.done || !r.hist.length) return; r.cur = r.hist.pop(); A.sfx('tap'); draw(); }, () => { if (r.done) return; r.cur = 0; r.hist = []; A.sfx('tap'); draw(); }),
         { label: t('okBtn'), tip: 'okDone', icon: I_GO, cls: 'go', fn: () => {
@@ -873,7 +885,7 @@ const K = {
           miss(r.cur); if (r.tries >= 2) r.reveal = true;
           // 错到第三次，替孩子加好，改成问秤上有多重，免得卡在这里
           if (r.tries >= 3) { r.cur = sp.v; r.phase = 'ask'; r.t0 = performance.now(); say([['fillHelp'], [sp.u === 'g' ? 'scaleG' : 'scaleKg']]); choiceButtons(sp.opts, pickAns); draw(); return; }
-          say(r.cur < sp.v ? 'fillLess' : 'fillMore'); draw();
+          say(r.cur < sp.v ? 'sandLess' : 'sandMore'); draw();
         } },
       ]);
       syncTools(r);
@@ -1314,7 +1326,7 @@ const K = {
   graph: {
     intro: (sp) => [[sp.build ? 'graphTell' : GRAPH_ASK[sp.ask]]],
     start(r) { const sp = r.spec; r.put = []; r.phase = sp.build ? 'build' : 'ask'; say(this.intro(sp)); el.acts.innerHTML = ''; if (!sp.build && sp.opts) choiceButtons(sp.opts, pickAns); },
-    toAsk(r) { const sp = r.spec; r.phase = 'ask'; r.t0 = performance.now(); say(GRAPH_ASK[sp.ask]); if (sp.opts) choiceButtons(sp.opts, pickAns); },
+    toAsk(r) { const sp = r.spec; r.phase = 'ask'; r.t0 = performance.now(); ask(GRAPH_ASK[sp.ask]); if (sp.opts) choiceButtons(sp.opts, pickAns); },
     draw(r) {
       const sp = r.spec, K = sp.c.length, CW = 150, CH = 72, BY = 660, gx = sp.build ? 880 : 800 - K * CW / 2, top = BY - 6 * CH - 30, ask = r.phase === 'ask';
       const cnt = sp.c.map((n, k) => (ask ? n : r.put.filter((j) => sp.pile[j] === k).length));
@@ -1633,8 +1645,10 @@ const K = {
     intro: (sp) => [[sp.op === '+' ? 'colAdd' : 'colSub']],
     start(r) {
       const sp = r.spec; r.top = dg3(sp.a); r.bt = dg3(sp.b); r.exp = dg3(sp.ans); r.out = [null, null, null]; r.cry = [0, 0, 0]; r.lent = [0, 0]; r.c = 2; r.ct = 0; r.pend = -1; r.badKey = -1; r.badCry = -1; r.hold = 0;
-      el.acts.innerHTML = ''; const more = this.enter(r); say(more ? [...this.intro(sp), [more]] : this.intro(sp));
+      el.acts.innerHTML = ''; const more = this.enter(r); say(more ? [...this.intro(sp), [more]] : this.intro(sp)); if (more) this.asks(r);
     },
+    // 这一题问的一直是“从个位算起”：替孩子借好的那一句、叫孩子点小格子的那一句，做完那一步就不留了
+    asks(r) { r.ask = [this.intro(r.spec), undefined]; },
     // 走到一位上。减法第一档：这一位不够减，游戏先替孩子借好，返回要念的那句话
     enter(r) { const sp = r.spec, c = r.c; if (sp.op !== '-' || sp.help !== 'auto' || r.top[c] >= r.bt[c]) return null; return this.borrow(r) ? 'colBorZ' : c === 2 ? 'colBor1' : 'colBor2'; },
     // 给正在算的这一位借一个。左边是 0，就先从更左边借（返回 true）
@@ -1645,14 +1659,15 @@ const K = {
       const sp = r.spec, c = r.c; r.out[c] = r.exp[c]; r.badKey = -1; r.ct = 0;
       if (sp.op === '-') { if (r.top[c] < r.bt[c]) this.borrow(r); }   // 心里借过了
       else if (c > 0 && cin3(sp.a, sp.b, c - 1) && !r.cry[c - 1]) {
-        if (sp.help === 'tap' && !helped) { r.pend = c - 1; say(c === 2 ? 'colCarryTap1' : 'colCarryTap2'); draw(); return; }
-        r.cry[c - 1] = 1; if (sp.help === 'auto' && !helped) say(c === 2 ? 'colCarry1' : 'colCarry2');
+        if (sp.help === 'tap' && !helped) { r.pend = c - 1; ask(c === 2 ? 'colCarryTap1' : 'colCarryTap2'); draw(); return; }
+        r.cry[c - 1] = 1; if (sp.help === 'auto' && !helped) { say(c === 2 ? 'colCarry1' : 'colCarry2'); return this.next(r, helped, true); }
       }
-      this.next(r, helped);
+      this.next(r, helped, helped);
     },
-    next(r, helped) {
+    // told：刚说了一句这一步的话（“向十位进一”“我帮你写上了”），让它说完
+    next(r, helped, told) {
       r.c--; if (r.c < 0 || !r.exp.slice(0, r.c + 1).some((d) => d > 0)) { r.c = -1; return win(); }   // 前面几位都是 0，就不用写了
-      const more = this.enter(r); if (more) say(helped ? [['colHelp'], [more]] : more); draw();
+      const more = this.enter(r); if (more) say(helped ? [['colHelp'], [more]] : more); else if (!told) unhint(r); draw();
     },
     act(r, a, k) {
       if (r.done) return; const sp = r.spec, c = r.c, sub = sp.op === '-', now = performance.now();
@@ -1661,15 +1676,15 @@ const K = {
         if (k === c - 2 && cin3(sp.a, sp.b, k)) return say(r.pend === 1 ? 'colCarryTap1' : 'colAdd');   // 百位的那一格点早了：要进，还没轮到
         if (r.pend !== k && !(k === c - 1 && cin3(sp.a, sp.b, k))) { r.badCry = k; miss(); say('colNoCarry'); draw(); return; }   // 等着点的那一格；或者这一位还没写，先把进位点上
         r.cry[k] = 1; r.badCry = -1; r.hold = now; A.sfx('board');
-        if (r.pend === k) { r.pend = -1; return this.next(r); }
-        return draw();
+        if (r.pend === k) { r.pend = -1; this.asks(r); return this.next(r); }
+        unhint(r); return draw();
       }
       if (a === 'bor') {   // 减法：点左边的数，借一个给右边
         if (!sub || sp.help === 'auto' || now - r.hold < HOLD) return;
         const da = dg3(sp.a), db = dg3(sp.b), bu = da[2] < db[2], want = [da[1] - bu < db[1] ? 1 : 0, bu ? 1 : 0];   // 百位、十位各要借出去几次
         if (r.lent[k] >= want[k] || r.out[k + 1] != null) { miss(); say(r.top[c] < r.bt[c] ? 'colBorTap1' : 'colNoNeed'); return draw(); }
         if (r.top[k] === 0) return say('colZero');
-        r.top[k]--; r.top[k + 1] += 10; r.lent[k]++; r.hold = now; A.sfx('board'); return draw();
+        r.top[k]--; r.top[k + 1] += 10; r.lent[k]++; r.hold = now; A.sfx('board'); unhint(r); return draw();
       }
       if (a !== 'key' || k < 0 || c < 0 || twice(r, k)) return;
       if (r.pend >= 0) return say(r.pend === 1 ? 'colCarryTap1' : 'colCarryTap2');
@@ -2217,7 +2232,7 @@ const endDrag = (e, ok) => {
 };
 window.addEventListener('pointerup', (e) => endDrag(e, true)); window.addEventListener('pointercancel', (e) => endDrag(e, false));
 $('#b-home').onclick = goHome;
-$('#b-say').onclick = () => { A.initAudio(); const sp = screen === 'play' && P && P.r && !P.r.done && P.r.spec; if (lastSay) A.speak((sp && sp.story ? K.bar.tale(sp) + (S.lang === 'zh' ? '' : ' ') : '') + lastText, S.lang); };   // 带着一件事的题：喇叭把那件事也再念一遍
+$('#b-say').onclick = () => { A.initAudio(); const sp = screen === 'play' && P && P.r && !P.r.done && P.r.spec; if (sp) reAsk(P.r); if (lastSay) A.speak((sp && sp.story ? K.bar.tale(sp) + (S.lang === 'zh' ? '' : ' ') : '') + lastText, S.lang); };   // 带着一件事的题：喇叭把那件事也再念一遍
 $('#b-express').onclick = express;
 $('#b-lang').onclick = () => {
   S.lang = S.lang === 'zh' ? 'en' : 'zh'; save(); wantVoice(); document.documentElement.lang = S.lang === 'zh' ? 'zh-CN' : 'en';

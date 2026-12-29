@@ -1,6 +1,6 @@
 // 照设计规范（docs/design-spec.md）修的几处，用真的鼠标或手指走一遍：
 // 清空进度先确认；谁上车，坐下的就是谁；一节车厢坐满，窗一起亮一下、不挡着下一位上车。
-// “答对后撤掉旧提示”在 tools/play.mjs kids 里查（每一站都查）。
+// 答错以后题目还在、提示说得对、做完一步旧提示就撤。“答对后撤掉旧提示”在 tools/play.mjs kids 里查（每一站都查）。
 // 用法：node tools/spec.mjs [touch]　touch 是竖着拿的手机，画面转了四分之一圈
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
 import chromium from '@sparticuz/chromium'; import { chromium as pw } from 'playwright-core';
@@ -174,6 +174,50 @@ const glows = () => page.evaluate(() => [...document.querySelectorAll('#world .w
     return { n: seen.size, bad };
   });
   check(`做到一半换成英文，画面、按钮、题目条里都没有留着中文（${got.n} 种题）`, got.n > 60 && !got.bad.length, `${got.bad.length} 种：${got.bad.slice(0, 5).join('；')}`);
+}
+
+/* ───────── 六、答错以后：题目还在，提示说得对，做完一步旧提示就撤 ───────── */
+{
+  await open(base); const last = () => page.evaluate(() => window.__game.lastText()), P = (f) => page.evaluate(`(() => { const r = window.__game.state().P.r, sp = r.spec; return ${f}; })()`);
+  const until = async (text, ms = 9000) => { const t0 = Date.now(); while (Date.now() - t0 < ms && (await last()) !== text) await page.waitForTimeout(100); return last(); };   // 声音念完了才换，所以等到换了为止
+  // 问的那一句是什么：一出题就记下来。点错一个选项，提示说完，上面要换回这一句；提示还在的时候按小喇叭，念的也是这一句
+  const wrong = async () => { const v = await P('sp.opts.findIndex((x) => x !== sp.ans)'), a = await P(`sp.kind === 'tunnel' ? 'tun' : 'fish'`); await tap(`#world [data-act="${a}"][data-k="${v}"]`, 80); };
+  for (const [id, kind] of [['1B12-3', 'tunnel'], ['1B12-3', 'fish']]) {
+    await go(ix(id), kind, 2); await page.waitForTimeout(700); const q = await last(); await wrong(); const hint = await last(), back = await until(q);
+    check(`${kind === 'tunnel' ? '选隧道' : '点星星'}：答错以后先请他再想一想，说完题目又回来`, hint !== q && back === q, JSON.stringify({ q, hint, back }));
+    await go(ix(id), kind, 2); await page.waitForTimeout(700); const q2 = await last(); await wrong(); await tap('#b-say', 80); const say = await last();
+    check(`${kind === 'tunnel' ? '选隧道' : '点星星'}：答错以后马上按小喇叭，念的是题目`, say === q2, JSON.stringify({ q2, say }));
+  }
+  // 换语言的时候提示还在：过一会儿换回来的是新语言的题目
+  await go(ix('1B12-3'), 'tunnel', 2); await page.waitForTimeout(700); await wrong(); await page.evaluate(() => document.querySelector('#b-lang').click()); await page.waitForTimeout(3200); const en = await last(); await page.evaluate(() => document.querySelector('#b-lang').click());
+  check('答错以后换成英文：回来的是英文的题目', !/[\u4e00-\u9fff]/.test(en) && /\d/.test(en), en);
+
+  // 比两队人数，和往秤上加沙子，说的是各自的话
+  for (const [id, kind, word, enWord] of [['1B11-2', 'match', '队|位', 'team|many'], ['2A5-1', 'scale', '重', 'heavy']]) for (const lang of ['zh', 'en']) {
+    await open({ ...base, lang }); await page.evaluate(([i, kind]) => { const g = window.__game; for (let q = 0; q < 200; q++) { g.startStation(i); const { P } = g.state(); P.warm = false; P.n = P.st.rounds; P.lvl = 2; P.ri = q % P.n; g.nextRound(); const sp = g.state().P.r.spec; if (sp.kind === kind && (kind !== 'match' || sp.mode === 'fill')) return; } throw new Error('没出 ' + kind); }, [ix(id), kind]);
+    await page.waitForTimeout(700); await tap('#acts .act.go', 80); const less = await last(); const re = new RegExp(lang === 'zh' ? word : enWord, 'i'), other = new RegExp(kind === 'match' ? '重|heavy' : '队|team', 'i');
+    check(`${kind === 'match' ? '两队请到一样多' : '往秤上加沙子'}（${lang}）：还不够的时候说的是这一题的话`, re.test(less) && !other.test(less), less);
+  }
+
+  // 竖式：点了进位的小格子、借了位，叫他点那一格的话马上撤掉
+  await open(base);
+  const col = (op, test) => page.evaluate(([is, op, test]) => { const g = window.__game, ok = new Function('sp', 'return ' + test); for (const i of is) for (let q = 0; q < 400; q++) { g.startStation(i); const { P } = g.state(); P.warm = false; P.n = P.st.rounds; P.lvl = 1 + (q % 3); P.ri = (q >> 2) % P.n; g.nextRound(); const sp = g.state().P.r.spec; if (sp.kind === 'col' && sp.op === op && sp.help === 'tap' && ok(sp)) return true; } return false; }, [STATIONS.map((_, i) => i).filter((i) => i >= 52), op, test]);
+  const key = async (d) => { await tap(`#world [data-act="key"][data-k="${d}"]`, 120); };
+  check('竖式：找得到要孩子自己点进位的题', await col('+', 'sp.a % 10 + sp.b % 10 >= 10 && sp.a % 100 + sp.b % 100 < 100'));
+  { await page.waitForTimeout(700); const q = await last(), u = await P('sp.ans % 10'); await key(u); const tell = await last(); await page.waitForTimeout(4200); const still = await last(); await tap('#world [data-act="cry"][data-k="1"]', 120); const now = await last();
+    check('竖式：满十了，叫他点小格子；没点之前一直说这一句', tell !== q && still === tell, JSON.stringify({ q, tell, still }));
+    check('竖式：点了小格子，那一句马上换回来', now === q, JSON.stringify({ q, now })); }
+  check('竖式：找得到要孩子自己借位的题', await col('-', 'sp.a % 10 < sp.b % 10 && Math.floor(sp.a / 10) % 10 > Math.floor(sp.b / 10) % 10'));
+  { await page.waitForTimeout(700); const q = await last(), u = await P('sp.ans % 10'); await key((u + 1) % 10); const tell = await last(); await tap('#world [data-act="bor"][data-k="1"]', 120); const now = await last();
+    check('竖式：不够减，叫他借一个；借好了，那一句马上换回来', tell !== q && now === q, JSON.stringify({ q, tell, now })); }
+
+  // 大步小步：到站以后手还在点
+  for (const [name, sel] of [['＋10', '#acts .act.one'], ['＋1', '#acts .act.one:nth-of-type(2)'], ['退回一步', '#acts [data-tool]'], ['重来', '#acts [data-tool]:nth-of-type(2)']]) {
+    await go(ix('1B12-3'), 'hop', 1); await page.waitForTimeout(700); const st = await P('({ a: sp.a, b: sp.b })'), d = st.b - st.a;
+    for (let k = 0; k < Math.floor(d / 10); k++) await tap('#acts .act.one', 60); for (let k = 0; k < d % 10; k++) await tap('#acts .act.one:nth-of-type(2)', 60);
+    await tap(sel, 60); await page.waitForTimeout(550); const r = await P('({ tries: r.tries, pos: r.pos, done: r.done })');
+    check(`开大步小步：到站以后又点了一下“${name}”，还是一次就对`, r.tries === 0 && r.pos === st.b && r.done, JSON.stringify({ ...st, ...r }));
+  }
 }
 
 console.log(touch ? '竖着拿的手机，手指' : '电脑，鼠标'); for (const x of res) console.log('  ', x);
