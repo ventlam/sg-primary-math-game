@@ -23,12 +23,15 @@ export function adopt(recs, day, per = 5) {
 }
 // 到了日子的站，按该看的日子排，同一天的把一次答对少的排前面。list 里每一项是 { i, rec }
 export const queue = (list, day) => list.filter((x) => isDue(x.rec.rv, day)).sort((a, b) => a.rec.rv.due - b.rec.rv.due || a.rec.first / a.rec.total - b.rec.first / b.rec.total || a.i - b.i);
-// 一组复习题出哪几站：先出今天弄混的，再出到了日子的，还不够就出以前一次答对少的。一站最多出一题，除非玩过的站不够
+// 一组复习题出哪几站：先出今天刚弄混的两站，再出到了日子的，还不够就出今天弄混的别的站、以前一次答对少的站。一站最多出一题，除非玩过的站不够。
+// 弄混的只占前两题：要是全排在前面，今天弄混了五站以上，“再来一组”就一直是同样五题，到了日子的站再也轮不到
 export function pick(list, day, mixed, n = 5) {
   const due = queue(list, day), seenI = new Set(), out = [];
   const add = (x) => { if (x && !seenI.has(x.i) && out.length < n) { seenI.add(x.i); out.push(x.i); } };
-  mixed.forEach((i) => add(list.find((x) => x.i === i)));
+  const mix = mixed.map((i) => list.find((x) => x.i === i)).filter(Boolean);
+  mix.slice(0, 2).forEach(add);
   due.forEach(add);
+  mix.forEach(add);
   list.slice().sort((a, b) => a.rec.first / a.rec.total - b.rec.first / b.rec.total || a.i - b.i).forEach(add);
   for (let k = 0; out.length && out.length < Math.min(n, 3); k++) out.push(out[k]);   // 只玩过一两站：同一站多出一题，凑够三题
   return out;
