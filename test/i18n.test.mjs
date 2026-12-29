@@ -1,6 +1,7 @@
 // 中文和英文的文字要一一对应：同样的条目，同样的填空
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { STR } from '../site/js/i18n.js';
 import { STATIONS, BOOKS, bookOf } from '../site/js/levels.js';
 
@@ -8,6 +9,18 @@ const holes = (v) => [...new Set((Array.isArray(v) ? v.join(' ') : String(v)).ma
 
 test('中文有的条目英文都有，英文有的中文也有', () => {
   assert.deepEqual(Object.keys(STR.en).sort(), Object.keys(STR.zh).sort());
+});
+
+// 同一组里写了两个一样的名字，后一个会悄悄顶掉前一个：比两队人数答错，就念成了“还不够重”
+test('同一组文字里没有重名的条目', () => {
+  const src = fs.readFileSync(new URL('../site/js/i18n.js', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const open = [], twice = []; let n = 0;
+  for (const m of src.matchAll(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`|\/\/[^\n]*|([A-Za-z_$][\w$]*)\s*:|([{[(])|([}\])])/g)) {
+    if (m[2]) open.push(new Set()); else if (m[3]) open.pop();
+    else if (m[1] && open.length) { const top = open.at(-1); n++; if (top.has(m[1])) twice.push(m[1]); top.add(m[1]); }
+  }
+  assert.ok(n > 2 * Object.keys(STR.zh).length, `只数到 ${n} 条，这项测试自己没读对文件`);
+  assert.deepEqual(twice, []);
 });
 
 test('每一条里要填的数，中英文一样', () => {
