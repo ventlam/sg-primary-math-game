@@ -56,6 +56,14 @@ test('到了日子的站，先到的先看；一组复习题先出今天弄混�
   assert.deepEqual(pick([], 103, []), []);
 });
 
+test('今天弄混了五站以上，到了日子的站也轮得到：一组一组做下去，都看得完', () => {
+  const list = Array.from({ length: 12 }, (_, i) => ({ i, rec: { first: 5, total: 6, rv: { first: 90, step: 0, due: i < 7 ? 120 : 100, flag: false, last: null } } })), mixed = [0, 1, 2, 3, 4, 5, 6];
+  assert.deepEqual(pick(list, 100, mixed), [0, 1, 7, 8, 9]);
+  let rounds = 0; while (queue(list, 100).length && rounds < 9) { rounds++; for (const i of pick(list, 100, mixed)) attempt(list[i].rec.rv, 100, false); }
+  assert.equal(rounds, 2, '五站到了日子，两组就看完');
+  assert.deepEqual(pick(list, 100, mixed), [0, 1, 2, 3, 4], '没有到日子的了，弄混的都排上');
+});
+
 test('一天从当地的半夜十二点算起', () => {
   const noon = new Date(2026, 11, 28, 12, 0, 0).getTime(), late = new Date(2026, 11, 28, 23, 59, 0).getTime(), next = new Date(2026, 11, 29, 0, 1, 0).getTime();
   assert.equal(dayOf(late), dayOf(noon)); assert.equal(dayOf(next), dayOf(noon) + 1);

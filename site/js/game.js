@@ -134,6 +134,11 @@ const spread = (pitch, n, px = 56) => Math.max(pitch, Math.min(tapU(px), roomW()
 const hit = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="30" fill="#fff" fill-opacity="0"/>`;
 // 孩子常常连点两下：前一下做完了动手的一步，后一下就落在刚出来的答案上。所以刚开始问的这一小会儿（毫秒），点了不算
 const HOLD = 450;
+// 一题要是刚点了一下才出来的（“再开一次”“现在复习”“再来一组”，或者小游戏玩完手还在点），连点的第二下会落在题上，记成答错。
+// 所以记着上一回点是什么时候：这样出来的一题，刚出来的这一小会儿，点画面里的东西、点下面的按钮都不算
+let lastTap = -1e9;
+window.addEventListener('click', () => { lastTap = performance.now(); }, true);
+el.stage.addEventListener('click', (e) => { if (screen === 'play' && P && P.r && performance.now() - P.r.born < HOLD && e.target.closest('#world, #acts')) e.stopPropagation(); }, true);
 function choiceButtons(opts, onPick, lab) {
   const t0 = performance.now();
   // 选项一出来，就是换到了问答这一步：记下现在问的这一句。游戏替孩子做完一步时念的是两句（“我来帮你……”加下一步），只记后一句
@@ -1673,7 +1678,8 @@ function nextRound() {
   else if (P.warm && P.ri === 0) { src = lookBack(P.i); spec = STATIONS[src].quick((recOf(src) && recOf(src).lvl) || 1); spec.warm = true; if (src === P.i) src = null; }
   else spec = specAt(P.ri);
   P.next = null;
-  P.r = { spec, tries: 0, t0: performance.now(), mood: 'smile' }; if (src != null) P.r.src = src;
+  const now = performance.now();
+  P.r = { spec, tries: 0, t0: now, born: now - lastTap < HOLD ? now : -1e9, mood: 'smile' }; if (src != null) P.r.src = src;
   el.dots.innerHTML = Array(P.n).fill(0).map((_, k) => `<i class="${k < P.ri ? 'done' : k === P.ri ? 'now' : ''}"></i>`).join('');
   el.acts.innerHTML = ''; refreshTop();
   K[spec.kind].start(P.r); if (!P.r.ask) P.r.ask = lastSay; draw(); ahead();

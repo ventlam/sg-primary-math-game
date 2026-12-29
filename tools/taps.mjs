@@ -196,6 +196,22 @@ for (const kind of ['ruler', 'scale', 'bal', 'unitsM', 'units', 'match', 'clock'
   await page.waitForTimeout(460); await tapAt(c.x, c.y); await page.waitForTimeout(60); const two = await tries();
   note('没弄对时连点两下', one === 1 && two === 2, `${kind} 隔 ${gap} 毫秒：连点后记了 ${one} 次，再按一次后记了 ${two} 次`);
 }
+// 开题的按钮连点两下：第二下落在刚出来的一题上，不能算成答错；停一停再点，要点得动
+for (const [name, sel] of [['再开一次', '#r-again'], ['现在复习', '#p-review'], ['再来一组', '#r-again']]) for (const id of name === '再开一次' ? ['1B10-4', '1B11-3', '1B13-4', '1B13-8', '1B17-2', '2A1-4', '2A3-3', '2A4-3'] : ['', '', '']) for (const gap of [80, 250]) {
+  const i = STATIONS.findIndex((x) => x.id === id); if (id && i < 0) { note('开题的按钮连点两下', false, '没有这一站 ' + id); continue; }
+  await page.evaluate(([name, i, ids]) => {
+    const g = window.__game, { S } = g.state(), end = () => { const { P } = g.state(); P.ri = P.n; P.first = P.n; P.marks = Array(P.n).fill(true); g.nextRound(); };
+    ids.forEach((id) => { S.st[id] = { plays: 1, first: 5, total: 6, lvl: 2, best: 2, rv: { first: 1, step: 0, due: 2, flag: false, last: null } }; });
+    if (name === '再开一次') { g.startStation(i); end(); } else if (name === '再来一组') { g.startReview(); end(); } else { document.querySelector('#b-home').click(); document.querySelector('#h-parents').click(); document.querySelector('#p-review').scrollIntoView({ block: 'center' }); }
+  }, [name, i, STATIONS.filter((x) => x.quick && !x.big).map((x) => x.id)]);
+  await page.waitForTimeout(500);
+  const c = await page.evaluate((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, sel), tries = () => page.evaluate(() => { const { P, screen } = window.__game.state(); return screen === 'play' && P && P.r ? P.r.tries : -1; });
+  await tapAt(c.x, c.y); await page.waitForTimeout(gap); await tapAt(c.x, c.y); await page.waitForTimeout(80); const one = await tries();
+  note('开题的按钮连点两下', one === 0, `${name} ${id} 隔 ${gap} 毫秒：记了 ${one} 次`);
+  // 停一停，点一个错的：这一下要算
+  const wrong = await page.evaluate(() => { const r = window.__game.state().P.r, sp = r.spec; return { tunnel: 'tun', fish: 'fish' }[sp.kind] ? [{ tunnel: 'tun', fish: 'fish' }[sp.kind], sp.opts.findIndex((v) => v !== sp.ans)] : null; });
+  if (wrong && one === 0) { await page.waitForTimeout(460); const w = await centre(...wrong); await tapAt(w.x, w.y); await page.waitForTimeout(120); const two = await tries(); note('开题的按钮连点两下', two === 1, `${name} ${id} 停一停再点，记了 ${two} 次`); }
+}
 // 首页和线路图：换一段、打开线路图、点一个大站回首页、点站牌、关上线路图
 { await page.evaluate(() => document.querySelector('#b-home').click()); await page.waitForTimeout(500);
   const at = (sel) => page.evaluate((sel) => { const e = document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, in: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }; }, sel);
