@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { STATIONS, V1_IDS, HEAR, numWord, setCur, fmt, breakup, SENSE, cardEq } from '../site/js/levels.js';
 
 const value = (label) => label.split(' ').reduce((acc, tok, i, all) => (i % 2 ? acc : acc + (i && all[i - 1] !== '+' ? -1 : 1) * +tok), 0);
-const KINDS = new Set(['count', 'build', 'hop', 'compare', 'board', 'alight', 'fact', 'three', 'ask', 'tunnel', 'fish', 'pad', 'fix', 'order', 'ticket', 'pair', 'eq', 'share', 'grp', 'figs', 'paint', 'join', 'adj', 'chart', 'clock', 'pay', 'len', 'rope', 'units', 'match', 'graph', 'ruler', 'sense', 'scale', 'bal', 'heavy', 'dial', 'split', 'cmp3', 'zoom', 'bond', 'bar', 'fam', 'arr', 'sent', 'col', 'colfix', 'regroup']);
+const KINDS = new Set(['count', 'build', 'hop', 'compare', 'board', 'alight', 'fact', 'three', 'ask', 'tunnel', 'fish', 'pad', 'fix', 'order', 'ticket', 'pair', 'eq', 'share', 'grp', 'figs', 'paint', 'join', 'adj', 'chart', 'clock', 'pay', 'len', 'rope', 'units', 'match', 'graph', 'ruler', 'sense', 'scale', 'bal', 'heavy', 'dial', 'split', 'cmp3', 'zoom', 'bond', 'bar', 'fam', 'arr', 'sent', 'col', 'colfix', 'regroup', 'near', 'sym']);
 
 // 从这些牌子里挑 m 块，加起来正好是 n，有几种挑法
 const ways = (c, m, n) => (m === 0 ? +(n === 0) : c.reduce((a, v, i) => a + ways(c.slice(i + 1), m - 1, n - v), 0));
@@ -23,7 +23,8 @@ function check(sp, where, hi = 40, carry = false) {
   if (sp.kind === 'alight') { assert.equal(sp.ans, sp.a - sp.b, where); assert.ok(sp.b >= 1 && sp.b <= sp.a, where); }
   if (sp.kind === 'three') assert.equal(sp.ans, sp.g[0] + sp.g[1] + sp.g[2], where);
   if (sp.kind === 'build') assert.ok(sp.n >= 10 && sp.n <= hi, where);
-  if (sp.kind === 'hop') { assert.ok(sp.b > sp.a && sp.b <= hi, where); assert.ok(sp.a <= 40, `${where}: 数轴上出发的站太靠后`); if (sp.tensOnly) assert.equal((sp.b - sp.a) % 10, 0, where); }
+  if (sp.kind === 'hop' && sp.far) { assert.ok(sp.b === 100 && sp.max === 100 && sp.a >= 10 && sp.a < 100, where); assert.equal(sp.ans, 100 - sp.a, where); assert.ok(sp.opts.includes(sp.ans) && !sp.opts.includes(sp.a), `${where}: 选项 ${sp.opts}`); assert.equal(sp.show, `${sp.a} + ? = 100`, where); }
+  if (sp.kind === 'hop' && !sp.far) { assert.ok(sp.b > sp.a && sp.b <= hi, where); assert.ok(sp.a <= 40, `${where}: 数轴上出发的站太靠后`); if (sp.tensOnly) assert.equal((sp.b - sp.a) % 10, 0, where); }
   if (sp.kind === 'compare') assert.notEqual(sp.x, sp.y, where);
   if (sp.kind === 'fix') { assert.equal(sp.seq[sp.gap], sp.ans, where); for (const v of sp.seq) if (v !== sp.ans) assert.ok(!sp.opts.includes(v), `${where}: 选项里有画面上已经有的数`); }
   if (sp.kind === 'order') assert.equal(new Set(sp.nums).size, sp.nums.length, `${where}: 要排的数有重复`);
@@ -142,12 +143,14 @@ function check(sp, where, hi = 40, carry = false) {
     if (sp.two) assert.equal(ok.length, 2, `${where}: 第三档要两种对的拆法`);
   }
   if (sp.kind === 'bond' && !sp.ways) {
-    assert.equal(sp.pairs.length, 3, where);
+    assert.ok(sp.pairs.length >= 3 && sp.pairs.length <= 4, `${where}: 拆法有 ${sp.pairs.length} 张`);
     for (const [x, y] of sp.pairs) { assert.equal(x + y, sp.b, `${where}: ${x} 和 ${y} 合起来不是 ${sp.b}`); assert.ok(x >= 1 && y >= 1, where); }
-    const ten = (x) => (sp.op === '+' ? sp.a + x : sp.a - x) % 10 === 0;
+    const step = sp.hund ? 100 : 10, ten = (x) => (sp.op === '+' ? sp.a + x : sp.a - x) % step === 0;   // hund：拆的是几个十，先到整百
+    assert.equal(new Set(sp.pairs.map((pr) => [...pr].sort((a, b) => a - b).join())).size, sp.pairs.length, `${where}: 有两张拆法是同样两个数 ${JSON.stringify(sp.pairs)}`);
+    if (sp.hund) for (const [x, y] of sp.pairs) assert.ok(x % 10 === 0 && y % 10 === 0 && sp.a % 10 === 0, where);
     assert.deepEqual(sp.pairs.map((pr, k) => (ten(pr[0]) ? k : -1)).filter((k) => k >= 0), [sp.good], `${where}: 能凑成整十的拆法要正好一种`);
-    assert.equal(new Set(sp.pairs.map((pr) => pr[0])).size, 3, `${where}: 有两种一样的拆法`);
-    assert.ok(sp.op === '+' ? (sp.a % 10) + sp.b > 10 : sp.a % 10 < sp.b, `${where}: ${sp.show} 用不着凑整十`);
+    assert.equal(new Set(sp.pairs.map((pr) => pr[0])).size, sp.pairs.length, `${where}: 有两种一样的拆法`);
+    assert.ok(sp.op === '+' ? (sp.a % step) + sp.b > step : sp.a % step < sp.b, `${where}: ${sp.show} 用不着凑整十`);
   }
   if (sp.kind === 'col' || sp.kind === 'colfix' || sp.kind === 'regroup') {
     assert.equal(sp.ans, sp.op === '+' ? sp.a + sp.b : sp.a - sp.b, where); assert.ok(sp.a >= 100 && sp.b >= 10 && sp.ans >= 1 && sp.ans <= 999, `${where}: ${sp.show}`);
@@ -218,7 +221,21 @@ function check(sp, where, hi = 40, carry = false) {
     for (const x of sp.tix) { assert.ok(/^\d+ [+×÷] \d+ = \d+$/.test(x.label), `${where}: ${x.label}`); assert.equal(val(x.label), x.ok, `${where}: ${x.label} 对错标反了`); if (x.ok) for (const v of x.label.match(/\d+/g)) assert.ok(sp.nums.includes(+v), `${where}: ${x.label} 里有图上没有的数`); }   // 错的里面有一道把乘当成加的（3 × 5 = 8）
   }
   // 牌子上写着乘、除的算式，算式和答案要对得上；少一个数的，把答案填进去是对的
-  if (sp.card && /[×÷]/.test(sp.card)) assert.ok(sp.card.includes('?') ? val(sp.card.replace('?', sp.ans)) : val(sp.card) === sp.ans, `${where}: ${sp.card} 不是 ${sp.ans}`);
+  const swap = sp.card && /^\S+ × \S+ = \S+ × \S+$/.test(sp.card);   // 两个数换个位置：7 × ? = 3 × 7
+  if (swap) { const [a, b, c, d] = sp.card.replace('?', sp.ans).match(/\d+/g).map(Number); assert.ok(a * b === c * d && a === d && b === c && a !== b, `${where}: ${sp.card} 填 ${sp.ans} 不对`); }
+  else if (sp.card && /[×÷]/.test(sp.card)) assert.ok(sp.card.includes('?') ? val(sp.card.replace('?', sp.ans)) : val(sp.card) === sp.ans, `${where}: ${sp.card} 不是 ${sp.ans}`);
+  // 上面一张小牌子写着知道的那一道：它自己要对，和问的那一道只差一个几
+  if (sp.pre) { assert.ok(val(sp.pre), `${where}: ${sp.pre} 不对`); const [g, k, n] = sp.pre.match(/\d+/g).map(Number), [g2, k2] = sp.card.match(/\d+/g).map(Number); assert.ok(k === k2 && Math.abs(g - g2) === 1 && !sp.opts.includes(n), `${where}: ${sp.pre} → ${sp.card}，选项 ${sp.opts}`); assert.deepEqual(sp.sayk, [g2 > g ? 'nextMore' : 'nextLess', { k }], where); }
+  // 加（减）九十几：先走 100，再退回（补上）k
+  if (sp.kind === 'near') {
+    assert.ok([97, 98, 99].includes(sp.b) && sp.k === 100 - sp.b, where); assert.equal(sp.ans, sp.op === '+' ? sp.a + sp.b : sp.a - sp.b, where); assert.equal(sp.far, sp.op === '+' ? sp.a + 100 : sp.a - 100, where);
+    assert.ok(sp.ans > 0 && sp.far > 0 && sp.far <= 999 && sp.a <= 999, `${where}: ${sp.show}`); assert.ok(sp.opts.length === 3 && sp.opts.includes(sp.ans) && new Set(sp.opts).size === 3, `${where}: 选项 ${sp.opts}`);
+    if (!sp.direct) assert.equal(Math.floor(sp.far / 10), Math.floor(sp.ans / 10), `${where}: 前两档退回来不过整十 ${sp.show}`);
+  }
+  // 圆圈里填符号：四个符号里只有一个填进去才对，标的就是它
+  if (sp.kind === 'sym') { const fits = [sp.a + sp.b === sp.c, sp.a - sp.b === sp.c, sp.a * sp.b === sp.c, sp.a / sp.b === sp.c]; assert.deepEqual(fits.map((f, k) => (f ? k : -1)).filter((k) => k >= 0), [sp.ans], `${where}: ${sp.show}`); assert.equal(sp.show, `${sp.a} ○ ${sp.b} = ${sp.c}`, where); }
+  if (sp.kind === 'pair' && sp.sum === 100) { assert.ok(sp.nums.every((v) => v >= 10 && v <= 90) && new Set(sp.nums).size === sp.nums.length && !sp.nums.includes(50), `${where}: ${sp.nums}`); assert.deepEqual(sp.lines.map((x) => x[0]), ['pair100Ask', 'pair100No'], where); }
+  if (sp.kind === 'ticket' && sp.plain) assert.ok(sp.n > 9 && sp.n <= 999 && sp.tix.every((x) => /^\d+ [+−] \d+$/.test(x.label)), `${where}: ${sp.show}`);
   if (sp.pic && sp.pic.t === 'hto') assert.equal(sp.pic.n, sp.ans, where);
   if (sp.pic && sp.pic.t === 'digit') { const ds = String(sp.pic.n); assert.equal(sp.ans, +ds[sp.pic.at] * [100, 10, 1][sp.pic.at], where); assert.ok(sp.ans > 0, where); }
   // 牌子上写着算式的题，算式和答案要对得上
@@ -230,8 +247,8 @@ test('拆数：下面的牌子只有一种凑法', () => {
   for (let k = 0; k < 12000; k++) for (const lvl of [1, 2, 3]) { const sp = st.gen(lvl, 0, false); assert.equal(sp.kind, 'split'); check(sp, `拆数 第 ${lvl} 档`, 999); }
 });
 
-test('一共九十六站，每站六题，大站十题', () => {
-  assert.equal(STATIONS.length, 96);
+test('一共一百一十一站，每站六题，大站十题', () => {
+  assert.equal(STATIONS.length, 111);
   for (const st of STATIONS) assert.equal(st.rounds, st.big ? 10 : 6);
 });
 
@@ -252,7 +269,7 @@ test('到了第三档，“比多少”的三站也还有动手的题', () => {
 test('答错两题降了档，原来先动手的题不会变成直接选答案', () => {
   let n = 0;
   for (const st of STATIONS) for (const lvl of [1, 2, 3]) for (let ri = 0; ri < st.rounds; ri++) {
-    const asks = (scaf) => new Set(Array.from({ length: 30 }, () => { const sp = st.gen(lvl, ri, scaf); return ['eq', 'share', 'grp', 'arr'].includes(sp.kind) ? sp.kind + (sp.direct ? ' 直接问' : ' 先动手') : ''; }));
+    const asks = (scaf) => new Set(Array.from({ length: 30 }, () => { const sp = st.gen(lvl, ri, scaf); return ['eq', 'share', 'grp', 'arr', 'near'].includes(sp.kind) || sp.far ? sp.kind + (sp.direct ? ' 直接问' : ' 先动手') : ''; }));
     const plain = asks(false); if ([...plain].some((x) => / 先动手$/.test(x))) n++;
     assert.deepEqual([...asks(true)].sort(), [...plain].sort(), `${st.id} 第 ${lvl} 档 第 ${ri + 1} 题`);
   }
@@ -312,6 +329,7 @@ test('牌子上的算式：写出来只有一个等号，把答案填进去是�
     const open = cardEq(sp.card, '?'), done = cardEq(sp.card, sp.ans), where = `${st.id} 第 ${lvl} 档 ${sp.card}`;
     assert.ok((open.match(/=/g) || []).length <= 1 && (open.match(/\?/g) || []).length === 1, `${where}: 写出来是“${open}”`);
     if (!sp.card.includes('?')) continue; holes++;
+    const sw = done.match(/^(\d+) × (\d+) = (\d+) × (\d+)$/); if (sw) { assert.equal(sw[1] * sw[2], sw[3] * sw[4], `${where}: 填上答案是“${done}”，两边不一样多`); continue; }
     const m = done.match(/^(\d+) ([+−×÷]) (\d+) = (\d+)$/); assert.ok(m, `${where}: 填上答案是“${done}”`);
     assert.equal({ '+': +m[1] + +m[3], '−': m[1] - m[3], '×': m[1] * m[3], '÷': m[1] / m[3] }[m[2]], +m[4], `${where}: 填上答案是“${done}”，算式不对`);
   }
@@ -365,4 +383,27 @@ test('每种玩法都写了多少秒以内一次答对算又快又对；没写�
   const has = new Set([...m[1].matchAll(/(\w+): \d+/g)].map((x) => x[1])), short = new Set(['tunnel', 'fish', 'ask', 'compare', 'fact']), miss = new Set();
   for (const st of STATIONS) for (const lvl of [1, 2, 3]) for (let ri = 0; ri < st.rounds; ri++) for (let q = 0; q < 5; q++) { const k = st.gen(lvl, ri, false).kind; if (!has.has(k) && !short.has(k)) miss.add(k); }
   assert.deepEqual([...miss], [], '这几种玩法要好几步，时限表里没写');
+});
+
+test('二年级下册第 9 章：除以几和站名对得上；“站了几排”的故事每一档都会出', () => {
+  const by = { '2B9-3': [3], '2B9-6': [4], '2B9-7': [2, 3, 4, 5, 10] };
+  for (const [id, ok] of Object.entries(by)) {
+    const st = STATIONS.find((x) => x.id === id), seen = new Set();
+    for (const lvl of [1, 2, 3]) for (let ri = 0; ri < st.rounds; ri++) for (let i = 0; i < 80; i++) {
+      const sp = st.gen(lvl, ri, false), m = sp.kind === 'fam' ? null : / ÷ (\d+)$/.exec(sp.show);
+      if (m) { assert.ok(ok.includes(+m[1]), `${id} 第 ${lvl} 档 第 ${ri + 1} 题：${sp.show}`); seen.add((sp.tale || sp.kind) + m[1]); }
+    }
+    for (const d of ok.filter((v) => v === 3 || v === 4)) assert.ok([...seen].some((x) => x === 'share' + d), `${id} 没有出过除以 ${d} 的平均分：${[...seen]}`);
+  }
+  for (const id of ['2B9-2', '2B9-5']) for (const lvl of [1, 2, 3]) {
+    const st = STATIONS.find((x) => x.id === id), tales = new Set(); for (let ri = 0; ri < st.rounds; ri++) for (let i = 0; i < 80; i++) tales.add(st.gen(lvl, ri, false).tale);
+    assert.ok(tales.has('row'), `${id} 第 ${lvl} 档没有“站了几排”的故事`);
+  }
+});
+
+test('二年级下册：一站里选隧道、点星星、按数字加起来不超过两题（大站三题）', () => {
+  for (const st of STATIONS.filter((x) => x.id.startsWith('2B'))) for (const lvl of [1, 2, 3]) {
+    const n = Array.from({ length: st.rounds }, (_, ri) => st.gen(lvl, ri, false).kind).filter((k) => ['tunnel', 'fish', 'pad'].includes(k)).length;
+    assert.ok(n <= (st.big ? 3 : 2), `${st.id} 第 ${lvl} 档有 ${n} 题`);
+  }
 });

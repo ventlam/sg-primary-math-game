@@ -885,8 +885,123 @@ const twoQ = (u, op) => (lvl) => {
   return { sayk: ['two' + (op === '-' ? 'Diff' : 'Sum') + { m: 'M', g: 'G', kg: 'Kg' }[u]], pic: { t: 'two', u, a, b }, ans, big: ans > 109, show: a + ' ' + u + (op === '-' ? ' − ' : ' + ') + b + ' ' + u, mk: (k) => (u === 'g' ? optsStep(ans, lvl === 1 ? 100 : 50, k, [op === '-' ? a + b : a - b].filter((x) => x > 0 && x !== ans && x < 1000)) : optsN(ans, [op === '-' ? a + b : a - b, ans + 10, ans - 10].filter((x) => x > 0), k, [a, b], 99)) };
 };
 
+/* ───────── 二年级下册 第 8 章：心算 ─────────
+   出版社只公开了这一章每课的标题（加几个一、加几个十、凑成 100、加 97 98 99，减法三课也一样），没有内页，数的范围和题型是自己定的。
+   加减几个一、几个十：把后面的数拆成两块，先到整十（整百），再算剩下的。加减九十几：先加（减）100，多走了几再退回几。 */
+// u 是 1（几个一）还是 10（几个十）。第一档数小，第三档几个一的要跨过整百，几个十的可以拆的张数多
+const menNums = (op, u, lvl) => {
+  if (u === 1) return bondNums(op, lvl);
+  if (op === '+') { const T = lvl === 3 ? R(2, 9) : R(5, 9), p = (10 - T) * 10, b = R(p / 10 + 1, 9) * 10; return { a: (lvl === 1 ? 0 : R(1, 8) * 100) + T * 10, b, op }; }
+  const T = lvl === 3 ? R(1, 7) : R(1, 5), b = R(T + 1, 9) * 10; return { a: (lvl === 1 ? 1 : R(2, 9)) * 100 + T * 10, b, op };
+};
+const BONDH_LINES = [['bondAddH'], ['bondSubH'], ['bondNoAddH'], ['bondNoSubH'], ['bondNo2'], ['bondAsk'], ['think'], ['seeAns']];
+// 拆后面的数。错的拆法和对的不能是同样两个数（3 和 2、2 和 3 只留一种）
+const bondM = (op, u) => (lvl) => {
+  let a, b; do { ({ a, b } = menNums(op, u, lvl)); } while (b / u < 6);   // 后面的数不到 6（60），能摆出来的错拆法不够两张
+  const step = u * 10, p = op === '+' ? step - (a % step) : a % step, ans = op === '+' ? a + b : a - b;
+  const wrong = shuffle(Array.from({ length: b / u - 1 }, (_, k) => (k + 1) * u).filter((v) => v !== p && b - v !== p)).filter((v, k, all) => all.findIndex((x) => x === v || x === b - v) === k).slice(0, lvl === 3 ? 3 : 2);
+  const pairs = shuffle([p, ...wrong]).map((v) => [v, b - v]);
+  return { kind: 'bond', a, b, op, ans, pairs, good: pairs.findIndex((x) => x[0] === p), hund: u === 10, soon: true, opts: optsN(ans, [ans + step, ans - step, ans + u, ans - u], 3, [], 999), show: `${a} ${SIGN(op)} ${b}`, big: ans > 100, lines: u === 10 ? BONDH_LINES : BOND_LINES };
+};
+// 加（减）97、98、99。第一档数小，第二档退回（补上）的时候不过整十，第三档会过
+const nearNums = (op, lvl) => {
+  const b = lvl === 1 ? pick([98, 99]) : pick([97, 98, 99]), k = 100 - b;
+  if (op === '+') return { a: lvl === 1 ? R(2, 8) * 10 + R(k, 9) : R(1, 8) * 100 + R(0, 9) * 10 + (lvl === 3 ? R(0, k - 1) : R(k, 9)), b, op };
+  return { a: (lvl === 1 ? 1 : R(2, 9)) * 100 + R(1, 9) * 10 + (lvl === 3 ? R(10 - k, 9) : R(0, 9 - k)), b, op };
+};
+const NEAR_LINES = [['nearAdd'], ['nearSub'], ['nearGoAdd'], ['nearGoSub'], ['nearNo'], ['nearBig'], ['nearOnceAdd'], ['nearOnceSub'], ['nearHelp'], ['nearAsk'], ['calc'], ['think'], ['seeAns']];
+// 动手的一题：先走一大步（100），再一小步一小步退回来。第三档直接算，答错两次才把两步写出来
+const nearS = (op) => (lvl, how) => {
+  const { a, b } = nearNums(op, lvl), k = 100 - b, ans = op === '+' ? a + b : a - b, far = op === '+' ? a + 100 : a - 100;
+  return { kind: 'near', a, b, op, k, far, ans, direct: how === 'ask' || lvl === 3, big: true, soon: true, opts: optsN(ans, shuffle([far, op === '+' ? far + k : far - k, op === '+' ? ans - 10 : ans + 10]), 3, [], 999), show: `${a} ${SIGN(op)} ${b}`, lines: NEAR_LINES };
+};
+// 牌子上的算式。types 里挑一种：o 几个一，t 几个十，带 e 的不用过整十（整百），n 九十几
+const MEN = {
+  'o+': (lvl) => menNums('+', 1, lvl), 'o-': (lvl) => menNums('-', 1, lvl),
+  'o+e': (lvl) => { const a = (lvl === 1 ? 0 : R(1, 8) * 100) + R(1, 8) * 10 + R(1, 5); return { a, b: R(2, 9 - (a % 10)), op: '+' }; },
+  'o-e': (lvl) => { const a = (lvl === 1 ? 0 : R(1, 9) * 100) + R(1, 9) * 10 + R(4, 9); return { a, b: R(2, a % 10), op: '-' }; },
+  't+': (lvl) => { const q = menNums('+', 10, lvl); return lvl === 3 ? { ...q, a: q.a + R(1, 9) } : q; }, 't-': (lvl) => { const q = menNums('-', 10, lvl); return lvl === 3 ? { ...q, a: q.a + R(1, 9) } : q; },
+  't+e': (lvl) => { const T = R(1, 5); return { a: R(1, 8) * 100 + T * 10 + (lvl === 1 ? 0 : R(0, 9)), b: R(1, 9 - T) * 10, op: '+' }; },
+  't-e': (lvl) => { const T = R(4, 9); return { a: R(1, 9) * 100 + T * 10 + (lvl === 1 ? 0 : R(0, 9)), b: R(1, T) * 10, op: '-' }; },
+  'n+': (lvl) => nearNums('+', lvl), 'n-': (lvl) => nearNums('-', lvl),
+};
+const menVal = ({ a, b, op }) => (op === '+' ? a + b : a - b);
+const calcMen = (types) => (lvl) => {
+  const q = MEN[pick(types)](lvl), { a, b, op } = q, ans = menVal(q), card = `${a} ${SIGN(op)} ${b}`, u = b > 96 ? 100 : b % 10 ? 10 : 100;
+  return { sayk: ['calc'], card, ans, show: card, big: true, mk: (k) => optsN(ans, b > 96 ? shuffle([op === '+' ? a + 100 : a - 100, op === '+' ? ans + 2 * (100 - b) : ans - 2 * (100 - b), ans + 10, ans - 10]) : shuffle([ans + u, ans - u, ans + u / 10, ans - u / 10]), k, [], 999) };
+};
+// 凑成 100：少的那个数
+const miss100 = (lvl) => { const a = lvl === 1 ? R(1, 9) * 10 : lvl === 2 ? R(1, 9) * 10 + 5 : R(11, 89), ans = 100 - a, flip = lvl > 1 && Math.random() < 0.5, card = flip ? `? + ${a} = 100` : `${a} + ? = 100`; return { sayk: ['missAsk'], card, ans, show: card, hi: 100, mk: (k) => optsN(ans, a % 10 ? shuffle([ans + 10, ans - 10, ans + 1, ans - 1]) : shuffle([ans + 10, ans - 10, ans + 20, ans - 20]), k, [a], 99) }; };
+// 十个十个地数，中间过一个整百：一串数里缺一个。down 是倒着数
+const fixT = (down) => (lvl) => {
+  const st = R(1, 8) * 100 + R(6, 8) * 10 + (lvl === 1 ? 0 : R(1, 9)), seq = [0, 1, 2, 3, 4].map((k) => st + k * 10); if (down) seq.reverse();
+  const gap = lvl === 1 ? R(1, 3) : R(0, 4), ans = seq[gap];
+  return { kind: 'fix', seq, gap, ans, big: ans > 100, opts: optsN(ans, [ans + 100, ans - 100, ans + 50], 3, seq.filter((v) => v !== ans), 999), show: seq.map((v, k) => (k === gap ? '?' : v)).join(' ') };
+};
+const tunC = (g) => (lvl) => { const { mk, ...q } = g(lvl); return tunnel({ ...q, opts: mk(3) }); };
+const fishC = (g) => (lvl) => { const { mk, ...q } = g(lvl); return fish({ ...q, opts: mk(4) }); };
+const fpC = (g) => (lvl) => { const { mk, ...q } = g(lvl); return lvl >= 3 ? pad({ ...q, wide: q.ans > 99 }) : fish({ ...q, opts: mk(4) }); };
+// 点两个凑成 100 的数：第一档都是整十，第二档个位是 5，第三档什么数都有
+const pair100 = (lvl) => {
+  const pool = lvl === 1 ? [10, 20, 30, 40] : lvl === 2 ? [15, 25, 35, 45, 20, 30, 40] : Array.from({ length: 38 }, (_, k) => k + 11).filter((v) => v % 10);
+  const firsts = shuffle(pool).slice(0, lvl === 1 ? 3 : 4), nums = shuffle(firsts.flatMap((a) => [a, 100 - a]));
+  return { kind: 'pair', nums, sum: 100, show: nums.join(','), lines: [['pair100Ask'], ['pair100No']], soon: true };
+};
+// 从 a 号站开到 100 号站：大步 10，小步 1，到了说一共开了多少站。第三档不动手，直接问
+const hopFar = (lvl, how) => {
+  let a; do { a = lvl === 1 ? R(2, 8) * 10 + pick([0, 5]) : R(11, 89); } while (a === 50);   // 50 + 50：答案和出发的站是同一个数，选项里分不开
+  const ans = 100 - a;
+  return { kind: 'hop', a, b: 100, far: true, max: 100, fuel: null, tensOnly: false, direct: how === 'ask' || lvl === 3, ans, soon: true, opts: optsN(ans, shuffle([ans + 10, ans - 10, ans + 1, 110 - a]), 3, [a], 99), show: `${a} + ? = 100`, lines: [['hopFar'], ['hopFarAsk'], ['hopOver'], ['think'], ['isN', { n: ans }]] };
+};
+// 牌子上一个数，哪几张票算出来是它。错的票和它差一点点：差 1、差 10、差 100
+const ticketMen = (types) => (lvl) => {
+  const total = lvl === 1 ? 4 : 5, ng = lvl === 1 ? 2 : 3, label = (q) => `${q.a} ${SIGN(q.op)} ${q.b}`;
+  for (;;) {
+    const first = MEN[pick(types)](lvl), n = menVal(first), good = [first], bad = [];
+    for (let i = 0; i < 300 && (good.length < ng || bad.length < total - ng); i++) {
+      const q = MEN[pick(types)](lvl), v = menVal(q), d = Math.abs(v - n);
+      // 同一个数再凑一张：把前面的数挪一挪，后面的数跟着变
+      const same = (() => { const s = pick([1, 2, 3, -1, -2]) * (first.b % 10 ? 1 : 10), b2 = first.op === '+' ? first.b + s : first.b - s, a2 = first.a - s; return b2 > 1 && b2 < 100 && a2 > 10 ? { a: a2, b: b2, op: first.op } : null; })();
+      if (good.length < ng && same && menVal(same) === n && !good.some((g) => label(g) === label(same)) && (same.b > 96) === (first.b > 96)) good.push(same);
+      else if (bad.length < total - ng && [1, 2, 10, 20, 100].includes(d) && !bad.some((g) => label(g) === label(q))) bad.push(q);
+    }
+    if (good.length === ng && bad.length === total - ng) return { kind: 'ticket', n, plain: true, tix: shuffle([...good.map((q) => ({ label: label(q), ok: true })), ...bad.map((q) => ({ label: label(q), ok: false }))]), show: '→' + n };
+  }
+};
+const ticket100 = (lvl) => {
+  const total = lvl === 1 ? 4 : 5, ng = lvl === 1 ? 2 : 3, as = shuffle(lvl === 1 ? [20, 30, 40, 60, 70, 80] : Array.from({ length: 71 }, (_, k) => k + 15).filter((v) => (lvl === 3 ? v % 10 : v % 5 === 0)));
+  const good = as.slice(0, ng).map((a) => ({ label: `${a} + ${100 - a}`, ok: true })), bad = as.slice(ng, total).map((a) => ({ label: `${a} + ${100 - a + pick(a % 10 && lvl > 1 ? [10, -10, 1, -1] : [10, -10])}`, ok: false }));
+  return { kind: 'ticket', n: 100, tix: shuffle([...good, ...bad]), show: '→100' };
+};
+
+/* ───────── 二年级下册 第 9 章：3 和 4 的乘法、除法 ─────────
+   出版社公开的样章正好是这一章的头三课（3 的乘法表、3 的乘法、除以 3），照它的思路出题，4 的三课同样安排：
+   一排一排地添，多一个 3 就多 3（7 × 3 比 6 × 3 多 3，9 × 3 比 10 × 3 少 3）；3 × 4 和 4 × 3 一样多；除以 3 就想 3 的乘法；
+   练习里在圆圈里填 + − × ÷。题目、故事、画面都是自己的。 */
+// 知道一道，推出旁边的一道：上面一张小牌子写着知道的那道
+const nextM = (tab) => (lvl) => {
+  const t = Array.isArray(tab) ? pick(tab) : tab, up = lvl === 1 || Math.random() < 0.6, g = up ? R(lvl === 1 ? 2 : 3, 9) : pick(lvl === 3 ? [5, 10, 9, 6] : [5, 10]), g2 = up ? g + 1 : g - 1, ans = g2 * t, card = `${g2} ${TIMES} ${t}`;
+  return tunnel({ sayk: [up ? 'nextMore' : 'nextLess', { k: t }], pre: `${g} ${TIMES} ${t} = ${g * t}`, card, ans, show: card, hi: 100, opts: optsN(ans, shuffle([ans + t, ans - t, g * t + 1, g * t - 1].filter((v) => v !== g * t)), 3, [g * t], 100) });
+};
+// 两个数换个位置，积一样：7 × ? = 3 × 7
+const swapM = (tab) => (lvl) => {
+  const t = Array.isArray(tab) ? pick(tab) : tab; let g; do { g = R(2, 10); } while (g === t);
+  const hole = pick([0, 1, 2, 3]), L = [g, t], Rr = [t, g], ans = [g, t, t, g][hole], parts = [...L, ...Rr].map((v, k) => (k === hole ? '?' : v)), card = `${parts[0]} ${TIMES} ${parts[1]} = ${parts[2]} ${TIMES} ${parts[3]}`;
+  return { sayk: ['missAsk'], card, ans, show: card, hi: 100, mk: (k) => optsN(ans, shuffle([ans === g ? t : g, g * t, g + t]), k, [], 100) };
+};
+// 圆圈里填 + − × ÷：只有一个符号填进去算式才对
+const SYMS = ['+', '−', TIMES, DIV];
+const symS = (tab) => (lvl) => {
+  for (;;) {
+    const t = Array.isArray(tab) ? pick(tab) : tab, g = R(2, lvl === 1 ? 5 : 10), n = g * t, way = pick(lvl === 1 ? [2, 3] : [0, 1, 2, 3, 2, 3]);
+    const [a, b, c] = way === 2 ? [g, t, n] : way === 3 ? [n, t, g] : way === 0 ? [n, t, n + t] : [n, t, n - t];
+    const fits = [a + b === c, a - b === c, a * b === c, b && a % b === 0 && a / b === c];
+    if (fits.filter(Boolean).length === 1) return { kind: 'sym', a, b, c, ans: way, big: true, soon: true, show: `${a} ○ ${b} = ${c}`, lines: [['symAsk'], ['symNo'], ['seeAns']] };
+  }
+};
+
 export const V1_IDS = [[12, 5], [13, 8], [14, 4], [15, 3], [16, 5], [17, 10], [18, 4], [19, 5]].flatMap(([c, n]) => Array.from({ length: n }, (_, k) => `1B${c}-${k + 1}`));
-export const BOOKS = [1, 11];   // 每一册的第一段是第几段：一年级下册从第 1 段起，二年级上册从第 11 段起
+export const BOOKS = [1, 11, 18];   // 每一册的第一段是第几段：一年级下册从第 1 段起，二年级上册从第 11 段起，二年级下册从第 18 段起
 export const partNo = (unit) => unit - BOOKS[bookOf(unit)] + 1;   // 这一册里的第几段
 export const bookOf = (unit) => { let k = 0; BOOKS.forEach((first, i) => { if (unit >= first) k = i; }); return k; };
 export const STATIONS = [
@@ -1003,4 +1118,21 @@ export const STATIONS = [
   { id: '2A7-7', unit: 17, rounds: 6, gen: seqOf([grpD(5), grpD(10), sentS([5, 10], ['share', 'grp']), tunM(calcM([5, 10], ['div'])), famM([5, 10], 'both'), fpM(calcM([5, 10], ['div', 'miss']))]), quick: tunM(calcM([5, 10], ['div'])) },
   { id: '2A7-8', unit: 17, rounds: 6, gen: seqOf([sentS([2, 5, 10], ['mul']), sentS([2, 5, 10], ['share']), famM([2, 5], 'both'), sentS([2, 5, 10], ['grp']), fpM(calcM([2, 5, 10], ['mul', 'div', 'miss'])), sentS([2, 5, 10], ['mul', 'share', 'grp', 'row'])]), quick: fishM(calcM([2, 5, 10], ['mul', 'div'])) },
   { id: '2A7-9', unit: 17, rounds: 10, big: true, gen: seqOf([eqM([2, 5, 10]), skipS([2, 5, 10]), sentS([2, 5, 10], ['mul', 'share', 'grp']), arrS([2, 5], 'col'), grpD([2, 5, 10]), famM([2, 5, 10], 'both'), tunM(calcM([2, 5, 10], ['mul', 'div'])), sentS([2, 5, 10], ['share', 'grp', 'row']), shareD(2), fpM(calcM([2, 5, 10], ['mul', 'div', 'miss']))]) },
+  // 二年级下册 第 8 章：心算。一站里选隧道、点星星、按数字加起来不超过两题
+  { id: '2B8-1', unit: 18, rounds: 6, gen: seqOf([bondM('+', 1), bondM('+', 1), ticketMen(['o+']), tunC(calcMen(['o+e', 'o+'])), bondM('+', 1), fpC(calcMen(['o+']))]), quick: tunC(calcMen(['o+'])) },
+  { id: '2B8-2', unit: 18, rounds: 6, gen: seqOf([bondM('+', 10), fixT(false), bondM('+', 10), fishC(calcMen(['t+e', 't+'])), ticketMen(['t+']), fpC(calcMen(['t+']))]), quick: fishC(calcMen(['t+'])) },
+  { id: '2B8-3', unit: 18, rounds: 6, gen: seqOf([pair100, hopFar, pair100, tunC(miss100), ticket100, hopFar]), quick: tunC(miss100) },
+  { id: '2B8-4', unit: 18, rounds: 6, gen: seqOf([nearS('+'), nearS('+'), tunC(calcMen(['n+'])), nearS('+'), ticketMen(['n+']), fpC(calcMen(['n+']))]), quick: tunC(calcMen(['n+'])) },
+  { id: '2B8-5', unit: 18, rounds: 6, gen: seqOf([bondM('-', 1), bondM('-', 1), ticketMen(['o-']), fishC(calcMen(['o-e', 'o-'])), bondM('-', 1), fpC(calcMen(['o-']))]), quick: fishC(calcMen(['o-'])) },
+  { id: '2B8-6', unit: 18, rounds: 6, gen: seqOf([bondM('-', 10), fixT(true), bondM('-', 10), tunC(calcMen(['t-e', 't-'])), ticketMen(['t-']), fpC(calcMen(['t-']))]), quick: tunC(calcMen(['t-'])) },
+  { id: '2B8-7', unit: 18, rounds: 6, gen: seqOf([nearS('-'), nearS('-'), fishC(calcMen(['n-'])), nearS('-'), ticketMen(['n-']), fpC(calcMen(['n-']))]), quick: fishC(calcMen(['n-'])) },
+  { id: '2B8-8', unit: 18, rounds: 10, big: true, gen: seqOf([bondM('+', 1), nearS('+'), pair100, bondM('-', 10), ticketMen(['o+', 'o-']), hopFar, nearS('-'), bondM('+', 10), tunC(calcMen(['o-', 't-', 't+'])), fpC(calcMen(['o+', 't+', 'n+', 'o-', 't-', 'n-']))]) },
+  // 第 9 章：3 和 4 的乘法、除法
+  { id: '2B9-1', unit: 19, rounds: 6, gen: seqOf([eqM(3), skipS(3), nextM(3), eqM(3), skipS(3), fpM(calcM(3, ['mul']))]), quick: tunM(calcM(3, ['mul'])) },
+  { id: '2B9-2', unit: 19, rounds: 6, gen: seqOf([arrS(3), arrS(3, 'col'), famM(3, 'mul'), tunM(swapM(3)), sentS(3, ['mul', 'row']), fpM(calcM(3, ['mul', 'miss']))]), quick: fishM(calcM(3, ['mul'])) },
+  { id: '2B9-3', unit: 19, rounds: 6, gen: seqOf([shareD(3), grpD(3), sentS(3, ['share', 'grp']), symS(3), famM(3, 'both'), fpM(calcM(3, ['div', 'miss']))]), quick: tunM(calcM(3, ['div'])) },
+  { id: '2B9-4', unit: 19, rounds: 6, gen: seqOf([eqM(4), skipS(4), nextM(4), eqM(4), skipS(4), fpM(calcM(4, ['mul']))]), quick: fishM(calcM(4, ['mul'])) },
+  { id: '2B9-5', unit: 19, rounds: 6, gen: seqOf([arrS(4), arrS(4, 'col'), famM(4, 'mul'), fishM(swapM(4)), sentS(4, ['mul', 'row']), fpM(calcM([3, 4], ['mul', 'miss']))]), quick: tunM(calcM([3, 4], ['mul'])) },
+  { id: '2B9-6', unit: 19, rounds: 6, gen: seqOf([shareD(4), grpD(4), sentS(4, ['share', 'grp']), symS(4), famM(4, 'both'), fpM(calcM(4, ['div', 'miss']))]), quick: fishM(calcM(4, ['div'])) },
+  { id: '2B9-7', unit: 19, rounds: 10, big: true, gen: seqOf([eqM([3, 4]), nextM([3, 4]), sentS([3, 4], ['mul', 'share', 'grp']), arrS([3, 4], 'col'), grpD([3, 4]), symS([2, 3, 4, 5]), famM([3, 4], 'both'), sentS([2, 3, 4, 5, 10], ['share', 'grp', 'row']), shareD([3, 4]), fpM(calcM([2, 3, 4, 5, 10], ['mul', 'div', 'miss']))]) },
 ];

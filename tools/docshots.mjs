@@ -35,6 +35,9 @@ if (await round(page, at('2A2-3'), 'bar')) await shot(page, 'bar');
 // 排好队的乘客：点过两排；小故事：三道算式等着挑
 if (await round(page, at('2A6-2'), 'arr', 2)) { for (const k of [0, 1]) { await tap(page, 'row', k); await page.waitForTimeout(250); } await page.waitForTimeout(400); await shot(page, 'arr'); }
 if (await round(page, at('2A6-5'), 'sent', 2)) await shot(page, 'sent');
+// 加九十几：走了一大步，退回两小步；圆圈里填符号：四个符号等着挑
+if (await round(page, at('2B8-4'), 'near', 2)) { for (const k of [0, 1, 1]) { await page.evaluate((k) => document.querySelectorAll('#acts .act')[k].click(), k); await page.waitForTimeout(250); } await page.waitForTimeout(400); await shot(page, 'near'); }
+if (await round(page, at('2B9-3'), 'sym', 2)) await shot(page, 'sym');
 // 竖式：先从十位借一个十，再写上个位；方块：个位满了十个，还没换
 if (await round(page, at('2A3-5'), 'col', 2)) { await tap(page, 'bor', 1); await page.waitForTimeout(600); await tap(page, 'key', await page.evaluate(() => window.__game.state().P.r.exp[2])); await page.waitForTimeout(900); await shot(page, 'col'); }
 if (await round(page, at('2A3-2'), 'regroup', 2)) await shot(page, 'regroup');
