@@ -616,6 +616,82 @@ const BAR_LINES = [['barWhole'], ['barPart'], ['barGap'], ['barBig'], ['barSmall
 const barS = (mode, nums) => (lvl) => { const { mk, ...q } = barQ3(mode, nums)(lvl); return { kind: 'bar', ...q, opts: mk(3), lines: BAR_LINES }; };
 const barT = (mode, nums) => (lvl) => tun3(barQ3(mode, nums)(lvl)), barF = (mode, nums) => (lvl) => fish3(barQ3(mode, nums)(lvl)), barP = (mode, nums) => (lvl) => fp3(barQ3(mode, nums)(lvl), lvl);
 
+/* ───────── 二年级上册 第 2 章，照课本样章改过的一版：20 以内 ─────────
+   课本这一章教的是：20 以内进位加、退位减的两种拆法；先读一件事，画出线段图，想清楚用加法还是减法，再算。
+   上面三位数的凑整十（bondS、bondNums、P3）这一章不用了，留给二年级下册第 8 章的口算。 */
+// 20 以内要用到十的两个数。加法：两个数都是 2 到 9，和是 11 到 18。减法：十几减去几，差是 2 到 9。minB：后面的数至少是几（拆法要摆得出错的）
+const fact20 = (op, minB = 2) => {
+  if (op === '+') { const a = R(2, 9), b = R(Math.max(minB, 11 - a), 9); return { a, b, op }; }
+  const w = R(11, 18), b = R(Math.max(minB, w - 9), 9); return { a: w, b, op };
+};
+const opts20 = (ans, n) => optsN(ans, shuffle([ans + 1, ans - 1, ans + 2, ans - 2]), n, [], 20);
+const calc20 = (op) => () => { const f = fact20(op === 'mix' ? pick(['+', '-']) : op), ans = f.op === '+' ? f.a + f.b : f.a - f.b, card = `${f.a} ${SIGN(f.op)} ${f.b}`; return { sayk: ['calc'], card, ans, show: card, hi: 20, mk: (k) => opts20(ans, k) }; };
+// 少了一个数的算式：8 + ? = 12，15 − ? = 9
+const miss20 = () => { const f = fact20(pick(['+', '-'])), ans = f.b, sum = f.op === '+' ? f.a + f.b : f.a - f.b, card = `${f.a} ${SIGN(f.op)} ? = ${sum}`; return { sayk: ['missAsk'], card, ans, show: card, hi: 20, mk: (k) => opts20(ans, k) }; };
+const tun20 = (g) => (lvl) => { const { mk, ...q } = g(lvl); return tunnel({ ...q, opts: mk(3) }); };
+const fish20 = (g) => (lvl) => { const { mk, ...q } = g(lvl); return fish({ ...q, opts: mk(4) }); };
+const fp20 = (g) => (lvl) => { const { mk, ...q } = g(lvl); return lvl >= 3 ? pad(q) : fish({ ...q, opts: mk(4) }); };
+// 两种拆法：拆后面的数，或者拆前面的数，能用上十的都算对。
+// 加法 8 + 7：7 拆成 2 和 5（8 + 2 = 10），或者 8 拆成 5 和 3（3 + 7 = 10）。
+// 减法 15 − 7：7 拆成 5 和 2（15 − 5 = 10），或者 15 拆成 10 和 5（10 − 7 = 3）。
+// 第一档只拆后面的数（一种对的、两种错的）；第二档两种对的、两种错的，点对一种就行；第三档两种都要点出来
+const BOND2_LINES = [['bondAdd'], ['bondSub'], ['bond2Add'], ['bond2Sub'], ['bond2No'], ['bondNoAdd'], ['bondNoSub'], ['bondNo2'], ['bond2More'], ['bondAsk'], ['think']];
+const bond2 = (op) => (lvl) => {
+  const { a, b } = fact20(op, lvl === 1 ? 6 : 4), ans = op === '+' ? a + b : a - b, need = op === '+' ? 10 - a : a - 10;   // need：后面的数要先拆出来的那一块
+  const okB = { of: 'b', pair: [need, b - need], ok: true }, okA = { of: 'a', pair: op === '+' ? [a - (10 - b), 10 - b] : [10, a - 10], ok: true };
+  // 错的拆法：3 和 1、1 和 3 是同一种拆法，只留一种；和对的拆法一样的不要
+  const others = (n, skip) => shuffle(Array.from({ length: Math.floor(n / 2) }, (_, k) => k + 1).filter((v) => v !== skip && n - v !== skip)).map((v) => (Math.random() < 0.5 ? [v, n - v] : [n - v, v]));
+  const badB = others(b, need).map((pair) => ({ of: 'b', pair, ok: false })), badA = op === '+' ? others(a, 10 - b).map((pair) => ({ of: 'a', pair, ok: false })) : [];
+  const ways = shuffle((lvl === 1 ? [okB, badB[0], badB[1]] : [okB, okA, badB[0], badA[0] || badB[1]]).filter(Boolean));
+  return { kind: 'bond', a, b, op, ans, ways, two: lvl >= 3, soon: true, opts: opts20(ans, 3), show: `${a} ${SIGN(op)} ${b}`, lines: BOND2_LINES };
+};
+// 牌子上一个数，哪几张票算出来是它：课本里“找规律、做卡片”的那一页
+const ticket20 = (op) => (lvl) => {
+  const plus = op === 'mix' ? Math.random() < 0.5 : op === '+', n = plus ? R(11, 16) : R(4, 9), total = lvl === 1 ? 4 : 5, ng = lvl === 1 ? 2 : 3;
+  const all = []; for (let x = 2; x <= 18; x++) for (let y = 2; y <= 9; y++) { if (plus && x <= 9) all.push({ label: `${x} + ${y}`, val: x + y }); if (!plus && x >= 11 && x - y >= 2 && x - y <= 9) all.push({ label: `${x} − ${y}`, val: x - y }); }
+  const good = shuffle(all.filter((t) => t.val === n)).slice(0, ng), bad = shuffle(all.filter((t) => Math.abs(t.val - n) === 1)).slice(0, total - good.length);
+  return { kind: 'ticket', n, tix: shuffle([...good.map((t) => ({ label: t.label, ok: true })), ...bad.map((t) => ({ label: t.label, ok: false }))]), show: '→' + n };
+};
+// 一件事：几句短话，一句里只有一个数。pw 是一个整体分成两部分，cmp 是两队比多少。
+// 每一种给出：要念的几句、线段图、用加法还是减法、算式里的两个数。第一档只出最直的问法，第三档多出要拐个弯的问法
+const STORY = {
+  both: (a, b) => ({ story: [['stRed', { n: a }], ['stBlue', { n: b }], ['qBoth']], pic: { t: 'pw', a, b, w: null }, op: '+', x: a, y: b }),
+  part: (a, b) => ({ story: [['stBoth', { n: a + b }], ['stRed', { n: a }], ['qBlue']], pic: { t: 'pw', a, b: null, w: a + b }, op: '-', x: a + b, y: a }),
+  leave: (a, b) => ({ story: [['stOn', { n: a + b }], ['stOff', { n: a }], ['qLeft']], pic: { t: 'pw', a, b: null, w: a + b }, op: '-', x: a + b, y: a }),
+  went: (a, b) => ({ story: [['stOn', { n: a + b }], ['stSomeOff'], ['stLeft', { n: a }], ['qWent']], pic: { t: 'pw', a, b: null, w: a + b }, op: '-', x: a + b, y: a }),
+  came: (a, b) => ({ story: [['stOn', { n: a }], ['stSomeOn'], ['stNow', { n: a + b }], ['qCame']], pic: { t: 'pw', a, b: null, w: a + b }, op: '-', x: a + b, y: a }),
+  first: (a, b) => ({ story: [['stFirst'], ['stWent', { n: a }], ['stLeft', { n: b }], ['qFirst']], pic: { t: 'pw', a, b, w: null }, op: '+', x: a, y: b }),
+  gap: (s, d) => ({ story: [['stRed', { n: s + d }], ['stBlue', { n: s }], [pick(['qMore', 'qFewer'])]], pic: { t: 'cmpb', big: s + d, small: s, diff: null }, op: '-', x: s + d, y: s }),
+  sum: (p, q, hi = Math.max(p, q), lo = Math.min(p, q)) => ({ story: [['stRed', { n: hi }], ['stBlue', { n: lo }], ['qBoth']], pic: { t: 'pw', a: hi, b: lo, w: null }, op: '+', x: hi, y: lo }),   // 两队合起来不超过 18
+  bigM: (s, d) => ({ story: [['stBlue', { n: s }], ['stMoreR', { n: d }], ['qRed']], pic: { t: 'cmpb', big: null, small: s, diff: d }, op: '+', x: s, y: d }),
+  smallM: (s, d) => ({ story: [['stRed', { n: s + d }], ['stMoreR', { n: d }], ['qBlue']], pic: { t: 'cmpb', big: s + d, small: null, diff: d }, op: '-', x: s + d, y: d }),
+  bigF: (s, d) => ({ story: [['stBlue', { n: s }], ['stFewB', { n: d }], ['qRed']], pic: { t: 'cmpb', big: null, small: s, diff: d }, op: '+', x: s, y: d }),
+  smallF: (s, d) => ({ story: [['stRed', { n: s + d }], ['stFewB', { n: d }], ['qBlue']], pic: { t: 'cmpb', big: s + d, small: null, diff: d }, op: '-', x: s + d, y: d }),
+};
+const STORY_KINDS = { pw: [['both', 'part'], ['both', 'part', 'leave', 'went', 'came'], ['leave', 'went', 'came', 'first', 'first']], cmp: [['gap'], ['gap', 'sum', 'bigM', 'smallF'], ['smallM', 'bigF', 'smallM', 'bigF', 'gap', 'sum']] };
+// 和对的那张图摆在一起的另一张图：把数读错了地方的那一种（把一部分当成了整体，把比多少当成了合起来，把红队的数给了蓝队）
+const wrongPic = (p) => {
+  if (p.t === 'pw') return p.w == null ? { t: 'pw', a: Math.min(p.a, p.b), b: null, w: Math.max(p.a, p.b) } : { t: 'pw', a: p.w, b: p.a, w: null };
+  if (p.diff == null) return { t: 'pw', a: p.big, b: p.small, w: null };
+  return p.big == null ? { t: 'cmpb', big: Math.max(p.small, p.diff), small: Math.min(p.small, p.diff), diff: null } : { t: 'cmpb', big: null, small: p.big, diff: p.diff };   // 把“多几位”的那个数当成了一队的人数；把红队的数给了蓝队
+};
+const STORY_LINES = [['storyModel'], ['storyNoModel'], ['barOp'], ['barCalc'], ['barNoAdd'], ['barNoSub'], ['think']];
+// mode：pw 或 cmp。第一档图直接给出来；第二档先从两张图里挑对的；第三档不给图，选错了加减才把图拿出来
+const story = (mode) => (lvl) => {
+  let a, b; do { a = R(2, 9); b = R(Math.max(2, 11 - a), 9); } while (a === b);   // 两个数不一样大，两张图才分得开
+  const kind = pick(STORY_KINDS[mode][lvl - 1]), q = STORY[kind](a, b), ans = q.op === '+' ? q.x + q.y : q.x - q.y;
+  const sumPic = mode === 'cmp' && kind === 'sum', models = lvl === 2 ? shuffle([q.pic, sumPic ? { t: 'cmpb', big: q.pic.a, small: q.pic.b, diff: null } : wrongPic(q.pic)]) : null;
+  return { kind: 'bar', ...q, tale: kind, ans, models, good: models ? models.indexOf(q.pic) : -1, blind: lvl >= 3, soon: true, show: `${q.x} ${SIGN(q.op)} ${q.y}`, opts: opts20(ans, 3), lines: [...q.story, ...STORY_LINES] };
+};
+// 一张图能写出哪几道算式：三道对的，两道把数摆错了地方的（算出来也不对）
+const FAM_LINES = [['famAsk'], ['famNo'], ['famSee']];
+const fam = (mode) => (lvl) => {
+  let a, b; do { a = R(2, 9); b = R(Math.max(2, 11 - a), 9); } while (a === b);
+  const w = a + b, pic = mode === 'pw' ? { t: 'pw', a, b, w } : { t: 'cmpb', big: w, small: a, diff: b };
+  const good = shuffle([`${a} + ${b} = ${w}`, `${b} + ${a} = ${w}`, `${w} − ${a} = ${b}`, `${w} − ${b} = ${a}`]).slice(0, 3), bad = shuffle([`${w} + ${a} = ${b}`, `${a} − ${b} = ${w}`, `${w} − ${a} = ${a}`, `${b} + ${w} = ${a}`]).slice(0, lvl === 1 ? 1 : 2);
+  return { kind: 'fam', pic, nums: [a, b, w], tix: shuffle([...good.map((label) => ({ label, ok: true })), ...bad.map((label) => ({ label, ok: false }))]), soon: true, show: `${a} , ${b} , ${w}`, lines: FAM_LINES };
+};
+
 /* ───────── 二年级上册 第 3 章：加法和减法（二）：三位数，进位和退位 ───────── */
 // 按每一位的数字凑两个数。how：n 不进位（不退位），o 只有个位，t 只有十位，ot 两位都要，z 十位是 0、个位又不够减（只有减法）。
 // 第一档后面的数是两位数，第二、三档两个都是三位数。和不超过 999，差至少是 1
@@ -796,11 +872,11 @@ export const STATIONS = [
   { id: '2A1-5', unit: 11, rounds: 6, gen: seqOf([zoomS, fix3('tens'), zoomS, (l) => tun3(nearQ(l)), zoomS, fix3('ones')]), quick: (l) => tun3(nearQ(l)) },
   { id: '2A1-6', unit: 11, rounds: 10, big: true, gen: seqOf([dialS('blocks'), splitS, cmpS, zoomS, dialS('hear'), (l) => fish3(digitQ(l)), order3, fix3('tens'), dialS('words'), (l) => fp3(nearQ(l), l)]) },
   // 第 2 章：加法和减法（一）：凑整十的算法，线段图
-  { id: '2A2-1', unit: 12, rounds: 6, gen: seqOf([bondS('+'), (l) => tun3(calc3(P3.addEasy)(l)), bondS('+'), (l) => fish3(calc3(P3.addEasy)(l)), bondS('+'), (l) => fp3(calc3(P3.addCross)(l), l)]), quick: (l) => tun3(calc3(P3.addEasy)(l)) },
-  { id: '2A2-2', unit: 12, rounds: 6, gen: seqOf([bondS('-'), (l) => tun3(calc3(P3.subEasy)(l)), bondS('-'), (l) => fish3(calc3(P3.subEasy)(l)), bondS('-'), (l) => fp3(calc3(P3.subCross)(l), l)]), quick: (l) => tun3(calc3(P3.subEasy)(l)) },
-  { id: '2A2-3', unit: 12, rounds: 6, gen: seqOf([barS('pw'), barT('pw'), barS('pw'), barF('pw'), barS('pw'), barP('pw')]), quick: barT('pw') },
-  { id: '2A2-4', unit: 12, rounds: 6, gen: seqOf([barS('cmp'), barT('cmp'), barS('cmp'), barF('cmp'), barS('cmp'), barP('cmp')]), quick: barT('cmp') },
-  { id: '2A2-5', unit: 12, rounds: 10, big: true, gen: seqOf([bondS('+'), barS('pw'), (l) => tun3(calc3(P3.subEasy)(l)), bondS('-'), barS('cmp'), (l) => fish3(calc3(P3.addEasy)(l)), barT('pw'), bondS('+'), barF('cmp'), (l) => fp3(calc3(P3.subCross)(l), l)]) },
+  { id: '2A2-1', unit: 12, rounds: 6, gen: seqOf([bond2('+'), ticket20('+'), bond2('+'), fish20(calc20('+')), bond2('+'), fp20(calc20('+'))]), quick: fish20(calc20('+')) },
+  { id: '2A2-2', unit: 12, rounds: 6, gen: seqOf([bond2('-'), ticket20('-'), bond2('-'), tun20(calc20('-')), bond2('-'), fp20(calc20('-'))]), quick: tun20(calc20('-')) },
+  { id: '2A2-3', unit: 12, rounds: 6, gen: seqOf([story('pw'), story('pw'), fam('pw'), story('pw'), tun20(miss20), story('pw')]), quick: tun20(miss20) },
+  { id: '2A2-4', unit: 12, rounds: 6, gen: seqOf([story('cmp'), story('cmp'), fam('cmp'), story('cmp'), fish20(calc20('mix')), story('cmp')]), quick: fish20(calc20('-')) },
+  { id: '2A2-5', unit: 12, rounds: 10, big: true, gen: seqOf([bond2('+'), story('pw'), ticket20('mix'), bond2('-'), story('cmp'), fam('pw'), tun20(calc20('-')), story('pw'), fam('cmp'), fp20(calc20('mix'))]) },
   // 第 3 章：加法和减法（二）：三位数的竖式，进位和退位
   { id: '2A3-1', unit: 13, rounds: 6, gen: seqOf([colS('+', 'n'), cT('+', 'n'), colS('-', 'n'), cF('-', 'n'), colS('+', 'n'), cP('-', 'n')]), quick: cT('+', 'n') },
   { id: '2A3-2', unit: 13, rounds: 6, gen: seqOf([rgS('+', 'o'), colS('+', 'o'), cT('+', 'o'), rgS('+', 'o'), colS('+', 'o'), cP('+', 'o')]), quick: cT('+', 'o') },

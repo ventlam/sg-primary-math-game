@@ -87,7 +87,7 @@ for (let i = +(process.env.FROM || 0); i < +(process.env.TO || 81); i++) {   // 
       }
       await page.waitForTimeout(150);
       note(st.kind, (await state()).done && inside, `站${i + 1} 第${ri + 1}题 ${sp.show} 点完没过${inside ? '' : '，有的在窗口外'}`);
-    } else if (['dial', 'split', 'cmp3', 'zoom', 'bond', 'bar'].includes(st.kind)) {
+    } else if (['dial', 'split', 'cmp3', 'zoom', 'bond', 'bar', 'fam'].includes(st.kind)) {
       // 二年级：数字轮的箭头、牌子、格子、数轴上的段和点、拆法、加减号，都按坐标真的点
       const box = (sel) => page.evaluate((sel) => { const e = document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, in: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }; }, sel);
       const choice = (v) => box(`#acts .choice[data-v="${v}"]`);
@@ -96,8 +96,9 @@ for (let i = +(process.env.FROM || 0); i < +(process.env.TO || 81); i++) {   // 
       else if (st.kind === 'split') { for (const v of sp.parts) await go(await centre('card', sp.cards.indexOf(v))); }
       else if (st.kind === 'cmp3') { const N = [String(sp.a), String(sp.b)]; if (st.phase === 'col') { await go(await centre('colp', [0, 1, 2].find((q) => N[0][q] !== N[1][q]))); await page.waitForTimeout(450); } await go(await centre('rowp', [sp.a, sp.b].indexOf(sp.ans))); }
       else if (st.kind === 'zoom') { let lo = 0, size = 1000; for (let q = 0; q < sp.depth - 1; q++) { const k = Math.floor((sp.n - lo) / (size / 10)); await go(await centre('seg', k)); lo += k * (size / 10); size /= 10; await page.waitForTimeout(450); } await go(await centre('dotp', Math.round((sp.n - lo) / (size / 10)))); }
-      else if (st.kind === 'bond') { await go(await centre('sp', sp.good)); await page.waitForTimeout(450); await go(await choice(sp.ans)); }
-      else { await go(await centre('opc', sp.op === '+' ? 0 : 1)); await page.waitForTimeout(450); await go(await choice(sp.ans)); }
+      else if (st.kind === 'bond') { const W = sp.ways || sp.pairs.map((pair, k) => ({ ok: k === sp.good })), okK = W.map((w, k) => (w.ok ? k : -1)).filter((k) => k >= 0); for (const k of sp.two ? okK : okK.slice(0, 1)) await go(await centre('sp', k)); await page.waitForTimeout(450); await go(await choice(sp.ans)); }
+      else if (st.kind === 'fam') { for (let k = 0; k < sp.tix.length; k++) if (sp.tix[k].ok) await go(await centre('fam', k)); }
+      else { if (st.phase === 'model') { await go(await centre('md', sp.good)); await page.waitForTimeout(470); } await go(await centre('opc', sp.op === '+' ? 0 : 1)); await page.waitForTimeout(450); await go(await choice(sp.ans)); }
       await page.waitForTimeout(150);
       note(st.kind, (await state()).done && inside, `站${i + 1} 第${ri + 1}题 ${sp.show} 点完没过${inside ? '' : '，有的在窗口外'}`);
     } else if (['col', 'colfix', 'regroup'].includes(st.kind)) {
@@ -123,14 +124,16 @@ for (let i = +(process.env.FROM || 0); i < +(process.env.TO || 81); i++) {   // 
   }
 }
 // 二年级的连点两下：点完哪一位、点完哪一段，画面换了，第二下落在新出来的东西上，不能算
-for (const [id, kind] of [['2A1-4', 'cmp3'], ['2A1-5', 'zoom'], ['2A2-1', 'bond'], ['2A2-3', 'bar']]) for (const gap of [80, 180, 300]) {
-  await page.evaluate((i) => { window.__game.startStation(i); const { P } = window.__game.state(); P.warm = false; P.next = null; P.lvl = 2; P.ri = 2; window.__game.nextRound(); }, STATIONS.findIndex((x) => x.id === id)); await page.waitForTimeout(500);
+for (const [id, kind, ri0] of [['2A1-4', 'cmp3'], ['2A1-5', 'zoom'], ['2A2-1', 'bond'], ['2A2-3', 'bar', 0]]) for (const gap of [80, 180, 300]) {
+  await page.evaluate(([i, ri]) => { window.__game.startStation(i); const { P } = window.__game.state(); P.warm = false; P.next = null; P.lvl = 2; P.ri = ri; window.__game.nextRound(); }, [STATIONS.findIndex((x) => x.id === id), ri0 ?? 2]); await page.waitForTimeout(500);
   const { spec: sp, kind: now } = await state(), N = [String(sp.a), String(sp.b)]; if (now !== kind) { note('连点两下', false, `${id} 出来的是 ${now}，不是 ${kind}`); continue; }
-  const c = kind === 'cmp3' ? await centre('colp', [0, 1, 2].find((q) => N[0][q] !== N[1][q])) : kind === 'zoom' ? await centre('seg', Math.floor(sp.n / 100)) : kind === 'bond' ? await centre('sp', sp.good) : await centre('opc', sp.op === '+' ? 0 : 1);
+  const c = kind === 'cmp3' ? await centre('colp', [0, 1, 2].find((q) => N[0][q] !== N[1][q])) : kind === 'zoom' ? await centre('seg', Math.floor(sp.n / 100)) : kind === 'bond' ? await centre('sp', sp.ways.findIndex((w) => w.ok)) : await centre('md', sp.good);
+  // 带着一件事的题：挑完图，加号减号出在图的左右两边，第二下点在那里也不能算
+  if (kind === 'bar') c.x -= 0.16 * (await page.evaluate((k) => document.querySelector(`#world [data-act="md"][data-k="${k}"]`).getBoundingClientRect().width, sp.good));
   const y = kind === 'cmp3' ? c.y - (await page.evaluate(() => document.querySelector('#world [data-act="colp"]').getBoundingClientRect().height)) / 4 : c.y;   // 一位的正中间是两个数中间的缝，往上挪到上面那个数上
   await tapAt(c.x, y); await page.waitForTimeout(gap); await tapAt(c.x, y); await page.waitForTimeout(60);
   const got = await page.evaluate(() => { const r = window.__game.state().P.r; return { kind: r.spec.kind, phase: r.phase, step: r.step, tries: r.tries, done: !!r.done }; });
-  note('连点两下', got.kind === kind && !got.tries && !got.done && (kind === 'zoom' ? got.step === 1 : got.phase === (kind === 'cmp3' ? 'row' : 'ans')), `${kind} 隔 ${gap} 毫秒 ${JSON.stringify(got)}`);
+  note('连点两下', got.kind === kind && !got.tries && !got.done && (kind === 'zoom' ? got.step === 1 : got.phase === (kind === 'cmp3' ? 'row' : kind === 'bar' ? 'op' : 'ans')), `${kind} 隔 ${gap} 毫秒 ${JSON.stringify(got)}`);
 }
 // 第 3 章的连点两下：换了一格、拆了一个、借了一个、按对了一位，第二下不能再算一次
 for (const [id, ri, kind, act] of [['2A3-2', 0, 'regroup', 'rg'], ['2A3-5', 0, 'regroup', 'rg'], ['2A3-5', 1, 'col', 'bor'], ['2A3-1', 0, 'col', 'key'], ['2A3-3', 3, 'colfix', 'ad']]) for (const gap of [80, 180, 300]) {
