@@ -19,10 +19,10 @@ STATIONS.forEach((st, si) => {
       if (sp && sp.kind === 'fact') { chk(sp.op === '+' ? 'factAdd' : 'factSub', { a: sp.a, b: sp.b }); }
       if (!sp) continue; kinds[sp.kind] = (kinds[sp.kind] || 0) + 1;
       // 带单位的答案（几点、多少钱）念的是“是 3:30。”“是 25 元。”
-      const isA = () => (sp.unit ? chk('isV', { v: fmt(sp.ans, sp.unit) }) : sp.big ? chk('seeAns') : chk('isN', { n: sp.ans }));   // 三位数的答案不念出来，只说“圈出来的才对”
+      const isA = () => (sp.big ? chk('seeAns') : sp.unit ? chk('isV', { v: fmt(sp.ans, sp.unit) }) : chk('isN', { n: sp.ans }));   // 三位数的答案不念出来，只说“圈出来的才对”
       if (sp.ans != null && !sp.unit && !sp.big) chk('wrong3', { n: sp.ans });
       if (sp.kind === 'clock') { for (const k of ['clkSet', 'clkNo', 'clkHelp', 'clkAsk', 'think']) chk(k); isA(); }
-      else if (sp.kind === 'pay') { for (const k of ['paySet', 'payLess', 'payMore', 'payFull', 'payHelp', 'payAsk', 'think']) chk(k); isA(); }
+      else if (sp.kind === 'pay') { for (const k of ['paySet', 'payLess', 'payMore', 'payFull', 'payHelp', 'payAsk', 'think']) chk(k); if (sp.lines) for (const [k, v] of sp.lines) chk(k, v); isA(); }
       if (sp.kind === 'clock' || sp.kind === 'pay') { /* 上面查过了 */ }
       else if (sp.kind === 'build') { chk('build', { n: sp.n }); if (sp.n > 40) { chk('buildFull100'); for (let m = 1; m <= 100; m++) chk('buildLess', { m }); } }
       else if (sp.kind === 'adj') { chk(sp.op === '+' ? 'adjAdd' : 'adjSub', { a: sp.a }); chk('buildFull100'); chk('adjEmpty'); chk('adjHelp'); chk('boardAsk'); chk('alightAsk'); for (let m = 0; m <= 100; m++) chk('adjNo', { m }); }

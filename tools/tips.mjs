@@ -17,7 +17,7 @@ const bad = [], kinds = {}; let n = 0;
 // 这个画面里能点的、能看的，一样一样问它会念什么
 const audit = async (where) => {
   const list = await page.evaluate(() => {
-    const over = ['garage', 'panel', 'result', 'hmap'].map((id) => document.getElementById(id)).find((e) => !e.hidden), rr = window.__game.state().P && window.__game.state().P.r, done = rr && rr.done, face = rr && rr.spec.face;   // 选项是钟面、硬币的题，上面的字不是答案，不比对
+    const over = ['garage', 'panel', 'result', 'hmap'].map((id) => document.getElementById(id)).find((e) => !e.hidden), rr = window.__game.state().P && window.__game.state().P.r, done = rr && rr.done, face = rr && (rr.spec.face || rr.spec.frac || ['yj', 'dc'].includes(rr.spec.unit));   // 分数念的是“五分之三”，几元几角只问“是这一个吗”，也不比对   // 选项是钟面、硬币的题，上面的字不是答案，不比对
     return [...(over || document.getElementById('stage')).querySelectorAll('button, [data-act], [data-num], [data-tip], #g-room')].filter((e) => !e.closest('[hidden]') && !(done && e.dataset.act) && getComputedStyle(e).display !== 'none' && e.getClientRects().length).map((e) => ({ what: e.id || e.dataset.act || e.dataset.tip || e.className, tip: window.__game.tipOf(e), text: !face && (['tun', 'fish', 'plank', 'ord', 'pair', 'tick'].includes(e.dataset.act) || e.matches('.choice')) ? e.textContent.trim() : '' }));
   });
   for (const x of list) {

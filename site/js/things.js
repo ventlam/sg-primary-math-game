@@ -28,7 +28,12 @@ export const MONEY = {
   zy: { u: 'yuan', den: [50, 20, 10, 5, 1] },
   ec: { u: 'cent', den: [25, 10, 5, 1] },
   eb: { u: 'usd', den: [20, 10, 5, 1] },
+  // 二年级下册：元和角混在一起，数的是角（100 是十元，10 是一元硬币）；美元和美分混在一起，数的是美分（100 是一美元）
+  zm: { u: 'yj', den: [100, 50, 10, 5, 1] },
+  em: { u: 'dc', den: [500, 100, 25, 10, 5, 1] },
 };
+const MIX = { zm: (v) => (v >= 10 ? ['zy', v / 10] : ['zc', v]), em: (v) => (v >= 100 ? ['eb', v / 100] : ['ec', v]) };
+const real = (set, v) => (MIX[set] ? MIX[set](v) : [set, v]);
 // 硬币：半径、底色、边色、上面的字
 const COIN = {
   zc: { 1: [40, '#E6EAF4', '#AEB6CC', '1角'], 5: [46, '#FFE08A', '#DDA92C', '5角'], 10: [54, '#EEF1F8', '#A4ADC6', '1元'] },
@@ -40,11 +45,11 @@ const NOTE = {
   zy: { 5: ['#E9D7FF', '#A77BFF'], 10: ['#D4E6FF', '#4D9BFF'], 20: ['#FFE3C2', '#F0933A'], 50: ['#CFF5E6', '#22B58F'], 100: ['#FFD3DC', '#F0566F'] },
   eb: { 1: ['#E3F6D9', '#58B368'], 5: ['#D6F3E8', '#2FA98C'], 10: ['#DDF0C8', '#7DA83A'], 20: ['#CDEFD9', '#2E9A5C'] },
 };
-export const isCoin = (set, v) => !!(COIN[set] && COIN[set][v]);
+export const isCoin = (set0, v0) => { const [set, v] = real(set0, v0); return !!(COIN[set] && COIN[set][v]); };
 // 一个钱占多宽（没放大以前）
-export const moneyW = (set, v) => (isCoin(set, v) ? COIN[set][v][0] * 2 : 168);
-export function money(set, v, x, y, z = 1, o = {}) {
-  const ring = o.hint ? '#FFC233' : null;
+export const moneyW = (set0, v0) => { const [set, v] = real(set0, v0); return isCoin(set, v) ? COIN[set][v][0] * 2 : 168; };
+export function money(set0, v0, x, y, z = 1, o = {}) {
+  const [set, v] = real(set0, v0), ring = o.hint ? '#FFC233' : null;
   if (isCoin(set, v)) {
     const [r, fill, edge, label] = COIN[set][v];
     return `<g transform="translate(${x} ${y}) scale(${z})"><circle r="${r}" cy="5" fill="${edge}" opacity=".55"/><circle r="${r}" fill="${fill}" stroke="${ring || edge}" stroke-width="${ring ? 9 : 5}"/><circle r="${r - 9}" fill="none" stroke="${edge}" stroke-width="2.5" stroke-dasharray="3 6" opacity=".8"/><path d="M${-r * 0.62} ${-r * 0.3}A${r * 0.7} ${r * 0.7} 0 0 1 ${-r * 0.1} ${-r * 0.68}" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".85"/><text y="${r * 0.26}" text-anchor="middle" font-family="${NUM}" font-size="${f1(r * (label.length > 2 ? 0.62 : 0.74))}" font-weight="800" fill="${NAVY}">${label}</text></g>`;
