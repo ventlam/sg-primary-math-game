@@ -27,7 +27,8 @@ STATIONS.forEach((st, si) => {
       else if (sp.kind === 'build') { chk('build', { n: sp.n }); if (sp.n > 40) { chk('buildFull100'); for (let m = 1; m <= 100; m++) chk('buildLess', { m }); } }
       else if (sp.kind === 'adj') { chk(sp.op === '+' ? 'adjAdd' : 'adjSub', { a: sp.a }); chk('buildFull100'); chk('adjEmpty'); chk('adjHelp'); chk('boardAsk'); chk('alightAsk'); for (let m = 0; m <= 100; m++) chk('adjNo', { m }); }
       else if (sp.kind === 'chart') { chk('chartTell'); chk('chartAsk'); chk('think'); chk('isN', { n: sp.ans }); }
-      else if (sp.kind === 'hop') chk(sp.tensOnly ? 'hopTens' : 'hop', { a: sp.a, b: sp.b });
+      else if (sp.kind === 'hop' && !sp.far) chk(sp.tensOnly ? 'hopTens' : 'hop', { a: sp.a, b: sp.b });
+      else if (sp.kind === 'hop') { for (const [k, v] of sp.lines) chk(k, v); chk('hopFarQ'); chk('wrong3', { n: sp.ans }); }   // 凑成一百：开到 100 号站，再问一共开了多少站
       else if (sp.kind === 'board') { chk('board', { a: sp.a, b: sp.b }); if (sp.fillAsk) { chk('fillAsk', { a: sp.a }); chk('fillGo', { k: 10 - sp.a % 10, b: sp.b }); } }
       else if (sp.kind === 'alight') { chk('alight', { a: sp.a, b: sp.b }); chk('alightNone', { b: sp.b }); for (let m = 1; m <= 9; m++) chk('alightWrong', { b: sp.b, m }); }
       else if (sp.kind === 'fact') chk(sp.op === '+' ? 'factAdd' : 'factSub', { a: sp.a, b: sp.b });
@@ -38,7 +39,7 @@ STATIONS.forEach((st, si) => {
       else if (sp.kind === 'pad') { chk(sp.sayk[0], sp.sayk[1]); chk('padGo'); chk('think'); isA(); }
       else if (sp.kind === 'fix') { chk('fixTell'); chk('fixAsk'); chk('think'); isA(); }
       else if (sp.kind === 'order') { chk('orderUp'); chk('orderDown'); chk('orderUpNo'); chk('orderDownNo'); }
-      else if (sp.kind === 'ticket') { chk('toN', { n: sp.n }); chk('ticketAsk'); chk('ticketNo'); }
+      else if (sp.kind === 'ticket') { if (!sp.plain) chk('toN', { n: sp.n }); chk('ticketAsk'); chk('ticketNo'); }
       else if (sp.kind === 'pair') { chk('pairTell'); chk('pairAsk'); chk('pairNo'); }
     }
   }

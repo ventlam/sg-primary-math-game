@@ -118,6 +118,16 @@ for (let i = +(process.env.FROM || 0); i < +(process.env.TO || STATIONS.length);
       }
       await page.waitForTimeout(150);
       note(st.kind, (await state()).done && inside, `站${i + 1} 第${ri + 1}题 ${sp.show} 点完没过${inside ? '' : '，有的在窗口外'}`);
+    } else if (['near', 'sym'].includes(st.kind) || (st.kind === 'hop' && sp.far)) {
+      // 二年级下册第 8、9 章：大步小步的按钮、好了、圆圈里的符号、到站以后的选项，都按坐标真的点
+      const box = (sel) => page.evaluate((sel) => { const e = typeof sel === 'number' ? document.querySelectorAll('#acts .act')[sel] : document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, in: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }; }, sel);
+      const choice = (v) => box(`#acts .choice[data-v="${v}"]`);
+      let inside = true; const go = async (c) => { if (!c) { inside = false; return; } inside = inside && c.in; await tapAt(c.x, c.y); await page.waitForTimeout(170); };
+      if (st.kind === 'sym') await go(await centre('sym', sp.ans));
+      else if (st.kind === 'near') { if (st.phase === 'move') { await go(await box(0)); for (let q = 0; q < sp.k; q++) await go(await box(1)); await go(await box(4)); } await page.waitForTimeout(450); await go(await choice(sp.ans)); }
+      else { if (st.phase !== 'ask') { let d = 100 - sp.a; while (d % 10) { await go(await box(1)); d--; } while (d > 0) { await go(await box(0)); d -= 10; } await page.waitForTimeout(600); } await page.waitForTimeout(450); await go(await choice(sp.ans)); }
+      await page.waitForTimeout(150);
+      note(st.kind + (st.kind === 'hop' ? ' far' : ''), (await state()).done && inside, `站${i + 1} 第${ri + 1}题 ${sp.show} 点完没过${inside ? '' : '，有的在窗口外'}`);
     } else if (st.kind === 'count' && st.phase === 'load') {
       const c = await page.evaluate(() => { const g = document.querySelector('#world [data-act]'); const r = g.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
       await tapAt(c.x, c.y); await page.waitForTimeout(200);
