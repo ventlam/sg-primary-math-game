@@ -182,14 +182,14 @@ const glows = () => page.evaluate(() => [...document.querySelectorAll('#world .w
   const until = async (text, ms = 9000) => { const t0 = Date.now(); while (Date.now() - t0 < ms && (await last()) !== text) await page.waitForTimeout(100); return last(); };   // 声音念完了才换，所以等到换了为止
   // 问的那一句是什么：一出题就记下来。点错一个选项，提示说完，上面要换回这一句；提示还在的时候按小喇叭，念的也是这一句
   const wrong = async () => { const v = await P('sp.opts.findIndex((x) => x !== sp.ans)'), a = await P(`sp.kind === 'tunnel' ? 'tun' : 'fish'`); await tap(`#world [data-act="${a}"][data-k="${v}"]`, 80); };
-  for (const [id, kind] of [['1B12-3', 'tunnel'], ['1B12-3', 'fish']]) {
+  for (const [id, kind] of [['1B13-5', 'tunnel'], ['1B12-3', 'fish']]) {
     await go(ix(id), kind, 2); await page.waitForTimeout(700); const q = await last(); await wrong(); const hint = await last(), back = await until(q);
     check(`${kind === 'tunnel' ? '选隧道' : '点星星'}：答错以后先请他再想一想，说完题目又回来`, hint !== q && back === q, JSON.stringify({ q, hint, back }));
     await go(ix(id), kind, 2); await page.waitForTimeout(700); const q2 = await last(); await wrong(); await tap('#b-say', 80); const say = await last();
     check(`${kind === 'tunnel' ? '选隧道' : '点星星'}：答错以后马上按小喇叭，念的是题目`, say === q2, JSON.stringify({ q2, say }));
   }
   // 换语言的时候提示还在：过一会儿换回来的是新语言的题目
-  await go(ix('1B12-3'), 'tunnel', 2); await page.waitForTimeout(700); await wrong(); await page.evaluate(() => document.querySelector('#b-lang').click()); await page.waitForTimeout(3200); const en = await last(); await page.evaluate(() => document.querySelector('#b-lang').click());
+  await go(ix('1B13-5'), 'tunnel', 2); await page.waitForTimeout(700); await wrong(); await page.evaluate(() => document.querySelector('#b-lang').click()); await page.waitForTimeout(3200); const en = await last(); await page.evaluate(() => document.querySelector('#b-lang').click());
   check('答错以后换成英文：回来的是英文的题目', !/[\u4e00-\u9fff]/.test(en) && /\d/.test(en), en);
 
   // 比两队人数，和往秤上加沙子，说的是各自的话

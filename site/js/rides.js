@@ -5,6 +5,16 @@ const NS = 'http://www.w3.org/2000/svg';
 const R = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const rnd = (a, b) => a + Math.random() * (b - a);
 export const ORDER = ['whack', 'match', 'slice', 'sling', 'guard', 'stars'];
+// 隔一站玩一局：六种打乱了各出一次，再重新打乱。存在 S.ride 里：n 是每一种玩到第几轮，bag 是这一圈还没出的，last 是刚玩过的，rest 是下一站前面歇一次。
+// 以前的存档没有这一项：played 是玩过几站，以前六种照站号轮着来，就当每一种各玩过那么多轮
+export const newBag = (played) => ({ n: Object.fromEntries(ORDER.map((k) => [k, Math.floor(played / ORDER.length)])), bag: [], last: '', rest: false });
+// 这一站前面玩哪一种、第几轮（越往后越快）；歇一次的时候是 null
+export function nextRide(rd, shuffle) {
+  if (rd.rest) { rd.rest = false; return null; }
+  if (!rd.bag.length) do rd.bag = shuffle(ORDER); while (rd.bag[0] === rd.last);   // 换一圈的时候，不接着出刚玩过的那一种
+  const kind = rd.last = rd.bag.shift(); rd.n[kind] = (rd.n[kind] || 0) + 1; rd.rest = true;
+  return { kind, lvl: rd.n[kind] };
+}
 export const KEY = { whack: 'rWhack', match: 'rMatch', slice: 'rSlice', sling: 'rSling', guard: 'rGuard', stars: 'ride' };
 
 const timebar = () => `<rect x="320" y="966" width="960" height="14" rx="7" fill="#fff" opacity=".4"/><rect id="ridebar" x="320" y="966" width="960" height="14" rx="7" fill="#FFC233"/>`;
