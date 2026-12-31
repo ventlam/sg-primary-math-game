@@ -1,7 +1,7 @@
 import { T, SKIN_IDS, setSkin, TRAINS, NUM, INK, BLOB, BLOB_D, defs, blob, mini, train, engine, carriage, PITCH, PITCH_C, backdrop, rail, platform, station, ground, signBoard, pod, group, star, sparkle } from './art.js';
-import { STR, tr, timeText, fracWords } from './i18n.js';
+import { STR, tr, timeText, toText, fracWords } from './i18n.js';
 import * as A from './audio.js';
-import { STATIONS, V1_IDS, BOOKS, bookOf, partNo, R, shuffle, options, fmt, setCur, breakup, cardEq } from './levels.js';
+import { STATIONS, V1_IDS, BOOKS, bookOf, partNo, R, shuffle, options, fmt, setCur, breakup, cardEq, apText } from './levels.js';
 import * as RD from './rides.js';
 import { PETS, WEAR, TOP, petOf, grown, petDefs, petArt, eggArt, wearIcon, roomArt } from './pets.js';
 import { CUTS, parts, apart, outline, cutLines, fig } from './shapes.js';
@@ -207,7 +207,7 @@ function win() {
   if (r.src != null) { log.rq++; if (first) log.rf++; RV.attempt(recOf(r.src).rv, today(), first); }   // 回头看的一题：到了日子的，答对往后排，答错明天再来
   if (first) { rec.first++; P.first++; P.combo = Math.min(5, P.combo + 1); S.stars++; } else P.combo = Math.max(0, P.combo - 1);
   if (!r.spec.warm) {
-    const fast = { ruler: 25000, sense: 15000, scale: 25000, bal: 40000, heavy: 15000, col: 45000, colfix: 25000, regroup: 40000, dial: 25000, split: 22000, cmp3: 16000, zoom: 25000, bond: 25000, bar: 25000, len: 16000, rope: 20000, units: 20000, match: 20000, graph: 20000, clock: 30000, pay: 40000, adj: 30000, chart: 15000, count: 30000, board: 30000, alight: 30000, three: 30000, build: 25000, hop: 25000, ticket: 30000, fam: 30000, arr: 30000, sent: 30000, near: 30000, sym: 15000, purses: 16000, spend: 40000, cutbar: 30000, fpick: 15000, order: 25000, pair: 30000, fix: 15000, pad: 20000, eq: 30000, share: 40000, grp: 30000, figs: 15000, paint: 20000, join: 15000 }[r.spec.kind] || 12000;
+    const fast = { ruler: 25000, sense: 15000, scale: 25000, bal: 40000, heavy: 15000, col: 45000, colfix: 25000, regroup: 40000, dial: 25000, split: 22000, cmp3: 16000, zoom: 25000, bond: 25000, bar: 25000, len: 16000, rope: 20000, units: 20000, match: 20000, graph: 20000, clock: 30000, pay: 40000, adj: 30000, chart: 15000, count: 30000, board: 30000, alight: 30000, three: 30000, build: 25000, hop: 25000, ticket: 30000, fam: 30000, arr: 30000, sent: 30000, near: 30000, sym: 15000, purses: 16000, spend: 40000, cutbar: 30000, fpick: 15000, span: 40000, tank: 30000, pour: 30000, order: 25000, pair: 30000, fix: 15000, pad: 20000, eq: 30000, share: 40000, grp: 30000, figs: 15000, paint: 20000, join: 15000 }[r.spec.kind] || 12000;
     if (first && dt < fast) { P.streak++; P.miss = 0; if (P.streak >= 2) { P.lvl = Math.min(3, P.lvl + 1); P.streak = 0; P.scaf = false; } }
     else if (!first) { P.miss++; P.streak = 0; if (P.miss >= 2) { P.lvl = Math.max(1, P.lvl - 1); P.miss = 0; P.scaf = true; } }
     else P.streak = 0;
@@ -276,7 +276,7 @@ const taleCard = (st) => { const h = taleH(st); return `<g class="tap" data-act=
 // 新玩法里答错一次：先说再想一想，第二次起把答案圈出来、念出来
 function oops(r, wrong) { miss(wrong === undefined ? wrong : r.spec.yn ? t(wrong ? 'ynYes' : 'ynNo') : r.spec.frac ? fracTxt(wrong) : r.spec.unit ? lab(r, wrong) : wrong); if (r.tries >= 2) { r.reveal = true; if (r.spec.big) say('seeAns'); else if (r.spec.unit) say('isV', { v: lab(r, r.spec.ans) }); else say('isN', { n: r.spec.ans }); } else say('think'); }
 // 带单位的答案（几点、多少钱）怎么写；选项上的字多了就小一点
-const lab = (r, v) => (r.spec.unit ? fmt(v, r.spec.unit) : v);
+const lab = (r, v) => (r.spec.unit === 'ap' ? apText(S.lang, v) : r.spec.unit ? fmt(v, r.spec.unit) : v);   /* 带上午下午的时间跟着语言写 */
 // 售货机上面挂着的：一样东西和它的价钱；两样都买的，两样东西、两个价钱
 const shelf = (sp, text, o) => (sp.tags ? sp.tags.map(([g, v], q) => good(g, 214, 242 + q * 84, 0.5) + tag(410, 240 + q * 84, fmt(v, sp.unit), 0.6)).join('') : good(sp.good, 226, 272, 0.78) + tag(text.length > 4 ? 424 : 438, 278, text, text.length > 4 ? 0.64 : 0.78, o));   // 字多的价钱牌小一些，不伸到外面
 // 分数记成一个数：分子乘 100 加分母，305 就是五分之三
@@ -345,7 +345,7 @@ function barModel(p, cx, cy) {
     + (p.diff == null ? seg(x0 + Ls + 6, cy + 12, Lb - Ls - 6, 58, null, 0) : `<rect x="${x0 + Ls + 6}" y="${cy + 12}" width="${Lb - Ls - 6}" height="58" rx="16" fill="#fff" stroke="#232A7A" stroke-width="4" stroke-dasharray="10 8"/>${txt(x0 + (Ls + Lb) / 2 + 3, cy + 59, p.diff, Math.min(50, Math.round((Lb - Ls - 20) / (String(p.diff).length * 0.68))))}`);
 }
 /* ───────── 二年级上册第 4、5 章的画：尺子、包裹、砝码、秤、天平 ───────── */
-const uw = (u) => t({ cm: 'uCm', m: 'uM', g: 'uG', kg: 'uKg' }[u]);
+const uw = (u) => t({ cm: 'uCm', m: 'uM', g: 'uG', kg: 'uKg', L: 'uL', am: 'uAm', pm: 'uPm', lt: 'uLt', gt: 'uGt' }[u]);
 // 一把尺子：0 刻度在 x0，一厘米宽 U，一共 n 厘米；hi 是要圈出来的那个数
 const rulerSvg = (x0, y, U, n, hi) => {
   let s = `<rect x="${x0 - 26}" y="${y + 7}" width="${n * U + 136}" height="84" rx="14" fill="#B8791A" opacity=".4"/><rect x="${x0 - 26}" y="${y}" width="${n * U + 136}" height="84" rx="14" fill="#FFE9A8" stroke="#D99A1C" stroke-width="5"/>`;
@@ -396,8 +396,63 @@ const THING = {
   melon: `<ellipse rx="96" ry="70" fill="#4FC07A" stroke="#2E8E55" stroke-width="6"/><path d="M-60 -54C-76 -20 -76 20 -60 54M-22 -68C-34 -24 -34 24 -22 68M22 -68C34 -24 34 24 22 68M60 -54C76 -20 76 20 60 54" fill="none" stroke="#2E8E55" stroke-width="9" stroke-linecap="round"/><path d="M-70 -30C-62 -46 -48 -54 -34 -58" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".5"/>`,
   rice: `<path d="M-60 70C-78 20 -70 -30 -30 -44L-40 -66C-20 -76 20 -76 40 -66L30 -44C70 -30 78 20 60 70z" fill="#F4E3BE" stroke="#C9A566" stroke-width="6" stroke-linejoin="round"/><path d="M-32 -46H32" stroke="#C0563A" stroke-width="9" stroke-linecap="round"/><ellipse cx="-12" cy="18" rx="7" ry="13" fill="#fff" stroke="#C9A566" stroke-width="3" transform="rotate(-20 -12 18)"/><ellipse cx="12" cy="24" rx="7" ry="13" fill="#fff" stroke="#C9A566" stroke-width="3" transform="rotate(24 12 24)"/>`,
 };
-const thing = (it, x, y) => { const g = { book: 4, ticket: 6, balloon: 5, ballw: 3, bag: 1 }[it]; return g != null ? good(g, x, y, 1.9) : `<g transform="translate(${x} ${y}) scale(1.9)"><ellipse cy="74" rx="70" ry="10" fill="#232A7A" opacity=".12"/>${THING[it === 'pencilw' ? 'pencil' : it]}</g>`; };
+const THING_AS = { bfast: 'apple', school: 'bag', read: 'book', ballp: 'ballw', home: 'ticket', balloonp: 'balloon' };   /* 上午下午的题借现成的画 */
+const thing = (it0, x, y) => { const it = THING_AS[it0] || it0, g = { book: 4, ticket: 6, balloon: 5, ballw: 3, bag: 1 }[it]; return g != null ? good(g, x, y, 1.9) : `<g transform="translate(${x} ${y}) scale(1.9)"><ellipse cy="74" rx="70" ry="10" fill="#232A7A" opacity=".12"/>${THING[it === 'pencilw' ? 'pencil' : it]}</g>`; };
 const I_STICK = `<svg class="pic" viewBox="-44 -44 88 88"><rect x="-40" y="-13" width="80" height="26" rx="8" fill="#FFE9A8" stroke="#D99A1C" stroke-width="6"/></svg>`;
+/* ───────── 二年级下册第 12、13 章的画：装水的东西、杯子、量杯、水箱、两行字的牌子 ───────── */
+const t12 = (m) => ((m - 60 + 7200) % 720) + 60;   // 钟面上只有 1:00 到 12:55
+const WATER = '#5CC2FF', WATER_D = '#2C8FD0';
+// 装水的东西：底边的中点在 (x, y)。fill 是还剩多少水（0 到 1），ci 是颜色（0 红，3 蓝）
+const VESSEL = {
+  jug: ['M-60 0Q-76 -92 -50 -152L-56 -178H52L46 -152Q76 -92 60 0z', 178, '<path d="M60 -134Q112 -126 106 -74Q102 -44 66 -42" fill="none" stroke="C" stroke-width="13" stroke-linecap="round"/>'],
+  bottle: ['M-48 0V-112Q-48 -142 -23 -158V-200H23V-158Q48 -142 48 -112V0z', 200, ''],
+  pot: ['M-96 0Q-108 -62 -90 -112H90Q108 -62 96 0z', 112, '<path d="M-96 -84H-122M96 -84H122" stroke="C" stroke-width="13" stroke-linecap="round"/>'],
+  vase: ['M-42 0Q-96 -72 -42 -142Q-30 -162 -46 -188H46Q30 -162 42 -142Q96 -72 42 0z', 188, ''],
+  bucket: ['M-74 0L-94 -156H94L74 0z', 156, '<path d="M-90 -156Q0 -262 90 -156" fill="none" stroke="C" stroke-width="10" stroke-linecap="round"/>'],
+};
+let vesselN = 0;
+function vessel(type, x, y, z, fill, ci, o = {}) {
+  const [d, h, extra] = VESSEL[type], id = 'vs' + (vesselN++ % 400), c = BLOB[ci], dk = BLOB_D[ci], top = -h * Math.max(0, Math.min(1, fill)) * 0.9;
+  return `<g transform="translate(${x} ${y}) scale(${z})"${o.dim ? ' opacity=".4"' : ''}>${o.hi ? `<rect x="-128" y="${-h - 34}" width="256" height="${h + 62}" rx="40" fill="#FFF6D8" stroke="#FF5AAB" stroke-width="9"/>` : ''}<ellipse cy="8" rx="82" ry="12" fill="#232A7A" opacity=".12"/>${extra.replace(/C/g, dk)}<clipPath id="${id}"><path d="${d}"/></clipPath><path d="${d}" fill="#fff"/><path d="${d}" fill="${c}" opacity=".22"/>${fill > 0 ? `<g clip-path="url(#${id})"><rect x="-130" y="${top.toFixed(1)}" width="260" height="${(-top + 4).toFixed(1)}" fill="${WATER}"/><rect x="-130" y="${top.toFixed(1)}" width="260" height="9" fill="#fff" opacity=".45"/></g>` : ''}<path d="${d}" fill="none" stroke="${dk}" stroke-width="8" stroke-linejoin="round"/></g>`;
+}
+// 一个杯子：倒满了是蓝的。底边的中点在 (x, y)
+const cupSvg = (x, y, full, z = 1, pop) => `<g${pop ? ' class="pop"' : ''}><g transform="translate(${x} ${y}) scale(${z})"><path d="M-23 -58L-17 0H17L23 -58z" fill="#fff" fill-opacity=".8"/>${full ? `<path d="M-21.6 -46L-17 0H17L21.6 -46z" fill="${WATER}"/>` : ''}<path d="M-23 -58L-17 0H17L23 -58z" fill="none" stroke="#232A7A" stroke-width="5" stroke-linejoin="round"/></g></g>`;
+// 一个 1 升的量杯
+const beakerSvg = (x, y, full, z = 1, pop) => `<g${pop ? ' class="pop"' : ''}><g transform="translate(${x} ${y}) scale(${z})"><path d="M-34 -100V0H34V-100" fill="#fff" fill-opacity=".8"/>${full ? `<rect x="-32" y="-84" width="64" height="84" fill="${WATER}"/>` : ''}<path d="M-42 -104L-34 -100V0H34V-100L42 -104" fill="none" stroke="#232A7A" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><path d="M-34 -84H-14M-34 -56H-22M-34 -28H-22" stroke="#232A7A" stroke-width="4" stroke-linecap="round"/><text x="8" y="-34" text-anchor="middle" font-family="${NUM}" font-size="30" font-weight="800" fill="#232A7A">1</text></g></g>`;
+// 水箱：底边的中点在 (cx, by)，高 400，一格 1 升。p.max 是装满是几升（10 升的每格写数，20 升的隔 5 写一个），p.v 是现在的水有几升。o.hint 是该到哪里，o.hi 把水面的数写出来
+function tankSvg(cx, by, p, z = 1, o = {}) {
+  const H = o.H || 400, W = o.W || 250, u = H / p.max, y = (n) => -n * u, step = p.max > 10 || p.sparse ? 5 : u < 34 ? 2 : 1, fs = 36;   /* 写数的格子：20 升的隔 5 写一个；10 升的每格都写，图里的水箱矮，隔一格写一个；p.sparse（第三档的图）只写 0、5、10 */
+  let s = `<g transform="translate(${cx} ${by}) scale(${z})"><rect x="${-W / 2 - 14}" y="${-H - 30}" width="${W + 28}" height="${H + 44}" rx="30" fill="${T.frame}" opacity=".35" transform="translate(0 10)"/><rect x="${-W / 2 - 14}" y="${-H - 30}" width="${W + 28}" height="${H + 44}" rx="30" fill="#fff" stroke="${T.frame}" stroke-width="8"/>`;
+  if (p.v > 0) s += `<rect x="${-W / 2}" y="${y(p.v).toFixed(1)}" width="${W}" height="${(p.v * u).toFixed(1)}" rx="6" fill="${WATER}"/><rect x="${-W / 2}" y="${y(p.v).toFixed(1)}" width="${W}" height="8" fill="#fff" opacity=".5"/>`;
+  for (let n = 0; n <= p.max; n++) { const big = n % step === 0; s += `<path d="M${-W / 2} ${y(n).toFixed(1)}h${big ? 46 : 24}" stroke="#232A7A" stroke-width="${big ? 5 : 3}" stroke-linecap="round"/>` + (big ? `<text x="${-W / 2 - 30}" y="${(y(n) + 13).toFixed(1)}" text-anchor="end" font-family="${NUM}" font-size="${fs}" font-weight="800" fill="#232A7A" stroke="#fff" stroke-width="7" stroke-linejoin="round" paint-order="stroke">${n}</text>` : ''); }
+  if (o.hint != null) s += `<path d="M${-W / 2} ${y(o.hint).toFixed(1)}H${W / 2}" stroke="#FF5AAB" stroke-width="7" stroke-dasharray="16 12" stroke-linecap="round"/><path d="M${W / 2 + 54} ${y(o.hint).toFixed(1)}l-34 -20v40z" fill="#FF5AAB"/>`;
+  if (o.hi && p.v > 0) s += `<g transform="translate(${W / 2 + 70} ${y(p.v).toFixed(1)})"><rect x="-50" y="-36" width="100" height="72" rx="24" fill="#FFF6D8" stroke="#E39A0B" stroke-width="6"/><text y="20" text-anchor="middle" font-family="${NUM}" font-size="54" font-weight="800" fill="#232A7A">${p.v}</text></g>`;
+  return s + `<text x="${W / 2 - 16}" y="${-H + 16}" text-anchor="end" font-family="${NUM}" font-size="34" font-weight="800" fill="${T.frame}">${uw('L')}</text></g>`;
+}
+// 带上午下午的时间写成两行：中文“上午”在上、钟点在下；英文钟点在上、a.m. 在下。钟点写大一些
+const apT = (x, y, v, big) => { const s = apText(S.lang, v), i = s.indexOf(' '), zh = S.lang === 'zh', tm = zh ? s.slice(i + 1) : s.slice(0, i), per = zh ? s.slice(0, i) : s.slice(i + 1); return zh ? txt(x, y - big * 0.36, per, Math.round(big * 0.56)) + txt(x, y + big * 0.66, tm, big) : txt(x, y + big * 0.12, tm, big) + txt(x, y + big * 0.8, per, Math.round(big * 0.56)); };
+// 两行字的牌子（开车和到站的时间）
+function sign2(x, y, a, b) {
+  const em = (s) => [...String(s)].reduce((q, ch) => q + (/[0-9a-z.+−→']/i.test(ch) ? 0.6 : /[ :]/.test(ch) ? 0.3 : 1), 0), n = Math.max(em(a), em(b)), fs = Math.min(84, Math.round(560 / n)), w = Math.max(420, n * fs + 110);
+  return `<g transform="translate(${x} ${y})"><rect x="${-w / 2 - 6}" y="-136" width="${w + 12}" height="284" rx="48" fill="${T.led}" opacity=".45"/><rect x="${-w / 2}" y="-118" width="${w}" height="272" rx="44" fill="${T.dark}" opacity=".5"/><rect x="${-w / 2}" y="-130" width="${w}" height="272" rx="44" fill="${T.sign}" stroke="${T.led}" stroke-width="6"/><path d="M${-w / 2 + 34} -106H${w / 2 - 120}" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".28"/><text y="-22" text-anchor="middle" font-family="${NUM}" font-size="${fs}" font-weight="800" fill="#fff">${a}</text><text y="${78}" text-anchor="middle" font-family="${NUM}" font-size="${fs}" font-weight="800" fill="#FFE08A">${b}</text></g>`;
+}
+// 钟外面的一圈：从 a0 度起，顺着（dir 是 1）或者倒着（-1）走了 n 格，一格 30 度（五分钟，或者一小时）。nums 把每一格是多少写出来
+function ringArc(cx, cy, R0, a0, n, dir, per, nums) {
+  if (n <= 0) return ''; const sw = Math.min(n * 30, 359.9), pt = (deg, q = R0) => { const g = (deg - 90) * Math.PI / 180; return [(cx + Math.cos(g) * q).toFixed(1), (cy + Math.sin(g) * q).toFixed(1)]; };
+  const [x1, y1] = pt(a0), [x2, y2] = pt(a0 + dir * sw);
+  let s = `<path d="M${x1} ${y1}A${R0} ${R0} 0 ${sw > 180 ? 1 : 0} ${dir > 0 ? 1 : 0} ${x2} ${y2}" fill="none" stroke="#FFC233" stroke-width="30" stroke-linecap="round"/><circle cx="${x1}" cy="${y1}" r="9" fill="#232A7A"/>`;
+  for (let k = 1; k <= Math.min(n, 12); k++) { const [x, y] = pt(a0 + dir * k * 30); s += nums ? `<circle cx="${x}" cy="${y}" r="29" fill="#fff" stroke="#E39A0B" stroke-width="4"/><text x="${x}" y="${+y + 12}" text-anchor="middle" font-family="${NUM}" font-size="${k * per > 9 ? 33 : 38}" font-weight="800" fill="#232A7A">${k * per}</text>` : `<circle cx="${x}" cy="${y}" r="9" fill="#fff" stroke="#232A7A" stroke-width="4"/>`; }
+  return s;
+}
+// 比 1 升多还是少的题里的东西：一杯水、一勺汤、一小瓶牛奶、一桶水、一浴缸水、一鱼缸水
+Object.assign(THING, {
+  cupw: `<path d="M-46 -70L-34 60H34L46 -70z" fill="#fff" fill-opacity=".85"/><path d="M-42 -30L-34 60H34L42 -30z" fill="${WATER}"/><path d="M-46 -70L-34 60H34L46 -70z" fill="none" stroke="#232A7A" stroke-width="6" stroke-linejoin="round"/>`,
+  spoon: `<path d="M20 -6L96 -62" stroke="#9AA3D8" stroke-width="16" stroke-linecap="round"/><ellipse cx="-24" cy="14" rx="56" ry="36" fill="#E8ECFF" stroke="#7C86C8" stroke-width="6" transform="rotate(-18 -24 14)"/><ellipse cx="-24" cy="16" rx="40" ry="22" fill="#FFC77A" transform="rotate(-18 -24 16)"/>`,
+  milk: `<path d="M-30 64V-20Q-30 -44 -14 -54V-78H14V-54Q30 -44 30 -20V64z" fill="#fff" stroke="#232A7A" stroke-width="6" stroke-linejoin="round"/><rect x="-18" y="-94" width="36" height="20" rx="6" fill="#4D9BFF" stroke="#2C74DE" stroke-width="4"/><rect x="-27" y="-4" width="54" height="40" fill="#BFE3FF"/><path d="M-30 -4H30M-30 36H30" stroke="#232A7A" stroke-width="4"/>`,
+  bucket: `<path d="M-70 -50Q0 -150 70 -50" fill="none" stroke="#7C86C8" stroke-width="9" stroke-linecap="round"/><path d="M-78 -50L-60 66H60L78 -50z" fill="#7FD6FF" stroke="${WATER_D}" stroke-width="6" stroke-linejoin="round"/><ellipse cy="-50" rx="78" ry="16" fill="${WATER}" stroke="${WATER_D}" stroke-width="6"/>`,
+  tub: `<path d="M-110 -20H110V10Q110 56 60 56H-60Q-110 56 -110 10z" fill="#fff" stroke="#7C86C8" stroke-width="7" stroke-linejoin="round"/><path d="M-102 -13H102V0H-102z" fill="${WATER}"/><path d="M-70 56V70M70 56V70" stroke="#7C86C8" stroke-width="12" stroke-linecap="round"/><path d="M84 -20V-62Q84 -84 62 -84" fill="none" stroke="#7C86C8" stroke-width="9" stroke-linecap="round"/><circle cx="-40" cy="-34" r="12" fill="#fff" stroke="#9AD4FF" stroke-width="4"/><circle cx="-14" cy="-46" r="9" fill="#fff" stroke="#9AD4FF" stroke-width="4"/>`,
+  fishtank: `<rect x="-100" y="-66" width="200" height="130" rx="12" fill="#BFE9FF" stroke="${WATER_D}" stroke-width="7"/><rect x="-96" y="-62" width="192" height="14" fill="#fff" opacity=".8"/><path d="M-30 6C-10 -18 26 -18 44 6C26 30 -10 30 -30 6zM-30 6L-58 -14V26z" fill="#FF9F43" stroke="#D8621A" stroke-width="4" stroke-linejoin="round"/><circle cx="24" cy="0" r="5" fill="#232A7A"/><path d="M-72 60V30M-60 60V40" stroke="#2E9E5B" stroke-width="8" stroke-linecap="round"/>`,
+});
 // 题目不是算式、是一幅图的时候：一个钟、一块写着时间的牌子、一排钱、两样东西的价钱、带的钱和要买的东西
 function picSvg(spec, cx, cy) {
   const p = spec.pic, u = spec.unit;
@@ -416,9 +471,17 @@ function picSvg(spec, cx, cy) {
     return e;
   }
   if (p.t === 'scale') return scaleSvg(cx, cy - 10, p, 0.94);
+  if (p.t === 'clk2') return clock(cx - 250, cy, 138, p.a) + `<path d="M${cx - 64} ${cy}H${cx + 46}M${cx + 16} ${cy - 30}L${cx + 50} ${cy}L${cx + 16} ${cy + 30}" fill="none" stroke="#232A7A" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>` + clock(cx + 250, cy, 138, p.b);   // 两个钟：开车、到站
+  if (p.t === 'end') return clock(cx - 300, cy, 138, p.m) + board(cx + 190, cy - 10, '+ ' + p.d + ' ' + t(p.hour ? 'uHr' : 'uMin'), 0.86);   // 现在的时间，再过多久
+  if (p.t === 'ap2') return card(1260) + txt(cx, cy + 28, apText(S.lang, p.a) + ' → ' + apText(S.lang, p.b), 72);   // 上午几点到下午几点
+  if (p.t === 'tank') return tankSvg(cx + 10, cy + 152, p, 1, { H: 240, W: 420, hi: P && P.r && P.r.done });   /* 图里的水箱矮一些、宽一些，数字照样大 */
+  if (p.t === 'cups') {   // 两样东西的水都倒进了杯子：上面一排是红的，下面一排是蓝的
+    const row = (n, y, k) => vessel(p.cs[k], cx - 480, y + 56, 0.56, 0, k ? 3 : 0) + Array.from({ length: n }, (_, i) => cupSvg(cx - 350 + i * 96, y + 40, true, 1.3)).join('');
+    return `<rect x="${cx - 590}" y="${cy - 160}" width="1180" height="320" rx="56" fill="${T.frame}" opacity=".35" transform="translate(0 10)"/><rect x="${cx - 590}" y="${cy - 160}" width="1180" height="320" rx="56" fill="url(#gcard)" stroke="${T.frame}" stroke-width="8"/>` + row(p.a, cy - 78, 0) + row(p.b, cy + 78, 1);
+  }
   if (p.t === 'two') {   // 两样东西各挂一块牌子：米是两卷绳子，克和千克是两个包裹；红的长、重
     const X = [cx - 290, cx + 300];
-    return card(1180) + [p.a, p.b].map((v, i) => (p.u === 'm' ? coil(X[i] - 170, cy + 52, i ? 3 : 0, i ? 0.8 : 1) : parcel(X[i] - 170, cy + 50, i ? 3 : 0, i ? 0.82 : 1)) + tag(X[i] + 30, cy, v + ' ' + uw(p.u), 0.9)).join('');
+    return card(1180) + [p.a, p.b].map((v, i) => (p.u === 'L' ? vessel('bucket', X[i] - 170, cy + 66, i ? 0.62 : 0.76, 0.8, i ? 3 : 0) : p.u === 'm' ? coil(X[i] - 170, cy + 52, i ? 3 : 0, i ? 0.8 : 1) : parcel(X[i] - 170, cy + 50, i ? 3 : 0, i ? 0.82 : 1)) + tag(X[i] + 30, cy, v + ' ' + uw(p.u), 0.9)).join('');
   }
   if (p.t === 'bar') { const U = Math.min(84, Math.floor(1000 / p.n)), w = p.n * U, x0 = cx - w / 2; return card(Math.max(420, w + 150)) + `<g transform="translate(0 ${cy - 46}) scale(1 0.62) translate(0 ${-(cy - 46)})">${ribbon(x0, cy - 46, w, 0)}</g>` + blocks(x0, cy - 18, p.n, U); }
   if (p.t === 'hto') { const m = hto(p.n, 0, 0), z = Math.min(1.2, 150 / m.H, 1000 / m.W); return card(Math.max(360, m.W * z + 120)) + hto(p.n, cx, cy, z).svg; }
@@ -912,7 +975,12 @@ const K = {
       }, (k) => uw(sp.us[k]));
       el.acts.querySelectorAll('button').forEach((b) => { if (r.out.includes(+b.dataset.v)) { b.classList.add('no'); b.disabled = true; } else if (r.reveal && sp.us[+b.dataset.v] === sp.u) b.classList.add('hint'); });
     },
-    draw(r) { const sp = r.spec; el.world.innerHTML = ground(560) + thing(sp.it, 800, 380) + numCard(sp.num + ' ' + (r.done ? uw(sp.u) : '?'), 660); },
+    draw(r) {
+      const sp = r.spec;
+      // 比 1 升多还是少：旁边摆一个 1 升的量杯比着看。上午还是下午：答对了把“上午 7:30”写全
+      if (sp.cap) el.world.innerHTML = ground(560) + thing(sp.it, 600, 380) + beakerSvg(1010, 470, true, 1.7) + txt(1010, 250, '1 ' + uw('L'), 60) + numCard(r.done ? uw(sp.u) : '?', 660);
+      else el.world.innerHTML = ground(560) + thing(sp.it, 800, 380) + numCard(sp.full != null ? (r.done ? apText(S.lang, sp.full) : sp.num + ' ?') : sp.num + ' ' + (r.done ? uw(sp.u) : '?'), 660);
+    },
   },
   /* 往秤上加：加到牌子上写的那么重 */
   scale: {
@@ -1057,7 +1125,7 @@ const K = {
       const tip = r.reveal && r.phase === 'move' && !r.done ? dot(((a / 60) % 12) * 30, '#232A7A') + dot((a % 60) * 6, '#FF5AAB') : '';
       const ok = r.done || r.phase === 'ask';
       el.world.innerHTML = station(600) + `<rect x="${cx - 16}" y="${cy + rr - 6}" width="32" height="${600 - cy - rr + 6}" fill="${T.frame}"/><rect x="${cx - 60}" y="586" width="120" height="16" rx="8" fill="${T.frame}"/>` + clock(cx, cy, rr, r.now, { hint: ok }) + tip
-        + `<rect x="1120" y="470" width="20" height="130" fill="${T.frame}"/>` + board(1130, 380, timeText(S.lang, a, r.spec.words && r.phase === 'move'), 1.02)
+        + `<rect x="1120" y="470" width="20" height="130" fill="${T.frame}"/>` + board(1130, 380, r.spec.to && r.phase === 'move' ? toText(S.lang, a) : timeText(S.lang, a, r.spec.words && r.phase === 'move'), 1.02)
         + [0, 1, 2].map((k) => `<g class="bob" style="animation-delay:${k * 0.2}s">${blob(1290 + k * 92, 596, 40, k + 3, { feet: true, mood: r.mood })}</g>`).join('');
       if (r.phase === 'move') syncTools(r);
     },
@@ -1167,7 +1235,7 @@ const K = {
   },
   /* 排大小：几个数，从小到大（或从大到小）一个一个点，点对的排到上面去 */
   order: {
-    intro: (sp) => [[sp.desc ? 'orderDown' : 'orderUp']],
+    intro: (sp) => [[sp.day ? 'orderDay' : sp.desc ? 'orderDown' : 'orderUp']],
     start(r) { r.got = []; say(this.intro(r.spec)); el.acts.innerHTML = ''; },
     draw(r) {
       const nums = r.spec.nums, n = nums.length, w = 320, x0 = 800 - (n * w) / 2; let s = ground(640) + rail(500);
@@ -1175,13 +1243,13 @@ const K = {
       s += `<g fill="${T.ink}" stroke="${T.ink}"><circle cx="${x0 + 40}" cy="566" r="${ra}"/><path d="M${x0 + 100} 566H${x0 + n * w - 110}" stroke-width="8" stroke-linecap="round" stroke-dasharray="4 22"/><path d="M${x0 + n * w - 120} 546l26 20-26 20" fill="none" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${x0 + n * w - 40}" cy="566" r="${rb}"/></g>`;
       for (let k = 0; k < n; k++) {
         const x = x0 + k * w + w / 2, v = r.got[k];
-        if (v != null) s += `<g class="${k === r.got.length - 1 ? 'pop' : ''}"><rect x="${x - 135}" y="330" width="270" height="160" rx="46" fill="${T.frame}" stroke="${T.frame}" stroke-width="8" opacity=".4" transform="translate(0 10)"/><rect x="${x - 135}" y="330" width="270" height="160" rx="46" fill="url(#gcard)" stroke="${T.frame}" stroke-width="8"/>${r.spec.frac ? fracT(x, 410, v, 62) : `<text x="${x}" y="${448 - (108 - labSize(lab(r, v), 108, 236)) * 0.34}" text-anchor="middle" font-family="${NUM}" font-size="${labSize(lab(r, v), 108, 236)}" font-weight="800" fill="#232A7A">${lab(r, v)}</text>`}</g>`;
+        if (v != null) s += `<g class="${k === r.got.length - 1 ? 'pop' : ''}"><rect x="${x - 135}" y="330" width="270" height="160" rx="46" fill="${T.frame}" stroke="${T.frame}" stroke-width="8" opacity=".4" transform="translate(0 10)"/><rect x="${x - 135}" y="330" width="270" height="160" rx="46" fill="url(#gcard)" stroke="${T.frame}" stroke-width="8"/>${r.spec.frac ? fracT(x, 410, v, 62) : r.spec.unit === 'ap' ? apT(x, 410, v, 72) : `<text x="${x}" y="${448 - (108 - labSize(lab(r, v), 108, 236)) * 0.34}" text-anchor="middle" font-family="${NUM}" font-size="${labSize(lab(r, v), 108, 236)}" font-weight="800" fill="#232A7A">${lab(r, v)}</text>`}</g>`;
         else s += `<rect x="${x - 135}" y="330" width="270" height="160" rx="46" fill="#fff" fill-opacity=".25" stroke="${T.ink}" stroke-width="7" stroke-dasharray="24 18"/>`;
       }
       nums.forEach((v, k) => {
         if (r.got.includes(v)) return;
         const x = x0 + k * w + w / 2, c = BLOB[(k * 2) % 5];
-        s += `<g class="tap ${r.bad === k ? 'shake' : ''}" data-act="ord" data-k="${k}"><g class="bob" style="animation-delay:${k * 0.17}s"><rect x="${x - 125}" y="712" width="250" height="170" rx="50" fill="${c}" stroke="${c}" stroke-width="14" opacity=".4" transform="translate(0 10)"/><rect x="${x - 125}" y="712" width="250" height="170" rx="50" fill="url(#gcard)" stroke="${c}" stroke-width="14"/>${r.spec.frac ? fracT(x, 797, v, 66) : `<text x="${x}" y="${836 - (112 - labSize(lab(r, v), 112, 216)) * 0.34}" text-anchor="middle" font-family="${NUM}" font-size="${labSize(lab(r, v), 112, 216)}" font-weight="800" fill="#232A7A">${lab(r, v)}</text>`}</g>${hit(x - 155, 690, 310, 220)}</g>`;
+        s += `<g class="tap ${r.bad === k ? 'shake' : ''}" data-act="ord" data-k="${k}"><g class="bob" style="animation-delay:${k * 0.17}s"><rect x="${x - 125}" y="712" width="250" height="170" rx="50" fill="${c}" stroke="${c}" stroke-width="14" opacity=".4" transform="translate(0 10)"/><rect x="${x - 125}" y="712" width="250" height="170" rx="50" fill="url(#gcard)" stroke="${c}" stroke-width="14"/>${r.spec.frac ? fracT(x, 797, v, 66) : r.spec.unit === 'ap' ? apT(x, 797, v, 74) : `<text x="${x}" y="${836 - (112 - labSize(lab(r, v), 112, 216)) * 0.34}" text-anchor="middle" font-family="${NUM}" font-size="${labSize(lab(r, v), 112, 216)}" font-weight="800" fill="#232A7A">${lab(r, v)}</text>`}</g>${hit(x - 155, 690, 310, 220)}</g>`;
       });
       el.world.innerHTML = s;
     },
@@ -1189,7 +1257,7 @@ const K = {
       if (r.done || a !== 'ord') return; const v = r.spec.nums[k]; if (r.got.includes(v)) return;
       const val = (x) => (r.spec.frac ? frVal(x) : x), left = r.spec.nums.filter((x) => !r.got.includes(x)), wv = r.spec.desc ? Math.max(...left.map(val)) : Math.min(...left.map(val)), want = left.find((x) => val(x) === wv);   // 分数按大小排，不是按记它的那个数排
       if (v === want) { r.got.push(v); r.bad = null; A.sfx('board'); if (r.got.length === r.spec.nums.length) return win(); return draw(); }
-      r.bad = k; miss(r.spec.frac ? fracTxt(v) : lab(r, v)); say(r.spec.desc ? 'orderDownNo' : 'orderUpNo'); draw();
+      r.bad = k; miss(r.spec.frac ? fracTxt(v) : lab(r, v)); say(r.spec.day ? 'orderDayNo' : r.spec.desc ? 'orderDownNo' : 'orderUpNo'); draw();
     },
   },
   /* 检票：车要开到 n 号站，票上算出来是 n 的乘客才上车，把他们都点上去 */
@@ -2032,6 +2100,111 @@ const K = {
       draw();
     },
   },
+  /* ───────── 二年级下册 第 12 章：时间 ───────── */
+  /* 过了多久：牌子上写着开车和到站的时间（或者开车的时间和路上要多久）。五分钟、半小时、一小时地拨钟，钟外面留下走过的一圈；拨好了按好了，再回答。
+     dur 说过了多久；end 说到站是几点；back 往回拨，说开车是几点。错到第三次，替孩子拨好 */
+  span: {
+    intro: (sp) => [[sp.mode === 'dur' ? 'spanDurSet' : sp.mode === 'end' ? 'spanEndSet' : 'spanBackSet']],
+    start(r) { r.el = 0; r.hist = []; r.phase = 'move'; say(this.intro(r.spec)); this.ui(r); },
+    askKey: (sp) => (sp.mode === 'dur' ? (sp.hour ? 'spanAskHr' : 'spanAskMin') : sp.mode === 'end' ? 'spanEndAsk' : 'spanBackAsk'),
+    ui(r) {
+      if (r.phase !== 'move') return; const sp = r.spec, back = sp.mode === 'back';
+      const go = (d) => () => { if (r.done) return; if (r.el + d > sp.dur + (sp.hour ? 180 : 60)) { A.sfx('wrong'); say('spanMore'); return; } r.hist.push(r.el); r.el += d; A.sfx(d === 60 ? 'ten' : 'board'); draw(); };
+      zoneButtons(sp.adds.map((d) => ({ big: (back ? '−' : '+') + (d === 60 ? 1 : d), label: t(d === 60 ? 'clkHour' : 'clkMin'), tip: (back ? 'clkB' : 'clk') + d, fn: go(d) })), [
+        ...undoTools(() => { if (r.done || !r.hist.length) return; r.el = r.hist.pop(); A.sfx('tap'); draw(); }, () => { if (r.done) return; r.el = 0; r.hist = []; A.sfx('tap'); draw(); }),
+        { label: t('okBtn'), tip: 'okDone', icon: I_GO, cls: 'go', fn: () => {
+          if (r.done || r.phase !== 'move') return;
+          if (r.el === sp.dur) return this.toAsk(r, false);
+          miss(fmt(t12((back ? sp.end : sp.start) + (back ? -1 : 1) * r.el), 'time')); if (r.tries >= 2) r.reveal = true;
+          if (r.tries >= 3) { r.el = sp.dur; return this.toAsk(r, true); }
+          say(r.el < sp.dur ? 'spanLess' : 'spanMore'); draw();
+        } },
+      ]);
+      syncTools(r);
+    },
+    toAsk(r, helped) { const sp = r.spec, q = this.askKey(sp); r.phase = 'ask'; r.t0 = performance.now(); r.reveal = false; if (helped) say([['spanHelp'], [q]]); else { A.sfx('ten'); ask(q); } choiceButtons(sp.opts, pickAns, sp.unit ? (v) => fmt(v, sp.unit) : undefined); draw(); },
+    draw(r) {
+      const sp = r.spec, back = sp.mode === 'back', dir = back ? -1 : 1, from = back ? sp.end : sp.start, now = t12(from + dir * r.el), goal = back ? sp.start : sp.end, cx = 470, cy = 396, rr = 160, move = r.phase === 'move' && !r.done;
+      const per = sp.hour ? 1 : 5, n = Math.round(r.el / (sp.hour ? 60 : 5)), a0 = sp.hour ? ((from / 60) % 12) * 30 : (from % 60) * 6;
+      // 走过的一圈上写不写数：说过了多久的题，拨的时候不写（第一档到回答的时候写上），答错两次以后写；别的题拨的时候就写，第三档不写
+      const nums = r.done || r.reveal || (sp.mode === 'dur' ? !move && sp.nums : !sp.blind || !move);
+      const dot = (deg, c) => { const q = (deg - 90) * Math.PI / 180; return `<circle class="tw" cx="${(cx + Math.cos(q) * rr * 0.98).toFixed(1)}" cy="${(cy + Math.sin(q) * rr * 0.98).toFixed(1)}" r="15" fill="${c}" stroke="#fff" stroke-width="5"/>`; };
+      const tip = r.reveal && move ? dot(((goal / 60) % 12) * 30, '#232A7A') + dot((goal % 60) * 6, '#FF5AAB') : '';
+      const f = (v) => fmt(v, 'time'), amt = (sp.hour ? sp.dur / 60 : sp.dur) + ' ' + t(sp.hour ? 'uHr' : 'uMin');
+      const [l1, l2] = sp.mode === 'dur' ? (sp.ap ? [apText(S.lang, sp.ap[0]), '→ ' + apText(S.lang, sp.ap[1])] : [f(sp.start), '→ ' + f(sp.end)]) : sp.mode === 'end' ? [f(sp.start), '+ ' + amt] : [f(sp.end), '− ' + amt];
+      // 往前（往回）拨了多久：小屏幕上记着。说过了多久的题不记，第三档也不记，要自己数
+      const cnt = sp.mode === 'dur' ? '' : `<rect x="1010" y="556" width="280" height="76" rx="26" fill="${T.dark}"/><text x="1150" y="612" text-anchor="middle" font-family="${NUM}" font-size="50" font-weight="800" fill="#fff">${sp.blind && move && !r.reveal ? '?' : (sp.hour ? r.el / 60 : r.el) + ' ' + t(sp.hour ? 'uHr' : 'uMin')}</text>`;
+      el.world.innerHTML = station(640) + `<rect x="${cx - 16}" y="${cy + rr - 6}" width="32" height="${640 - cy - rr + 6}" fill="${T.frame}"/><rect x="${cx - 60}" y="626" width="120" height="16" rx="8" fill="${T.frame}"/>` + clock(cx, cy, rr, now, { hint: r.done || r.phase === 'ask' }) + ringArc(cx, cy, rr * 1.26, a0, n, dir, per, nums) + tip
+        + sign2(1150, 392, l1, l2) + cnt + [0, 1].map((k) => `<g class="bob" style="animation-delay:${k * 0.2}s">${blob(1370 + k * 92, 636, 40, k + 3, { feet: true, mood: r.mood })}</g>`).join('');
+      if (move) syncTools(r);
+    },
+  },
+  /* ───────── 二年级下册 第 13 章：容量 ───────── */
+  /* 倒水：两三样东西都装满了水，点一下倒出一杯，倒完了看谁倒满的杯子多。most、least 点装得最多（最少）的那一样；diff 说红的比蓝的多装几杯；litre 是一桶水一升一升倒进量杯，说能装几升 */
+  pour: {
+    intro: (sp) => [[sp.mode === 'litre' ? 'pourLSet' : 'pourSet']],
+    start(r) { r.out = r.spec.caps.map(() => 0); r.no = []; r.phase = 'move'; say(this.intro(r.spec)); el.acts.innerHTML = ''; },
+    askKey: (sp) => ({ most: 'pourMost', least: 'pourLeast', diff: 'pourDiff', litre: 'pourLAsk' }[sp.mode]),
+    xs: (n) => (n === 1 ? [300] : n === 2 ? [480, 1120] : [290, 800, 1310]),
+    draw(r) {
+      const sp = r.spec, n = sp.caps.length, xs = this.xs(n), move = r.phase === 'move' && !r.done, pickNow = r.phase === 'pick' && !r.done, lit = sp.mode === 'litre', show = r.reveal || r.done;
+      let s = ground(740);
+      sp.caps.forEach((cap, k) => {
+        const x = xs[k], ci = [0, 3, 1][k], left = cap - r.out[k], can = (move && left > 0) || pickNow, key = show && sp.key === k;
+        const body = vessel(sp.cs[k], x, lit ? 610 : 500, lit ? 1.6 : 1.25, left / cap, ci, { dim: r.no.includes(k), hi: key });
+        s += can ? `<g class="tap ${r.bad === k ? 'shake' : ''}" data-act="jar" data-k="${k}">${move ? `<g class="bob" style="animation-delay:${k * 0.2}s">${body}</g>` : body}${hit(x - 150, lit ? 200 : 240, 300, lit ? 420 : 270)}</g>` : body;
+        // 倒出来的水：一杯一杯排在下面（一桶水的，一个一个 1 升的量杯排在右边）
+        for (let i = 0; i < r.out[k]; i++) {   /* 只画倒出来的杯子：先摆好空杯子，不用倒就数得出来了 */
+          if (lit) s += beakerSvg(570 + i * 124, 610, true, 1.3, r.pop === k && i === r.out[k] - 1);
+          else { const per = 4, cx = x - (Math.min(cap, per) - 1) * 41 + (i % per) * 82, cy = 612 + Math.floor(i / per) * 92; s += cupSvg(cx, cy, true, 1.4, r.pop === k && i === r.out[k] - 1); }
+        }
+        if (show && !lit) s += `<rect x="${x + 118}" y="370" width="96" height="72" rx="24" fill="#FFF6D8" stroke="#E39A0B" stroke-width="5"/>` + txt(x + 166, 424, cap, 52);   // 答错两次以后，旁边写出倒满了几杯
+      });
+      el.world.innerHTML = s;
+    },
+    act(r, a, k) {
+      if (r.done || a !== 'jar') return; const sp = r.spec;
+      if (r.phase === 'move') {
+        if (r.out[k] >= sp.caps[k]) return; r.out[k]++; r.pop = k; A.sfx('board');
+        if (r.out.every((v, i) => v === sp.caps[i])) { r.phase = sp.mode === 'most' || sp.mode === 'least' ? 'pick' : 'ask'; r.hold = performance.now(); r.t0 = r.hold; r.pop = -1; A.sfx('ten'); ask(this.askKey(sp)); if (r.phase === 'ask') choiceButtons(sp.opts, pickAns); }
+        return draw();
+      }
+      if (r.phase !== 'pick' || performance.now() - r.hold < HOLD || twice(r, k)) return;   // 刚倒完最后一杯，连点的第二下不算
+      if (k === sp.key) return win(); if (r.no.includes(k)) return;
+      r.no.push(k); r.bad = k; miss(sp.caps[k]); if (r.tries >= 2) { r.reveal = true; say('seeAns'); } else say('think'); draw();
+    },
+  },
+  /* 水箱：一格 1 升。to 加水，加到牌子上写的那么多；add 本来有一些，再倒进去牌子上写的几升，说现在有几升；out 放掉牌子上写的几升，说还剩几升。错到第三次，替孩子弄好 */
+  tank: {
+    intro: (sp) => [[sp.mode === 'to' ? 'tankSet' : sp.mode === 'add' ? 'tankAddSet' : 'tankOutSet']],
+    start(r) { r.cur = r.spec.from; r.hist = []; r.phase = 'move'; say(this.intro(r.spec)); this.ui(r); },
+    ui(r) {
+      if (r.phase !== 'move') return; const sp = r.spec, out = sp.mode === 'out', dir = out ? -1 : 1;
+      const go = (d) => () => { if (r.done) return; const nx = r.cur + dir * d; if (nx > sp.max || nx < 0) { A.sfx('wrong'); return; } r.hist.push(r.cur); r.cur = nx; A.sfx('board'); draw(); };
+      zoneButtons(sp.adds.map((d) => ({ big: (out ? '−' : '+') + d, label: uw('L'), tip: (out ? 'out' : 'add') + d + 'L', cls: 'one', fn: go(d) })), [
+        ...undoTools(() => { if (r.done || !r.hist.length) return; r.cur = r.hist.pop(); A.sfx('tap'); draw(); }, () => { if (r.done) return; r.cur = sp.from; r.hist = []; A.sfx('tap'); draw(); }),
+        { label: t('okBtn'), tip: 'okDone', icon: I_GO, cls: 'go', fn: () => {
+          if (r.done || r.phase !== 'move') return;
+          if (r.cur === sp.v) return sp.mode === 'to' ? win() : this.toAsk(r, false);
+          miss(r.cur); if (r.tries >= 2) r.reveal = true;
+          if (r.tries >= 3) { r.cur = sp.v; return this.toAsk(r, true); }
+          say(out ? (r.cur > sp.v ? 'tankOutLess' : 'tankOutOver') : r.cur < sp.v ? 'tankLess' : 'tankOver'); draw();
+        } },
+      ]);
+      syncTools(r);
+    },
+    toAsk(r, helped) { r.phase = 'ask'; r.t0 = performance.now(); r.reveal = false; if (helped) say([['tankHelp'], ['tankAsk']]); else { A.sfx('ten'); ask('tankAsk'); } choiceButtons(r.spec.opts, pickAns); draw(); },
+    draw(r) {
+      const sp = r.spec, move = r.phase === 'move' && !r.done, moved = Math.abs(r.cur - sp.from);
+      const text = sp.mode === 'to' ? sp.v + ' ' + uw('L') : (sp.mode === 'add' ? '+ ' : '− ') + sp.d + ' ' + uw('L');
+      // 倒进去（放掉）了几升：小屏幕上记着，第三档不记
+      const cnt = sp.mode === 'to' ? '' : `<rect x="1000" y="500" width="260" height="76" rx="26" fill="${T.dark}"/><text x="1130" y="556" text-anchor="middle" font-family="${NUM}" font-size="50" font-weight="800" fill="#fff">${sp.blind && move && !r.reveal ? '?' : moved + ' ' + uw('L')}</text>`;
+      el.world.innerHTML = station(640) + tankSvg(500, 626, { max: sp.max, v: r.cur }, 1, { hint: r.reveal && move ? sp.v : null, hi: r.done || (r.reveal && r.phase === 'ask') })
+        + `<rect x="1120" y="440" width="20" height="200" fill="${T.frame}"/>` + board(1130, 340, text, 1.02) + cnt
+        + [0, 1].map((k) => `<g class="bob" style="animation-delay:${k * 0.2}s">${blob(1370 + k * 92, 636, 40, k + 3, { feet: true, mood: r.mood })}</g>`).join('');
+      if (move) syncTools(r);
+    },
+  },
   ask: {
     intro: (sp) => [sp.prompt],
     labOf: (sp) => (sp.yn ? (v) => t(v ? 'ynYes' : 'ynNo') : sp.frac ? fracH : sp.unit ? (v) => fmt(v, sp.unit) : undefined),
@@ -2437,7 +2610,7 @@ function openPanel() {
 // 按钮上写着 data-tip（要念哪一句，见 i18n.js 的 tips），站牌上写着 data-num（要念的数）。画面里能点的东西按 data-act 查这张表
 const TIP = (k, vars) => { let s = STR[S.lang].tips[k]; for (const v in vars || {}) s = s.split('{' + v + '}').join(vars[v]); return s; };
 const dot = (x) => x + (S.lang === 'zh' ? '。' : '.'), joinTips = (list) => list.join(S.lang === 'zh' ? '' : ' ');
-const MIXU = (u) => u === 'yj' || u === 'dc';   // 几元几角、几美元几美分的钱数太多，没有一个一个录音；悬停只问“是这一个吗”
+const MIXU = (u) => u === 'yj' || u === 'dc' || u === 'ap';   // 几元几角、几美元几美分的钱数太多，没有一个一个录音；悬停只问“是这一个吗”
 // 一个分数怎么念：五分之三，three fifths
 const fracSay = (v) => dot(fracWords(S.lang, frN(v), frD(v)));
 const ofSpec = (f) => (r, k) => (r.spec.frac ? fracSay(r.spec[f][k]) : r.spec.face || MIXU(r.spec.unit) ? TIP('fig') : r.spec.unit ? dot(lab(r, r.spec[f][k])) : numTip(r.spec[f][k]));   // 带单位的念“3:30”“25 元”；选项是钟面、硬币的，念出来就成了告诉答案，只问“是这一个吗”
@@ -2448,6 +2621,7 @@ const ACT_TIP = {
   tun: ofSpec('opts'), fish: ofSpec('opts'), plank: ofSpec('opts'), ord: ofSpec('nums'), pair: ofSpec('nums'), grp: ofSpec('g'),
   md: () => TIP('mdPick'), fam: () => TIP('famPick'), tale: () => TIP('taleAgain'), tick: (r, k) => eqTip(r.spec.tix[k].label), sen: (r, k) => eqTip(r.spec.sen[k]), row: (r) => TIP(r.spec.by === 'col' ? 'arrColTap' : 'arrRowTap'),
   key: (r, k) => (k === -1 ? TIP('erase') : k === -2 ? TIP('enter') : dot(k)), box: () => TIP('box'), fig: () => TIP('fig'),
+  jar: (r) => TIP(r.phase === 'move' ? (r.spec.mode === 'litre' ? 'jarL' : 'jar') : 'fig'),
   coin: () => TIP('coin'), hv: () => TIP('fig'), purse: () => TIP('purse'), mine: () => TIP('mine'), back: () => TIP('payBack'), fp: (r, k) => (r.spec.mode === 'read' ? TIP('fig') : fracSay(r.spec.items[k].v)), cell: (r, k) => TIP(r.on.includes(k) ? 'unpaint' : 'paint'),
   rib: () => TIP('fig'), col: () => TIP('fig'), obj: (r) => TIP(r.phase === 'measure' ? 'ropeTap' : 'fig'), link: () => TIP('linkTap'), ico: () => TIP('icoTap'),
   up: () => TIP('dialUp'), dn: () => TIP('dialDn'), card: (r, k) => numTip(r.spec.cards[k]), slot: () => TIP('slotOut'), colp: () => TIP('cmp3Col'), bor: () => TIP('colBor'), cry: () => TIP('colCarry'), ad: () => TIP('fig'), rg: (r, k) => (r.spec.op === '+' ? TIP('rgSwap') : k === 2 ? t('rgSub') : TIP('rgBrk')), rowp: () => TIP('fig'), seg: () => TIP('zoomSeg'), dotp: () => TIP('zoomDot'), sp: () => TIP('bondPick'), sym: (r, k) => (r.spec.cmp ? TIP('sign') : TIP(['plus', 'minus', 'times', 'divide'][k])), opc: (r, k) => TIP(k ? 'opSub' : 'opAdd'),
@@ -2460,7 +2634,7 @@ function tipOf(node) {
   if (d.num) return numTip(d.num);
   if (d.act === 'buddy') return TIP('house');
   if (d.act) return P && P.r && !P.r.done && ACT_TIP[d.act] ? ACT_TIP[d.act](P.r, +d.k) : null;
-  if (x.matches('.choice') && P && P.r && P.r.spec.kind === 'sense') return TIP({ cm: 'uCm', m: 'uM', g: 'uG', kg: 'uKg' }[P.r.spec.us[+d.v]]);   // 选单位：念这个单位
+  if (x.matches('.choice') && P && P.r && P.r.spec.kind === 'sense') return TIP({ cm: 'uCm', m: 'uM', g: 'uG', kg: 'uKg', am: 'uAm', pm: 'uPm', lt: 'uLt', gt: 'uGt' }[P.r.spec.us[+d.v]]);   // 选单位：念这个单位
   if (x.matches('.choice') && P && P.r && P.r.spec.yn) return TIP(+d.v ? 'ynYes' : 'ynNo');
   if (x.matches('.choice') && P && P.r && P.r.spec.frac) return fracSay(+d.v);
   if (x.matches('.choice') && P && P.r && (MIXU(P.r.spec.unit) || P.r.spec.big)) return TIP('fig');

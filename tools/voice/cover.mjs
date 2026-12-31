@@ -7,7 +7,7 @@ const VD = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '
 export async function cover(LANG, scale = 1) {
 const have = new Set();
 for (const f of fs.readdirSync(VD)) if (f.startsWith(LANG + '-')) for (const k of Object.keys((await import(pathToFileURL(path.join(VD, f)).href)).default)) have.add(k);
-const split = (s) => (s.match(/[^。！？.!?]+[。！？.!?]+/g) || [s]).map((x) => x.trim());
+const split = (s) => (s.replace(/\b([ap])\.(m)\./gi, '$1\u2024$2\u2024').match(/[^。！？.!?]+[。！？.!?]+/g) || [s]).map((x) => x.replace(/\u2024/g, '.').trim());
 const miss = new Map(), used = STATIONS.map(() => new Set()); let n = 0, now = null;   // used：每一站会念到的句子
 const chk = (key, vars) => { const v = STR[LANG][key]; for (let rep = 0; rep < (Array.isArray(v) ? 12 : 1); rep++) { const s = tr(LANG, key, vars); for (const q of split(s)) { n++; now.add(q); if (!have.has(q)) miss.set(q, key); } } };
 const kinds = {}; setCur(LANG);   // 钱跟着语言走
@@ -38,6 +38,7 @@ STATIONS.forEach((st, si) => {
       else if (sp.lines) { for (const [k, v] of sp.lines) chk(k, v); if (sp.ans != null) isA(); }
       else if (sp.kind === 'pad') { chk(sp.sayk[0], sp.sayk[1]); chk('padGo'); chk('think'); isA(); }
       else if (sp.kind === 'fix') { chk('fixTell'); chk('fixAsk'); chk('think'); isA(); }
+      else if (sp.kind === 'order' && sp.day) { chk('orderDay'); chk('orderDayNo'); }   /* 从早到晚排时间 */
       else if (sp.kind === 'order') { chk('orderUp'); chk('orderDown'); chk('orderUpNo'); chk('orderDownNo'); }
       else if (sp.kind === 'ticket') { if (!sp.plain) chk('toN', { n: sp.n }); chk('ticketAsk'); chk('ticketNo'); }
       else if (sp.kind === 'pair') { chk('pairTell'); chk('pairAsk'); chk('pairNo'); }

@@ -47,6 +47,9 @@ if (await round(page, at('2A3-2'), 'regroup', 2)) await shot(page, 'regroup');
 // 尺子：歪着两三格，还没挪；天平：放上两个砝码，右边还高着
 if (await round(page, at('2A4-1'), 'ruler', 2)) await shot(page, 'ruler');
 if (await round(page, at('2A5-1'), 'bal', 2)) { for (const k of [0, 0]) { await page.evaluate((k) => document.querySelectorAll('#acts .act')[k].click(), k); await page.waitForTimeout(250); } await page.waitForTimeout(500); await shot(page, 'bal'); }
+// 拨钟：从开车的时间往前拨了几下，钟外面留着走过的一圈；水箱：加了两次水
+if (await round(page, at('2B12-2'), 'span', 2)) { const n = await page.evaluate(() => { const sp = window.__game.state().P.r.spec; return [sp.adds.length - 1, Math.max(1, Math.floor(sp.dur / sp.adds[sp.adds.length - 1]) - 1)]; }); for (let q = 0; q < Math.min(n[1], 4); q++) { await page.evaluate((k) => document.querySelectorAll('#acts .act')[k].click(), n[0]); await page.waitForTimeout(250); } await page.waitForTimeout(500); await shot(page, 'span'); }
+if (await round(page, at('2B13-3'), 'tank', 2)) { const n = await page.evaluate(() => { const sp = window.__game.state().P.r.spec; return [sp.adds.length - 1, Math.max(1, Math.min(2, sp.d - 1))]; }); for (let q = 0; q < n[1]; q++) { await page.evaluate((k) => document.querySelectorAll('#acts .act')[k].click(), n[0]); await page.waitForTimeout(250); } await page.waitForTimeout(500); await shot(page, 'tank'); }   // 一升一升地加（放），还没到牌子上写的那么多
 for (const [kind, n, wait] of [['sling', 4, 3500], ['match', 2, 3000]]) { await page.evaluate(([n, kind]) => window.__game.startRide(n, kind), [n, kind]); await page.waitForTimeout(wait); await shot(page, kind); }
 // 守车道：请两位乘客上场，等小石头滚到跟前
 await page.evaluate(() => window.__game.startRide(5, 'guard')); await page.waitForTimeout(1500);

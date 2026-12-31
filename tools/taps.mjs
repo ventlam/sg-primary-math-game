@@ -146,6 +146,22 @@ for (let i = +(process.env.FROM || 0); i < +(process.env.TO || STATIONS.length);
       else { await page.waitForTimeout(450); await go(await choice(sp.ans)); }
       await page.waitForTimeout(200);
       note(st.kind + (st.kind === 'ask' ? (sp.yn ? ' 够不够' : sp.frac ? ' 分数' : ' 钱') : ''), (await state()).done && inside, `站${i + 1} 第${ri + 1}题 ${sp.show} 点完没过${inside ? '' : '，有的在窗口外'}`);
+    } else if (['span', 'tank', 'pour'].includes(st.kind)) {
+      // 二年级下册第 12、13 章：拨钟的按钮、水箱的按钮、装水的东西、选项，都按坐标真的点
+      const box = (sel) => page.evaluate((sel) => { const b = document.querySelectorAll('#acts .act'), e = typeof sel === 'number' ? b[sel < 0 ? b.length + sel : sel] : document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, in: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }; }, sel);
+      const choice = (v) => box(`#acts .choice[data-v="${v}"]`);
+      let inside = true; const go = async (c) => { if (!c) { inside = false; return; } inside = inside && c.in; await tapAt(c.x, c.y); await page.waitForTimeout(170); };
+      if (st.kind === 'pour') {
+        for (let k = 0; k < sp.caps.length; k++) for (let q = 0; q < sp.caps[k]; q++) await go(await centre('jar', k));
+        await page.waitForTimeout(470); await go(sp.key != null ? await centre('jar', sp.key) : await choice(sp.ans));
+      } else {
+        let left = st.kind === 'span' ? sp.dur : Math.abs(sp.v - sp.from);
+        for (let k = 0; k < sp.adds.length; k++) while (left >= sp.adds[k]) { await go(await box(k)); left -= sp.adds[k]; }
+        await go(await box(-1));
+        if (st.kind === 'span' || sp.mode !== 'to') { await page.waitForTimeout(470); await go(await choice(sp.ans)); }
+      }
+      await page.waitForTimeout(200);
+      note(st.kind + ' ' + sp.mode, (await state()).done && inside, `站${i + 1} 第${ri + 1}题 ${sp.show} 点完没过${inside ? '' : '，有的在窗口外'}`);
     } else if (st.kind === 'count' && st.phase === 'load') {
       const c = await page.evaluate(() => { const g = document.querySelector('#world [data-act]'); const r = g.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
       await tapAt(c.x, c.y); await page.waitForTimeout(200);
@@ -219,8 +235,27 @@ for (const [id, ri, kind] of [['2A4-1', 0, 'ruler'], ['2A5-1', 0, 'bal'], ['2A5-
   if (ok) { await page.waitForTimeout(450); const a = await page.evaluate((v) => { const r = document.querySelector(`#acts .choice[data-v="${v}"]`).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, sp.ans); await tapAt(a.x, a.y); await page.waitForTimeout(100); ok = (await state()).done; }
   note('连点两下', ok, `${kind} 隔 ${gap} 毫秒 ${JSON.stringify(got)}`);
 }
+// 第 12、13 章的连点两下：拨好、加好以后按“好了”，紧跟着的第二下落在新出来的答案上不能算；倒完最后一杯，紧跟着的第二下不能算成“选这一样”
+for (const [id, ri, kind] of [['2B12-2', 0, 'span'], ['2B13-3', 0, 'tank'], ['2B13-1', 0, 'pour']]) for (const gap of [80, 180, 300]) {
+  await page.evaluate(([i, ri]) => { window.__game.startStation(i); const { P } = window.__game.state(); P.warm = false; P.next = null; P.lvl = 2; P.ri = ri; window.__game.nextRound(); }, [STATIONS.findIndex((x) => x.id === id), ri]); await page.waitForTimeout(500);
+  const { spec: sp, kind: now } = await state(); if (now !== kind) { note('连点两下', false, `${id} 出来的是 ${now}，不是 ${kind}`); continue; }
+  if (kind === 'pour') {
+    await page.evaluate((sp) => { const tap = (k) => document.querySelector(`#world [data-act="jar"][data-k="${k}"]`).dispatchEvent(new MouseEvent('click', { bubbles: true })); sp.caps.forEach((c, k) => { for (let q = 0; q < c - (k === sp.key ? 1 : 0); q++) tap(k); }); }, sp);
+    await page.waitForTimeout(120); const c = await centre('jar', sp.key);
+    await tapAt(c.x, c.y); await page.waitForTimeout(gap); await tapAt(c.x, c.y); await page.waitForTimeout(60);
+    const got = await page.evaluate(() => { const r = window.__game.state().P.r; return { phase: r.phase, tries: r.tries, done: !!r.done }; }); let ok = got.phase === 'pick' && !got.tries && !got.done;
+    if (ok) { await page.waitForTimeout(470); await tapAt(c.x, c.y); await page.waitForTimeout(100); ok = (await state()).done; }
+    note('连点两下', ok, `${kind} 隔 ${gap} 毫秒 ${JSON.stringify(got)}`); continue;
+  }
+  await page.evaluate(([kind, sp]) => { const b = (k) => document.querySelectorAll('#acts .act')[k].click(); let left = kind === 'span' ? sp.dur : Math.abs(sp.v - sp.from); sp.adds.forEach((w, k) => { while (left >= w) { b(k); left -= w; } }); }, [kind, sp]);
+  const c = await page.evaluate(() => { const r = document.querySelector('#acts .act.go').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  await tapAt(c.x, c.y); await page.waitForTimeout(gap); await tapAt(c.x, c.y); await page.waitForTimeout(60);
+  const got = await page.evaluate(() => { const r = window.__game.state().P.r; return { kind: r.spec.kind, phase: r.phase, tries: r.tries, done: !!r.done }; }); let ok = got.phase === 'ask' && !got.tries && !got.done;
+  if (ok) { await page.waitForTimeout(450); const a = await page.evaluate((v) => { const r = document.querySelector(`#acts .choice[data-v="${v}"]`).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, sp.ans); await tapAt(a.x, a.y); await page.waitForTimeout(100); ok = (await state()).done; }
+  note('连点两下', ok, `${kind} 隔 ${gap} 毫秒 ${JSON.stringify(got)}`);
+}
 // 还没弄对就连点两下“好了”“发车”：只记一次错，不会马上跳到第二次的提示；停一停再按，才记第二次
-for (const kind of ['ruler', 'scale', 'bal', 'unitsM', 'units', 'match', 'clock', 'pay', 'adj', 'build', 'alight', 'dial', 'regroup']) for (const gap of [80, 300]) {
+for (const kind of ['ruler', 'scale', 'bal', 'unitsM', 'units', 'match', 'clock', 'pay', 'adj', 'build', 'alight', 'dial', 'regroup', 'span', 'tank']) for (const gap of [80, 300]) {
   const found = await page.evaluate(([kind, ids]) => { for (const [i, n] of ids) for (let ri = 0; ri < n; ri++) { window.__game.startStation(i); const { P } = window.__game.state(); P.warm = false; P.next = null; P.lvl = 2; P.ri = ri; window.__game.nextRound(); const sp = window.__game.state().P.r.spec; if (sp.kind === kind.replace('M', '') && (sp.kind !== 'units' || !!sp.m === (kind === 'unitsM')) && (kind !== 'match' || sp.mode === 'fill')) return true; } return false; }, [kind, STATIONS.map((x, i) => [i, x.rounds]).filter(([i]) => { for (let q = 0; q < STATIONS[i].rounds; q++) if (STATIONS[i].gen(2, q, false).kind === kind.replace('M', '')) return true; return false; })]);
   if (!found) { note('没弄对时连点两下', false, `没有找到 ${kind}`); continue; }
   await page.waitForTimeout(500);

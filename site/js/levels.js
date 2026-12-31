@@ -340,7 +340,7 @@ const ticketG = (g, op) => (lvl) => {
 
 /* ───────── 第 18 章：认钟表。一个时间用“从 0 点起过了多少分钟”这一个数来记，3:30 就是 210 ───────── */
 // 选项、牌子上的写法：time 是几点几分，yuan 元，jiao 角（10 角写成 1 元），cent 美分，usd 美元
-export const fmt = (v, u) => (u === 'time' ? Math.floor(v / 60) + ':' + String(v % 60).padStart(2, '0') : u === 'yuan' ? v + ' 元' : u === 'jiao' ? (v === 10 ? '1 元' : v + ' 角') : u === 'cent' ? v + '¢' : u === 'usd' ? '$' + v : u === 'yj' ? [v >= 10 ? Math.floor(v / 10) + ' 元' : '', v % 10 ? (v % 10) + ' 角' : ''].filter(Boolean).join(' ') || '0 角' : u === 'dc' ? (v < 100 ? v + '¢' : '$' + (v % 100 ? (v / 100).toFixed(2) : v / 100)) : String(v));
+export const fmt = (v, u) => (u === 'time' ? Math.floor(v / 60) + ':' + String(v % 60).padStart(2, '0') : u === 'ap' ? apText(CUR, v) : u === 'yuan' ? v + ' 元' : u === 'jiao' ? (v === 10 ? '1 元' : v + ' 角') : u === 'cent' ? v + '¢' : u === 'usd' ? '$' + v : u === 'yj' ? [v >= 10 ? Math.floor(v / 10) + ' 元' : '', v % 10 ? (v % 10) + ' 角' : ''].filter(Boolean).join(' ') || '0 角' : u === 'dc' ? (v < 100 ? v + '¢' : '$' + (v % 100 ? (v / 100).toFixed(2) : v / 100)) : String(v));
 // 钱跟着语言走：中文用人民币，英文用美元
 let CUR = 'zh';
 export const setCur = (lang) => { CUR = lang === 'en' ? 'en' : 'zh'; };
@@ -862,9 +862,11 @@ const estT = (u) => (l) => tun3(estQ(u)(l)), estF = (u) => (l) => fish3(estQ(u)(
 const M_LINES = [['mTell'], ['mLess'], ['mMore'], ['unitsHelp'], ['mAsk'], ['think']];
 const unitsM = (lvl) => { const n = [0, R(3, 5), R(4, 7), R(6, 9)][lvl]; return { kind: 'units', m: true, n, ans: n, opts: options(n, [n - 1, n + 1], 1, 12), lines: M_LINES, show: n + ' m' }; };
 // 选单位：一样东西配一个数，厘米还是米、克还是千克。一轮里不重样
-export const SENSE = { len: [['pencil', 'cm', 15], ['book', 'cm', 20], ['ticket', 'cm', 8], ['door', 'm', 2], ['car', 'm', 20], ['tree', 'm', 5]], wt: [['apple', 'g', 200], ['pencilw', 'g', 10], ['balloon', 'g', 5], ['ballw', 'g', 400], ['melon', 'kg', 5], ['bag', 'kg', 3], ['rice', 'kg', 10]] };
-const senseBag = { len: [], wt: [] };
-const senseS = (set) => () => { if (!senseBag[set].length) senseBag[set] = shuffle(SENSE[set]); const [it, u, num] = senseBag[set].pop(), us = set === 'len' ? ['cm', 'm'] : ['g', 'kg']; return { kind: 'sense', it, num, us, u, lines: [['sense_' + it], ['senseIs_' + u], ['think']], show: num + ' ' + us.join(' / ') }; };
+export const SENSE = { len: [['pencil', 'cm', 15], ['book', 'cm', 20], ['ticket', 'cm', 8], ['door', 'm', 2], ['car', 'm', 20], ['tree', 'm', 5]], wt: [['apple', 'g', 200], ['pencilw', 'g', 10], ['balloon', 'g', 5], ['ballw', 'g', 400], ['melon', 'kg', 5], ['bag', 'kg', 3], ['rice', 'kg', 10]],
+  ap: [['bfast', 'am', 450], ['school', 'am', 480], ['read', 'am', 600], ['ballp', 'pm', 930], ['home', 'pm', 990], ['balloonp', 'pm', 870]],   /* 一天里的事：上午还是下午。第三个数是一天里的第几分钟 */
+  cap: [['cupw', 'lt', 1], ['spoon', 'lt', 1], ['milk', 'lt', 1], ['bucket', 'gt', 1], ['tub', 'gt', 1], ['fishtank', 'gt', 1]] };   /* 比 1 升多，还是不到 1 升 */
+const senseBag = { len: [], wt: [], ap: [], cap: [] }, SENSE_US = { len: ['cm', 'm'], wt: ['g', 'kg'], ap: ['am', 'pm'], cap: ['lt', 'gt'] };
+const senseS = (set) => () => { if (!senseBag[set].length) senseBag[set] = shuffle(SENSE[set]); const [it, u, n0] = senseBag[set].pop(), us = SENSE_US[set], num = set === 'ap' ? fmt(t12(n0), 'time') : n0; return { kind: 'sense', it, num, us, u, ...(set === 'ap' ? { full: n0 } : set === 'cap' ? { cap: true } : {}), lines: [['sense_' + it], ['senseIs_' + u], ['think']], show: set === 'cap' ? it + ' ? 1 L' : num + ' ' + us.join(' / ') }; };
 // 看秤：一圈 1000 克，一格 100 克（第三档有 50 克的小格）；一圈 10 千克，一格 1 千克（第三档一圈 20 千克）
 const scaleQ = (u) => (lvl) => { const v = u === 'g' ? [0, R(1, 5) * 100, R(3, 9) * 100, R(3, 19) * 50][lvl] : [0, R(1, 5), R(3, 9), R(7, 19)][lvl]; return { sayk: [u === 'g' ? 'scaleG' : 'scaleKg'], pic: { t: 'scale', u, v, max: u === 'g' ? 1000 : lvl === 3 ? 20 : 10, half: u === 'g' && lvl === 3, ci: R(0, 4) }, ans: v, big: v > 109, show: '⚖ ' + v + ' ' + u, mk: (k) => optsStep(v, u === 'g' ? (lvl === 3 ? 50 : 100) : 1, k, [], u === 'g' ? 1000 : lvl === 3 ? 20 : 10) }; };
 const scT = (u) => (l) => tun3(scaleQ(u)(l)), scF = (u) => (l) => fish3(scaleQ(u)(l));
@@ -1249,6 +1251,96 @@ const cmpF = (lvl) => {
   return { kind: 'sym', cmp: true, frac: true, fa: a, fb: b, ans: va > vb ? 0 : va < vb ? 1 : 2, big: true, show: frN(a) + '/' + frD(a) + ' ○ ' + frN(b) + '/' + frD(b), lines: [['cmpSignAsk'], ['cmpSignNo'], ['seeAns']] };
 };
 
+/* ───────── 二年级下册 第 12 章：时间 ─────────
+   课本这一章公开的只有每课的标题（看钟、过了多久、上午和下午），数和题型是自己定的。
+   钟面上的时间和一年级一样，用“从 0 点起过了多少分钟”记（1:00 到 12:55）。带上午下午的时间用一天里的第几分钟记：上午 7:30 是 450，下午 2:15 是 855。 */
+// 带上午下午的时间怎么写。中文：上午、中午（12 点多）、下午、晚上（6 点以后）；英文只有 a.m. 和 p.m.
+export const apText = (lang, v) => { const h = Math.floor(v / 60), tm = (((h + 11) % 12) + 1) + ':' + String(v % 60).padStart(2, '0'); return lang === 'en' ? tm + (h < 12 ? ' a.m.' : ' p.m.') : (h < 12 ? '上午 ' : h === 12 ? '中午 ' : h < 18 ? '下午 ' : '晚上 ') + tm; };
+// 隔 5 一个的几个选项（几分钟）
+const opts5 = (ans, extra = []) => { const set = [ans]; for (const x of [...extra, ...shuffle([ans + 5, ans - 5]), ans + 10, ans - 10, ans + 15, ans + 20]) if (set.length < 3 && x > 0 && x <= 60 && x % 5 === 0 && !set.includes(x)) set.push(x); return shuffle(set); };
+// 几个差不多的钟点
+const optsNear = (ans, cands) => { const set = [ans]; for (const x of cands.map(t12)) if (set.length < 3 && !set.includes(x)) set.push(x); return shuffle(set); };
+// 差几分几点：牌子上写着“差 10 分 8 点”，把钟拨到 7:50
+const clkTo = (lvl) => {
+  const left = [0, pick([5, 10]), pick([5, 10, 15, 20]), pick([10, 15, 20, 25])][lvl], m = t12(R(1, 12) * 60 - left);
+  return { kind: 'clock', type: 'five', to: true, start: t12(m + left - (lvl === 1 ? 30 : 60)), unit: 'time', ans: m, opts: optsNear(m, [m + 60, m + left * 2, m - 60, m + 5]), show: '→' + fmt(m, 'time') + ' (to)' };
+};
+// 看钟：长针再走几分钟到 12
+const toHourQ = (lvl) => { const mm = [0, pick([45, 50, 55]), pick([35, 40, 45, 50]), pick([10, 20, 25, 35, 40])][lvl], m = R(1, 12) * 60 + mm, ans = 60 - mm; return { kind: 'ask', soft: true, prompt: ['toAsk'], scene: { type: 'pic', pic: { t: 'clock', m } }, ans, opts: opts5(ans, [mm, ans + 5]), show: fmt(m, 'time') + '→:00' }; };
+// 过了多久：钟从 start 走到 end。dur 是过了多少分钟；hour 是一小时一小时地走。
+// mode：dur 牌子上是开车和到站的时间，拨到到站，再说过了多久；end 牌子上是开车的时间和路上要多久，往前拨这么久，再说到站是几点；back 牌子上是到站的时间和路上开了多久，往回拨，再说开车是几点
+const SPAN_LINES = [['spanDurSet'], ['spanEndSet'], ['spanBackSet'], ['spanLess'], ['spanMore'], ['spanHelp'], ['spanAskMin'], ['spanAskHr'], ['spanEndAsk'], ['spanBackAsk'], ['seeAns'], ['think']];
+const spanS = (mode, by) => (lvl) => {
+  const hour = by === 'hour' || (by === 'mix' && Math.random() < 0.4); let start, dur;
+  if (hour) { dur = 60 * [0, R(1, 3), R(2, 4), R(3, 6)][lvl]; start = R(1, 12) * 60 + (lvl === 1 ? 0 : pick([0, 30])); }
+  else { dur = [0, pick([10, 15, 20]), pick([20, 25, 35, 40]), pick([25, 35, 40, 45, 50])][lvl]; start = R(1, 12) * 60 + (lvl === 3 ? pick([20, 25, 35, 40, 45, 50]) : 5 * R(0, (55 - dur) / 5)); }   // 第三档会走过整点
+  const s = t12(start), e = t12(start + dur), n = hour ? dur / 60 : dur, f = (v) => fmt(v, 'time');
+  const q = { kind: 'span', mode, hour, start: s, end: e, dur, adds: hour ? [60] : lvl === 1 ? [5] : [30, 5], nums: lvl === 1, blind: lvl === 3, lines: SPAN_LINES, soon: true };
+  if (mode === 'dur') return { ...q, ans: n, opts: hour ? options(n, [n + 1, n - 1, n + 2], 1, 12) : opts5(n, [n + 5, n - 5, 60 - n]), show: f(s) + '→' + f(e) };
+  const ans = mode === 'end' ? e : s, d = mode === 'end' ? 1 : -1;
+  return { ...q, unit: 'time', ans, opts: optsNear(ans, hour ? [ans + 60, ans - 60, ans + 120] : [ans + 5 * d, ans - 5 * d, ans + 10 * d, ans + 60]), show: mode === 'end' ? f(s) + '+' + n : f(e) + '−' + n };
+};
+const spanBack = (lvl) => spanS(lvl === 1 ? 'end' : 'back', 'min')(lvl);
+// 从上午到下午过了几个小时：牌子上的两个时间带着上午、下午
+const apPair = (lvl) => { const h = [0, R(2, 3), R(3, 5), R(4, 6)][lvl], a = R(Math.max(7, 13 - h), 11) * 60 + (lvl === 1 ? 0 : pick([0, 30])); return [a, a + h * 60, h]; };
+const spanAP = (lvl) => { const [a, b, h] = apPair(lvl); return { kind: 'span', mode: 'dur', hour: true, ap: [a, b], start: t12(a), end: t12(b), dur: h * 60, adds: [60], nums: lvl === 1, blind: lvl === 3, lines: SPAN_LINES, soon: true, ans: h, opts: options(h, [h + 1, h - 1, 12 - h], 1, 12), show: apText(CUR, a) + '→' + apText(CUR, b) }; };
+const apHrsQ = (lvl) => { const [a, b, h] = apPair(lvl); return { sayk: ['apHrs'], pic: { t: 'ap2', a, b }, ans: h, opts: options(h, [h + 1, h - 1, 12 - h], 1, 12), show: apText(CUR, a) + '→' + apText(CUR, b) }; };
+// 两个钟：左边开车，右边到站，过了多久
+const clk2Q = (by) => (lvl) => { const q = spanS('dur', by)(lvl); return { sayk: [q.hour ? 'clk2Hr' : 'clk2Min'], pic: { t: 'clk2', a: q.start, b: q.end }, ans: q.ans, opts: q.opts, show: q.show }; };
+// 钟上是现在的时间，牌子上写着再过多久：到时候是几点
+const endQ = (lvl) => { const q = spanS('end', lvl === 1 ? 'min' : 'mix')(lvl); return { sayk: ['endAsk'], pic: { t: 'end', m: q.start, d: q.hour ? q.dur / 60 : q.dur, hour: q.hour }, unit: 'time', ans: q.ans, opts: q.opts, show: q.show }; };
+const asAsk = (g) => (lvl) => { const { sayk, pic, ...q } = g(lvl); return { kind: 'ask', soft: true, prompt: sayk, scene: { type: 'pic', pic }, ...q }; };
+// 一天里的几个时间，从早到晚排。第一档整点和半点；后面有一刻、三刻，第三档五分五分的，还有中午和晚上
+const orderAP = (lvl) => {
+  const n = lvl === 1 ? 3 : 4, mins = lvl === 1 ? [0, 30] : lvl === 2 ? [0, 15, 30, 45] : [0, 5, 10, 20, 25, 35, 40, 50, 55];
+  for (;;) {
+    const am = () => R(6, 11) * 60 + pick(mins), pm = () => R(13, 17) * 60 + pick(mins), k = lvl === 1 ? R(1, 2) : 2;
+    const nums = [...Array.from({ length: k }, am), ...Array.from({ length: n - k }, pm)];
+    if (new Set(nums).size < n) continue;   /* 十二点多和傍晚以后的不出：中文要说“中午”“晚上”，这一课只教上午和下午；英文的 12:00 p.m. 也容易弄混 */
+    // 后两档要有一个下午的钟点比上午的小（下午 2:00 比上午 9:00 晚），光看数字会排错
+    const c = (v) => t12(v); if (lvl > 1 && !nums.some((p) => p >= 720 && nums.some((a) => a < 720 && c(p) < c(a)))) continue;
+    return { kind: 'order', nums: shuffle(nums), unit: 'ap', day: true, big: true, desc: false, show: nums.map((v) => apText(CUR, v)).join(',') };
+  }
+};
+
+/* ───────── 二年级下册 第 13 章：容量 ─────────
+   课本这一章公开的只有每课的标题（比谁装得多、容量的单位），数和题型是自己定的。单位只用升。 */
+// 倒水比一比：两三样东西都装满了水，一杯一杯倒出来，看谁倒满的杯子多。caps 是各能倒几杯，cs 是画成什么样子
+const VES = ['jug', 'bottle', 'pot', 'vase'];
+const POUR_LINES = [['pourSet'], ['pourLSet'], ['pourMost'], ['pourLeast'], ['pourDiff'], ['pourLAsk'], ['seeAns'], ['think']];
+const capsOf = (n, lo, hi) => { for (;;) { const c = Array.from({ length: n }, () => R(lo, hi)); if (new Set(c).size === n) return c; } };
+// which：0 两样、点装得多的；1 三样、点装得最少的；2 三样、最多最少随便问一个
+const pourPick = (which) => (lvl) => {
+  const n = which === 0 ? 2 : 3, most = which === 0 ? true : which === 1 ? false : Math.random() < 0.5, caps = capsOf(n, 2, [0, 5, 6, 8][lvl]), want = most ? Math.max(...caps) : Math.min(...caps);
+  return { kind: 'pour', mode: most ? 'most' : 'least', caps, cs: shuffle(VES).slice(0, n), key: caps.indexOf(want), lines: POUR_LINES, soon: true, show: (most ? 'max ' : 'min ') + caps.join(',') };
+};
+// 红的比蓝的多装几杯
+const pourDiff = (lvl) => { const d = [0, R(1, 2), R(2, 3), R(2, 4)][lvl], b = [0, R(2, 3), R(2, 4), R(3, 4)][lvl], a = b + d; return { kind: 'pour', mode: 'diff', caps: [a, b], cs: shuffle(VES).slice(0, 2), ans: d, opts: options(d, [a, b, d + 1], 1, 12), lines: POUR_LINES, soon: true, show: a + '−' + b + ' cups' }; };
+// 一桶水一升一升倒进量杯：这个桶能装几升
+const pourL = (lvl) => { const n = [0, R(3, 4), R(4, 6), R(6, 8)][lvl]; return { kind: 'pour', mode: 'litre', caps: [n], cs: ['bucket'], ans: n, opts: options(n, [n + 1, n - 1], 1, 12), lines: POUR_LINES, soon: true, show: n + ' L' }; };
+// 看图：两样东西的水都倒进了杯子，红的比蓝的多装几杯
+const cupsQ = (lvl) => { const q = pourDiff(lvl); return { sayk: ['cupsDiff'], pic: { t: 'cups', a: q.caps[0], b: q.caps[1], cs: q.cs }, ans: q.ans, opts: q.opts, show: q.show }; };
+// 水箱：一格 1 升。to 加到牌子上写的那么多；add 本来有一些，再倒进去 d 升，说现在有几升；out 放掉 d 升，说还剩几升
+const TANK_LINES = [['tankSet'], ['tankAddSet'], ['tankOutSet'], ['tankLess'], ['tankOver'], ['tankOutLess'], ['tankOutOver'], ['tankHelp'], ['tankAsk'], ['seeAns'], ['think']];
+const tankS = (mode) => (lvl) => {
+  const max = lvl === 1 ? 10 : 20, adds = lvl === 1 ? [1] : [5, 1]; let from = 0, v, d = 0;
+  if (mode === 'to') v = [0, R(3, 9), R(6, 14), R(11, 19)][lvl];
+  else if (mode === 'add') { from = [0, R(2, 5), R(4, 9), R(6, 11)][lvl]; d = [0, R(2, 4), R(3, 6), R(5, 8)][lvl]; v = from + d; }
+  else { from = [0, R(6, 9), R(9, 15), R(12, 19)][lvl]; d = [0, R(2, 4), R(3, 6), R(5, 8)][lvl]; v = from - d; }
+  return { kind: 'tank', mode, max, adds, from, d, v, blind: lvl === 3, ans: v, opts: options(v, mode === 'to' ? [v + 1, v - 1] : [mode === 'add' ? from - d : from + d, v + 1, v - 1].filter((x) => x > 0), 1, max), lines: TANK_LINES, soon: true, show: mode === 'to' ? '→ ' + v + ' L' : from + (mode === 'add' ? '+' : '−') + d + ' L' };
+};
+// 看图：水箱里有几升水。第三档只隔 5 写一个数，中间的要自己数
+/* 图里的水箱小，都用 10 升的：20 升的一格在手机上只有四五个像素，数不清。第三档只在 0、5、10 写数 */
+const tankQ = (lvl) => { const max = 10, v = [0, R(2, 9), R(1, 9), pick([3, 4, 6, 7, 8, 9])][lvl]; return { sayk: ['tankRead'], pic: { t: 'tank', max, v, sparse: lvl === 3 }, ans: v, show: '🚰 ' + v + ' L', mk: (k) => optsN(v, [v + 1, v - 1, v + 2, v - 2], k, [0], max) }; };
+// 两个桶上挂着牌子：一共几升，红桶比蓝桶多几升
+const twoL = (op) => (lvl) => {
+  let a, b;
+  if (op === '-') { b = [0, R(2, 5), R(4, 9), R(12, 35)][lvl]; a = b + [0, R(1, 4), R(3, 9), R(11, 38)][lvl]; } else { a = [0, R(3, 5), R(6, 9), R(25, 48)][lvl]; b = [0, R(2, 4), R(5, 9), R(12, 45)][lvl]; if (a < b) [a, b] = [b, a]; }
+  const ans = op === '-' ? a - b : a + b;
+  return { sayk: [op === '-' ? 'twoDiffL' : 'twoSumL'], pic: { t: 'two', u: 'L', a, b }, ans, show: a + ' L' + (op === '-' ? ' − ' : ' + ') + b + ' L', mk: (k) => optsN(ans, [op === '-' ? a + b : a - b, ans + 10, ans - 10].filter((x) => x > 0), k, [a, b], 99) };
+};
+const twoAsk = (op) => (lvl) => { const { mk, sayk, pic, ...q } = twoL(op)(lvl); return { kind: 'ask', soft: true, prompt: sayk, scene: { type: 'pic', pic }, ...q, opts: mk(3) }; };
+
 export const V1_IDS = [[12, 5], [13, 8], [14, 4], [15, 3], [16, 5], [17, 10], [18, 4], [19, 5]].flatMap(([c, n]) => Array.from({ length: n }, (_, k) => `1B${c}-${k + 1}`));
 export const BOOKS = [1, 11, 18];   // 每一册的第一段是第几段：一年级下册从第 1 段起，二年级上册从第 11 段起，二年级下册从第 18 段起
 export const partNo = (unit) => unit - BOOKS[bookOf(unit)] + 1;   // 这一册里的第几段
@@ -1399,4 +1491,15 @@ export const STATIONS = [
   { id: '2B11-4', unit: 21, rounds: 6, gen: seqOf([restS, pairF, wholeQ, restS, pairF, wholeQ]), quick: wholeQ },
   { id: '2B11-5', unit: 21, rounds: 6, gen: seqOf([cmpP('big'), orderF, cmpP('small'), cmpF, orderF, cmpP('eat')]), quick: cmpP('any') },
   { id: '2B11-6', unit: 21, rounds: 10, big: true, gen: seqOf([cutS(false), nameQ(false), pairF, readP(false), restS, orderF, (l) => cmpP(pick(['any', 'eat']))(l), cutS(true), wholeQ, cmpF]) },
+  // 二年级下册第 12 章：时间。看钟接着一年级的五分五分地看，多了“差几分几点”；过了多久、过一会儿是几点都是自己拨钟；上午和下午
+  { id: '2B12-1', unit: 22, rounds: 6, gen: seqOf([clkSet('five'), toHourQ, clkTo, clkPick('five'), clkSet('five'), clkTo]), quick: clkTun('five') },
+  { id: '2B12-2', unit: 22, rounds: 6, gen: seqOf([spanS('dur', 'min'), asAsk(clk2Q('min')), spanS('dur', 'hour'), (l) => tunnel(clk2Q('mix')(l)), spanS('dur', 'min'), spanS('dur', 'mix')]), quick: (l) => tunnel(clk2Q('min')(l)) },
+  { id: '2B12-3', unit: 22, rounds: 6, gen: seqOf([spanS('end', 'min'), asAsk(endQ), spanS('end', 'hour'), spanBack, (l) => tunnel(endQ(l)), spanS('end', 'mix')]), quick: (l) => tunnel(endQ(l)) },
+  { id: '2B12-4', unit: 22, rounds: 6, gen: seqOf([orderAP, senseS('ap'), spanAP, (l) => tunnel(apHrsQ(l)), senseS('ap'), orderAP]), quick: (l) => tunnel(apHrsQ(l)) },
+  { id: '2B12-5', unit: 22, rounds: 10, big: true, gen: seqOf([clkTo, (l) => tunnel(clk2Q('mix')(l)), spanS('dur', 'min'), orderAP, spanS('end', 'min'), senseS('ap'), spanS('dur', 'hour'), asAsk(endQ), spanBack, clkPick('five')]) },
+  // 二年级下册第 13 章：容量。先一杯一杯倒出来比，再认识升，再往水箱里加水、放水
+  { id: '2B13-1', unit: 23, rounds: 6, gen: seqOf([pourPick(0), asAsk(cupsQ), pourPick(1), pourDiff, (l) => tunnel(cupsQ(l)), pourPick(2)]), quick: (l) => tunnel(cupsQ(l)) },
+  { id: '2B13-2', unit: 23, rounds: 6, gen: seqOf([pourL, senseS('cap'), tankS('to'), (l) => tun3(tankQ(l)), senseS('cap'), tankS('to')]), quick: (l) => tun3(tankQ(l)) },
+  { id: '2B13-3', unit: 23, rounds: 6, gen: seqOf([tankS('add'), twoAsk('+'), tankS('out'), (l) => tun3(twoL('-')(l)), tankS('add'), tankS('out')]), quick: (l) => tun3(twoL('+')(l)) },
+  { id: '2B13-4', unit: 23, rounds: 10, big: true, gen: seqOf([pourPick(2), tankS('to'), senseS('cap'), pourDiff, tankS('add'), (l) => tun3(twoL('-')(l)), pourL, tankS('out'), asAsk(cupsQ), (l) => fish3(tankQ(l))]) },
 ];

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { STATIONS, V1_IDS, HEAR, numWord, setCur, fmt, breakup, SENSE, cardEq } from '../site/js/levels.js';
 
 const value = (label) => label.split(' ').reduce((acc, tok, i, all) => (i % 2 ? acc : acc + (i && all[i - 1] !== '+' ? -1 : 1) * +tok), 0);
-const KINDS = new Set(['count', 'build', 'hop', 'compare', 'board', 'alight', 'fact', 'three', 'ask', 'tunnel', 'fish', 'pad', 'fix', 'order', 'ticket', 'pair', 'eq', 'share', 'grp', 'figs', 'paint', 'join', 'adj', 'chart', 'clock', 'pay', 'len', 'rope', 'units', 'match', 'graph', 'ruler', 'sense', 'scale', 'bal', 'heavy', 'dial', 'split', 'cmp3', 'zoom', 'bond', 'bar', 'fam', 'arr', 'sent', 'col', 'colfix', 'regroup', 'near', 'sym', 'purses', 'spend', 'cutbar', 'fpick']);
+const KINDS = new Set(['count', 'build', 'hop', 'compare', 'board', 'alight', 'fact', 'three', 'ask', 'tunnel', 'fish', 'pad', 'fix', 'order', 'ticket', 'pair', 'eq', 'share', 'grp', 'figs', 'paint', 'join', 'adj', 'chart', 'clock', 'pay', 'len', 'rope', 'units', 'match', 'graph', 'ruler', 'sense', 'scale', 'bal', 'heavy', 'dial', 'split', 'cmp3', 'zoom', 'bond', 'bar', 'fam', 'arr', 'sent', 'col', 'colfix', 'regroup', 'near', 'sym', 'purses', 'spend', 'cutbar', 'fpick', 'span', 'tank', 'pour']);
 
 // 从这些牌子里挑 m 块，加起来正好是 n，有几种挑法
 const ways = (c, m, n) => (m === 0 ? +(n === 0) : c.reduce((a, v, i) => a + ways(c.slice(i + 1), m - 1, n - v), 0));
@@ -248,8 +248,8 @@ test('拆数：下面的牌子只有一种凑法', () => {
   for (let k = 0; k < 12000; k++) for (const lvl of [1, 2, 3]) { const sp = st.gen(lvl, 0, false); assert.equal(sp.kind, 'split'); check(sp, `拆数 第 ${lvl} 档`, 999); }
 });
 
-test('一共一百二十四站，每站六题，大站十题', () => {
-  assert.equal(STATIONS.length, 124);
+test('一共一百三十三站，每站六题，大站十题', () => {
+  assert.equal(STATIONS.length, 133);
   for (const st of STATIONS) assert.equal(st.rounds, st.big ? 10 : 6);
 });
 
@@ -409,9 +409,9 @@ test('二年级下册：一站里选隧道、点星星、按数字加起来不�
   }
 });
 
-test('认钱和分数：选一个答案就完的题，一站不超过一半', () => {
-  for (const st of STATIONS.filter((x) => x.unit === 20 || x.unit === 21)) for (const lvl of [1, 2, 3]) {
-    const n = Array.from({ length: st.rounds }, (_, ri) => st.gen(lvl, ri, false).kind).filter((k) => k === 'tunnel' || k === 'ask').length;
+test('认钱、分数、时间、容量：选一个答案就完的题，一站不超过一半', () => {
+  for (const st of STATIONS.filter((x) => x.unit >= 20 && x.unit <= 23)) for (const lvl of [1, 2, 3]) {
+    const n = Array.from({ length: st.rounds }, (_, ri) => st.gen(lvl, ri, false).kind).filter((k) => ['tunnel', 'ask', 'fish', 'sense'].includes(k)).length;
     assert.ok(n <= st.rounds / 2, `${st.id} 第 ${lvl} 档有 ${n} 题`);
   }
 });
@@ -497,3 +497,53 @@ test('到了第三档，第一题是几组一样多、平分、分组、排队�
   for (const st of STATIONS) { const sp = st.gen(3, 0, false); if (!['eq', 'share', 'grp', 'arr'].includes(sp.kind)) continue; n++; for (let q = 0; q < 50; q++) { const x = st.gen(3, 0, false); assert.ok(!x.direct, `${st.id} 第一题直接问了`); if (x.kind === 'share') assert.ok(x.n <= 20, `${st.id} 要一位一位分 ${x.n} 位，太多了`); } }
   assert.ok(n >= 18, `只有 ${n} 站`);
 });
+
+// 时间：钟面上的时间是从 0 点起过了多少分钟（1:00 到 12:55）；带上午下午的是一天里的第几分钟
+test('二年级下册第 12、13 章：时间和容量的题都对，答案只有一个，按得出来', () => {
+  const t12 = (m) => ((m - 60 + 7200) % 720) + 60, seen = new Set(), taps = (n, adds) => { let k = 0; for (const d of adds) { k += Math.floor(n / d); n %= d; } return n ? Infinity : k; };
+  for (const cur of ['zh', 'en']) for (const st of STATIONS.filter((x) => x.unit === 22 || x.unit === 23)) for (let rep = 0; rep < 200; rep++) for (const lvl of [1, 2, 3]) for (let ri = 0; ri < st.rounds; ri++) {
+    setCur(cur); const sp = st.gen(lvl, ri, false), pic = sp.pic || (sp.scene && sp.scene.pic), where = `${st.id} ${cur} 第 ${lvl} 档 第 ${ri + 1} 题 ${sp.show}`;
+    seen.add(sp.kind + (pic ? ':' + pic.t : '') + (sp.mode ? ':' + sp.mode : ''));
+    if (sp.opts) { assert.equal(new Set(sp.opts).size, sp.opts.length, `${where}: 选项有重样的`); assert.ok(sp.opts.includes(sp.ans), `${where}: 选项里没有答案`); assert.ok(sp.opts.length >= 3, where); }
+    if (sp.kind === 'span') {
+      assert.equal(t12(sp.start + sp.dur), sp.end, where); assert.ok(sp.dur > 0 && sp.dur % (sp.hour ? 60 : 5) === 0, where);
+      assert.ok(taps(sp.dur, sp.adds) <= 11, `${where}: 要按 ${taps(sp.dur, sp.adds)} 下`);
+      assert.equal(sp.ans, sp.mode === 'dur' ? (sp.hour ? sp.dur / 60 : sp.dur) : sp.mode === 'end' ? sp.end : sp.start, where);
+      assert.equal(sp.unit, sp.mode === 'dur' ? undefined : 'time', where);
+      if (sp.ap) assert.ok(sp.ap[0] >= 420 && sp.ap[0] < 720 && sp.ap[1] >= 780 && sp.ap[1] <= 1050 && sp.ap[1] - sp.ap[0] === sp.dur && t12(sp.ap[0]) === sp.start && t12(sp.ap[1]) === sp.end, `${where}: 上午下午的两个时间不对`);
+      if (lvl === 1) assert.equal(sp.mode === 'back', false, `${where}: 第一档不往回拨`);
+    } else if (sp.kind === 'clock') {
+      assert.ok(sp.ans % 5 === 0 && sp.ans >= 60 && sp.ans <= 775 && sp.start !== sp.ans, where);
+      if (sp.to) assert.ok(sp.ans % 60 >= 35 && taps((sp.ans - sp.start + 720) % 720, [60, 30, 5]) <= 8, `${where}: 差几分的题`);
+    } else if (sp.kind === 'order') {
+      assert.equal(sp.unit, 'ap', where); assert.equal(new Set(sp.nums).size, sp.nums.length, where); assert.ok(sp.nums.some((v) => v < 720) && sp.nums.some((v) => v > 720) && !sp.nums.includes(720) && !sp.desc, where);
+      assert.ok(sp.nums.every((v) => v >= 360 && v < 1080 && (v < 720 || v >= 780) && v % 5 === 0), `${where}: 时间出了范围（十二点多、傍晚以后的不出）`);
+      if (lvl > 1) assert.ok(sp.nums.some((p2) => p2 > 720 && sp.nums.some((a) => a < 720 && t12(p2) < t12(a))), `${where}: 光看钟点也排得对`);
+    } else if (sp.kind === 'sense') {
+      const set = sp.cap ? 'cap' : 'ap'; assert.ok(sp.us.includes(sp.u) && sp.us.length === 2, where); assert.ok(SENSE[set].some(([it, u]) => it === sp.it && u === sp.u), where);
+      if (!sp.cap) { assert.equal(sp.u, sp.full < 720 ? 'am' : 'pm', where); assert.equal(sp.num, fmt(t12(sp.full), 'time'), where); }
+    } else if (sp.kind === 'pour') {
+      assert.ok(sp.caps.every((c) => c >= 1 && c <= 8) && new Set(sp.caps).size === sp.caps.length && sp.cs.length === sp.caps.length && new Set(sp.cs).size === sp.cs.length, where);
+      if (sp.mode === 'most' || sp.mode === 'least') assert.equal(sp.caps[sp.key], (sp.mode === 'most' ? Math.max : Math.min)(...sp.caps), where);
+      else if (sp.mode === 'diff') { assert.equal(sp.caps[0] - sp.caps[1], sp.ans, where); assert.ok(sp.ans > 0, where); }
+      else assert.deepEqual([sp.caps, sp.cs], [[sp.ans], ['bucket']], where);
+    } else if (sp.kind === 'tank') {
+      assert.ok(sp.v >= 1 && sp.v <= sp.max && sp.from >= 0 && sp.from <= sp.max && sp.ans === sp.v, where);
+      assert.equal(sp.v, sp.mode === 'to' ? sp.v : sp.mode === 'add' ? sp.from + sp.d : sp.from - sp.d, where); if (sp.mode === 'to') assert.equal(sp.from, 0, where); else assert.ok(sp.d > 0, where);
+      assert.ok(taps(Math.abs(sp.v - sp.from), sp.adds) <= 10, `${where}: 要按 ${taps(Math.abs(sp.v - sp.from), sp.adds)} 下`);
+    } else {
+      assert.ok(['ask', 'tunnel', 'fish'].includes(sp.kind) && pic, `${where}: 这两章不该出这种题`);
+      if (pic.t === 'clock' && sp.kind === 'ask') assert.equal(60 - (pic.m % 60), sp.ans, where);
+      else if (pic.t === 'clock' || pic.t === 'sign') assert.equal(sp.unit, 'time', where);   // 一年级的看钟、挑钟
+      else if (pic.t === 'clk2') assert.ok([sp.ans, sp.ans * 60].includes((pic.b - pic.a + 720) % 720), where);
+      else if (pic.t === 'end') { assert.equal(t12(pic.m + pic.d * (pic.hour ? 60 : 1)), sp.ans, where); assert.equal(sp.unit, 'time', where); }
+      else if (pic.t === 'ap2') assert.ok(pic.a < 720 && pic.b > 720 && (pic.b - pic.a) / 60 === sp.ans, where);
+      else if (pic.t === 'cups') assert.ok(pic.a - pic.b === sp.ans && pic.a <= 8 && pic.b >= 1, where);
+      else if (pic.t === 'tank') assert.ok(pic.v === sp.ans && pic.v >= 1 && pic.v <= pic.max, where);
+      else if (pic.t === 'two') { assert.equal(pic.u, 'L', where); assert.ok([pic.a + pic.b, pic.a - pic.b].includes(sp.ans) && sp.ans > 0 && sp.ans <= 99, where); }
+      else assert.fail(`${where}: 没见过的图 ${pic.t}`);
+    }
+  }
+  for (const k of ['clock', 'ask:clock', 'fish:sign', 'span:dur', 'span:end', 'span:back', 'ask:clk2', 'tunnel:clk2', 'ask:end', 'tunnel:end', 'tunnel:ap2', 'order', 'sense', 'pour:most', 'pour:least', 'pour:diff', 'pour:litre', 'ask:cups', 'tunnel:cups', 'tank:to', 'tank:add', 'tank:out', 'tunnel:tank', 'fish:tank', 'ask:two', 'tunnel:two']) assert.ok(seen.has(k), `这两章里没出过 ${k}`);
+});
+

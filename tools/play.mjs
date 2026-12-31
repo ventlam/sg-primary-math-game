@@ -32,7 +32,7 @@ const watchAsk = (page) => page.evaluate(() => {
 const tellAsk = async (page) => { const w = await page.evaluate(() => window.__ask); console.log(`一次答对的 ${w.seen} 题里，答对那一刻上面的话变了的 ${w.back.length} 题`, w.back.slice(0, 6)); };
 // 自动答一题：按题型做对的操作
 async function solve(page, wrongFirst) {
-  const info = await page.evaluate(() => { const { P } = window.__game.state(); if (!P || !P.r) return null; const r = P.r; return { kind: r.spec.kind, spec: r.spec, phase: r.phase, done: r.done, ri: P.ri, n: P.n, now: r.now, put: r.put, d: r.d, lo: r.lo, size: r.size, step: r.step, c: r.c, exp: r.exp, rn: r.n, off: r.off, cur: r.cur, on: r.on }; });
+  const info = await page.evaluate(() => { const { P } = window.__game.state(); if (!P || !P.r) return null; const r = P.r; return { kind: r.spec.kind, spec: r.spec, phase: r.phase, done: r.done, ri: P.ri, n: P.n, now: r.now, put: r.put, d: r.d, lo: r.lo, size: r.size, step: r.step, c: r.c, exp: r.exp, rn: r.n, off: r.off, cur: r.cur, on: r.on, el: r.el, out: r.out }; });
   if (!info || info.done) return info;
   const sp = info.spec;
   const clickAct = async (sel) => { const h = await page.$(sel); if (h) await h.click({ force: true }); };
@@ -220,6 +220,19 @@ async function solve(page, wrongFirst) {
         await press(-1); await page.waitForTimeout(470);
       }
       if (sp.rest || info.phase === 'ask') { if (wrongFirst && sp.rest) { await choose(sp.opts.find((x) => x !== sp.ans)); await page.waitForTimeout(100); } await choose(sp.ans); }
+    } else if (info.kind === 'span' || info.kind === 'tank') {   // 拨钟走过多久、水箱加水放水：下面的按钮按到位，再按好了；到了问答就选答案
+      const press = (k) => page.evaluate((k) => { const b = document.querySelectorAll('#acts .act'); const e = b[k < 0 ? b.length + k : k]; if (e && !e.disabled) e.click(); }, k);
+      if (info.phase === 'move') {
+        if (wrongFirst) { await press(-1); await page.waitForTimeout(470); }
+        let left = info.kind === 'span' ? sp.dur - info.el : Math.abs(sp.v - info.cur);
+        for (let k = 0; k < sp.adds.length; k++) while (left >= sp.adds[k]) { await press(k); left -= sp.adds[k]; await page.waitForTimeout(30); }
+        await press(-1); await page.waitForTimeout(470);
+      }
+      if (info.phase === 'ask' || info.kind === 'span' || sp.mode !== 'to') { if (wrongFirst) { await choose(sp.opts.find((x) => x !== sp.ans)); await page.waitForTimeout(100); } await choose(sp.ans); }
+    } else if (info.kind === 'pour') {   // 把水都倒出来，再点装得最多（最少）的那一样，或者选答案
+      if (info.phase === 'move') { for (let k = 0; k < sp.caps.length; k++) for (let q = info.out[k]; q < sp.caps[k]; q++) { await tap('jar', k); await page.waitForTimeout(30); } await page.waitForTimeout(470); }
+      if (sp.key != null) { if (wrongFirst) { await tap('jar', (sp.key + 1) % sp.caps.length); await page.waitForTimeout(470); } await tap('jar', sp.key); }
+      else { if (wrongFirst) { await choose(sp.opts.find((x) => x !== sp.ans)); await page.waitForTimeout(100); } await choose(sp.ans); }
     }
   }
   return info;
@@ -358,6 +371,9 @@ if (mode === 'kids') {   // 两种孩子：每题都先错好几次的，和每�
         else if (['ruler', 'scale', 'bal'].includes(s.kind) && s.phase === 'move') { for (let q = 0; q < 3; q++) { await btn(await last()); wrong.push(s.kind === 'ruler' ? sp.len - sp.off : 0); await page.waitForTimeout(470); } }   // 没挪、没加就按好了
         else if (s.kind === 'sense') { await page.waitForTimeout(450); const k = 1 - sp.us.indexOf(sp.u); if (await pickBtn(k)) wrong.push(sp.us[k]); await page.waitForTimeout(60); }
         else if (s.kind === 'heavy') { for (let k = 0; k < sp.cs.length; k++) if (k !== sp.key) { await tapW('hv', k); wrong.push(k + 1); await page.waitForTimeout(60); } }
+        else if (s.kind === 'span' && s.phase === 'move') { const t12 = (m) => ((m - 60 + 7200) % 720) + 60; for (let q = 0; q < 3; q++) { await btn(await last()); wrong.push(fmt(t12(sp.mode === 'back' ? sp.end : sp.start), 'time')); await page.waitForTimeout(470); } }   // 没拨就按好了
+        else if (s.kind === 'tank' && s.phase === 'move') { for (let q = 0; q < 3; q++) { await btn(await last()); wrong.push(sp.from); await page.waitForTimeout(470); } }   // 没加水、没放水就按好了
+        else if (s.kind === 'pour' && s.phase === 'move' && sp.key != null) { for (let k = 0; k < sp.caps.length; k++) for (let q = 0; q < sp.caps[k]; q++) { await tapW('jar', k); await page.waitForTimeout(30); } await page.waitForTimeout(470); for (let k = 0; k < sp.caps.length; k++) if (k !== sp.key) { await tapW('jar', k); wrong.push(sp.caps[k]); await page.waitForTimeout(470); } }   // 先把水都倒出来，再把不对的一样一样点过去
         else if (await page.evaluate(() => !!document.querySelector('#acts .choice'))) { await page.waitForTimeout(450); /* 刚开始问的 0.45 秒里点了不算 */ const opts = await page.evaluate(() => [...document.querySelectorAll('#acts .choice')].map((b) => +b.dataset.v)); const right = s.kind === 'board' && s.phase === 'fill' ? 10 - (sp.a % 10) : sp.ans; for (const v of opts) if (v !== right) { if (await pickBtn(v)) wrong.push(s.phase === 'fill' ? null : L(v)); await page.waitForTimeout(60); } if (s.phase === 'fill') logs = false; }
         if (wrong.length) {
           await page.waitForTimeout(150); const s2 = await st();
@@ -368,7 +384,7 @@ if (mode === 'kids') {   // 两种孩子：每题都先错好几次的，和每�
           if (s.kind === 'adj' && s.phase === 'move') note('adj 错三次以后替孩子安排', s2 && s2.phase === 'ask' && s2.total === sp.ans, where + ' 错三次以后没有替孩子安排好');
           if (s.kind === 'clock' && s.phase === 'move') note('clock 错三次以后替孩子拨好', s2 && s2.phase === 'ask' && s2.clk === sp.ans, where + ' 错三次以后没有替孩子拨好');
           if (s.kind === 'pay' && s.phase === 'move') note('pay 错三次以后替孩子放好', s2 && s2.phase === 'ask', where + ' 错三次以后没有替孩子放好');
-          if (['spend', 'cutbar'].includes(s.kind) && s.phase === 'move') note(s.kind + ' 错三次以后替孩子弄好', s2 && s2.phase === 'ask', where + ' 错三次以后没有替孩子弄好');
+          if (['spend', 'cutbar', 'span', 'tank'].includes(s.kind) && s.phase === 'move') note(s.kind + ' 错三次以后替孩子弄好', s2 && s2.phase === 'ask', where + ' 错三次以后没有替孩子弄好');
           if (s.kind === 'col') note('col 错三次以后替孩子写上这一位', s2 && (s2.done || s2.c < s.c), where + ' 错三次以后没有替孩子写上');
           if (s.kind === 'dial') note('dial 错三次以后替孩子拨好', s2 && s2.d && s2.d[0] * 100 + s2.d[1] * 10 + s2.d[2] === sp.n, where + ' 错三次以后没有替孩子拨好');
           if (['units', 'match', 'ruler', 'scale', 'bal'].includes(s.kind) && s.phase === 'move') note(s.kind + ' 错三次以后替孩子弄好', s2 && s2.phase === 'ask', where + ' 错三次以后没有替孩子弄好');
