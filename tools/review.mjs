@@ -21,6 +21,8 @@ const now = () => page.evaluate(() => { const { P, screen } = window.__game.stat
 // 回头看的题是选隧道或者点星星：点第 k 个
 const pickOpt = (k) => page.evaluate((k) => { const g = document.querySelector(`#world [data-act="tun"][data-k="${k}"], #world [data-act="fish"][data-k="${k}"]`); if (g) g.dispatchEvent(new MouseEvent('click', { bubbles: true })); return !!g; }, k);
 const answer = async (wrongFirst) => { const s = await now(); if (wrongFirst) { await pickOpt(s.opts.findIndex((x) => x !== s.ans)); await page.waitForTimeout(250); } await pickOpt(s.opts.indexOf(s.ans)); await page.waitForTimeout(1800); };
+// 开一站。开头回头看的题有一半是要动手的，这里不会自动答：同一站重新抽，抽到选隧道、点星星为止
+const openWarm = async (i) => { await page.evaluate(([i, ids]) => { const g = window.__game; g.startStation(i); const { P, S } = g.state(); for (let k = 0; k < 80 && !['tunnel', 'fish'].includes(P.r.spec.kind); k++) { if (P.r.src != null) delete S.st[ids[P.r.src]].wd; g.nextRound(); } }, [i, STATIONS.map((x) => x.id)]); await page.waitForTimeout(600); };
 const panel = async () => { await page.evaluate(() => document.querySelector('#b-home').click()); await page.waitForTimeout(300); await tap('#h-parents'); return page.evaluate(() => ({ today: (document.querySelector('.today') || {}).innerText || '', btn: (document.querySelector('#p-review') || {}).innerText || '', first: document.querySelector('#panel .body').children[1].className, wipe: !!document.querySelector('.wipe #p-reset') })); };
 const shut = () => page.evaluate(() => document.querySelector('#p-close').click());
 const base = { lang: 'zh', music: false, voice: false, v: 2 }, today = dayOf(Date.now());
@@ -52,17 +54,17 @@ const rec = (first, total, more = {}) => ({ plays: 2, first, total, lvl: 2, best
   st[id(book0[1])].first = 3;   // 一次答对最少的一站，但还没到日子
   await open({ ...base, unlockAll: true, st });
   const far = book0[7] + 1;   // 后面的一站
-  await page.evaluate((i) => window.__game.startStation(i), far); await page.waitForTimeout(600);
+  await openWarm(far);
   let s = await now();
   check('开头回头看的，是到日子最久的那一站，不是错得最多的那一站', s.warm && s.src === book0[2], JSON.stringify(s));
   await answer(false); let d = await disk();
   check('一次答对：这一站往后排，三天以后再看', d.st[id(book0[2])].rv.step === 1 && d.st[id(book0[2])].rv.due === today + 3 && d.st[id(book0[2])].first === 11, JSON.stringify(d.st[id(book0[2])]));
   check('今天的记录里记上了：做了一题，回头看了一题', d.day && d.day.d === today && d.day.q === 1 && d.day.f === 1 && d.day.rq === 1 && d.day.rf === 1, JSON.stringify(d.day));
-  await page.evaluate((i) => window.__game.startStation(i), far); await page.waitForTimeout(600); s = await now();
+  await openWarm(far); s = await now();
   check('再开一站，轮到下一个到日子的', s.warm && s.src === book0[4], JSON.stringify(s));
   await answer(true); d = await disk();
   check('先答错再答对：明天再来，以后多看两次；错题记在它自己那一站', d.st[id(book0[4])].rv.due === today + 1 && d.st[id(book0[4])].rv.flag === true && d.mist[0].s === id(book0[4]), JSON.stringify([d.st[id(book0[4])].rv, d.mist[0]]));
-  await page.evaluate((i) => window.__game.startStation(i), far); await page.waitForTimeout(600); s = await now();
+  await openWarm(far); s = await now();
   const before = JSON.stringify(d.st[id(book0[1])].rv);
   check('没有到日子的了，开头看的是以前一次答对最少的那一站', s.warm && s.src === book0[1], JSON.stringify(s));
   await answer(false); d = await disk();

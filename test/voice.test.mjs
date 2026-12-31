@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { cover } from '../tools/voice/cover.mjs';
 import { positions } from '../tools/voice/index.mjs';
 import { FILES } from '../site/js/voice.js';
-import { STR, tr } from '../site/js/i18n.js';
+import { STR, tr, fracWords } from '../site/js/i18n.js';
 import { ORDER, KEY } from '../site/js/rides.js';
 import { STATIONS, bookOf, fmt } from '../site/js/levels.js';
 import { WEAR } from '../site/js/pets.js';
@@ -47,6 +47,7 @@ for (const lang of ['zh', 'en']) {
     for (let h = 1; h <= 12; h++) for (let m = 0; m < 60; m += 5) need(dot(fmt(h * 60 + m, 'time')));   // 选项上的时间
     for (let v = 1; v <= 100; v++) for (const u of lang === 'zh' ? ['yuan'] : ['usd', 'cent']) need(dot(fmt(v, u)));   // 选项上的钱
     if (lang === 'zh') for (let v = 1; v <= 10; v++) need(dot(fmt(v, 'jiao')));
+    for (const d of [2, 3, 4, 5, 6, 8, 10, 12]) for (let n = 1; n < d; n++) need(dot(fracWords(lang, n, d)));   // 选项上的分数
     assert.deepEqual(miss, []);
   });
 

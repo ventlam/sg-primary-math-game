@@ -340,7 +340,7 @@ const ticketG = (g, op) => (lvl) => {
 
 /* ───────── 第 18 章：认钟表。一个时间用“从 0 点起过了多少分钟”这一个数来记，3:30 就是 210 ───────── */
 // 选项、牌子上的写法：time 是几点几分，yuan 元，jiao 角（10 角写成 1 元），cent 美分，usd 美元
-export const fmt = (v, u) => (u === 'time' ? Math.floor(v / 60) + ':' + String(v % 60).padStart(2, '0') : u === 'yuan' ? v + ' 元' : u === 'jiao' ? (v === 10 ? '1 元' : v + ' 角') : u === 'cent' ? v + '¢' : u === 'usd' ? '$' + v : String(v));
+export const fmt = (v, u) => (u === 'time' ? Math.floor(v / 60) + ':' + String(v % 60).padStart(2, '0') : u === 'yuan' ? v + ' 元' : u === 'jiao' ? (v === 10 ? '1 元' : v + ' 角') : u === 'cent' ? v + '¢' : u === 'usd' ? '$' + v : u === 'yj' ? [v >= 10 ? Math.floor(v / 10) + ' 元' : '', v % 10 ? (v % 10) + ' 角' : ''].filter(Boolean).join(' ') || '0 角' : u === 'dc' ? (v < 100 ? v + '¢' : '$' + (v % 100 ? (v / 100).toFixed(2) : v / 100)) : String(v));
 // 钱跟着语言走：中文用人民币，英文用美元
 let CUR = 'zh';
 export const setCur = (lang) => { CUR = lang === 'en' ? 'en' : 'zh'; };
@@ -1014,6 +1014,241 @@ const symS = (tab) => (lvl) => {
   }
 };
 
+/* ───────── 二年级下册 第 10 章：认钱 ─────────
+   课本这一章公开的只有每课的标题（凑成一美元、几美元几美分、找钱、比钱、加钱、减钱），数和题型是自己定的。
+   元和角、美元和美分混在一起用，数的都是小的那个单位：中文数角（10 角是 1 元，“整的”是十元），英文数美分（100 美分是 1 美元，“整的”是一美元）。
+   一题用的是哪种钱记在题里（unit、set），玩到一半换语言，这一题的钱不变。 */
+const mx = () => (CUR === 'zh' ? { set: 'zm', unit: 'yj', den: [100, 50, 10, 5, 1] } : { set: 'em', unit: 'dc', den: [500, 100, 25, 10, 5, 1] });
+const small = (m) => m.den.filter((d) => d < 100);   // 不到“整的”的那几种钱
+// 备选的钱数：对的一个，加上几个错的；不够就再添几个差不多的
+const mOpts = (ans, cands, n = 3) => { const out = [ans]; for (const v of [...shuffle(cands), ans + 10, ans - 10, ans + 5, ans + 20, ans + 1, ans + 15]) { if (out.length >= n) break; if (v > 0 && !out.includes(v)) out.push(v); } return shuffle(out); };
+// 不到“整的”的一笔钱（不出 50，免得凑成一对一样的）
+const under = (lvl) => { for (;;) { const v = lvl === 1 ? R(2, 9) * 10 + pick([0, 0, 5]) : lvl === 2 ? R(3, 18) * 5 + pick([0, 0, 0, 1, 2, 3, 4]) : R(12, 97); if (v !== 50 && (lvl < 3 || v % 5)) return v; } };
+// 一笔有大有小的钱：中文几元几角（不到十元），英文几美元几美分。摆出来不超过 9 个
+const amt = (lvl) => {
+  const m = mx();
+  for (;;) {
+    const v = CUR === 'zh' ? (lvl === 1 ? R(1, 5) : R(3, 9)) * 10 + (lvl === 1 ? pick([5, 2, 3]) : R(1, 9))
+      : (lvl === 1 ? R(1, 3) : R(1, 6)) * 100 + (lvl === 1 ? pick([10, 25, 50, 5, 30]) : lvl === 2 ? R(1, 18) * 5 : R(1, 99));
+    if (breakup(v, m.den).length <= 9) return v;
+  }
+};
+// 把大的和小的两个数字说反了：3 元 5 角说成 5 元 3 角，$2.45 说成 $2.54
+const flipM = (v) => { const f = CUR === 'zh' ? (v % 10) * 10 + Math.floor(v / 10) : Math.floor(v / 100) * 100 + (v % 10) * 10 + Math.floor((v % 100) / 10); return f === v || f < 10 ? v + 10 : f; };
+// 两种钱的句子都列上：玩到一半换了语言，这一题的钱不变，另一种语言也要念得出来
+const MONEY_LINES = [['pairMAsk_yj'], ['pairMAsk_dc'], ['pairMNo_yj'], ['pairMNo_dc'], ['topSet_yj'], ['topSet_dc'], ['topAsk'], ['chgSet'], ['chgAsk'], ['pay2Set'], ['payLess'], ['payMore'], ['payFull'], ['payHelp'], ['payAsk'], ['seeAns'], ['think']];
+// 凑成十元（一美元）：点两笔能凑成整的钱
+const pairM = (lvl) => {
+  const m = mx(), n = lvl === 3 ? 4 : 3, as = [];
+  while (as.length < n) { const a = under(lvl); if (!as.includes(a) && !as.includes(100 - a)) as.push(a); }
+  return { kind: 'pair', sum: 100, unit: m.unit, big: true, nums: shuffle(as.flatMap((a) => [a, 100 - a])), show: '→' + fmt(100, m.unit), lines: MONEY_LINES };
+};
+// 台子上已经有一些钱，再放一些，凑成正好十元（一美元）
+const topUp = (lvl) => {
+  const m = mx(), den = small(m); let a; do { a = under(lvl); } while (breakup(a, den).length > 5 || breakup(100 - a, den).length > 6);
+  const more = 100 - a;
+  return { kind: 'pay', top: true, set: m.set, den, laid: breakup(a, den), unit: m.unit, big: true, good: 6, blind: lvl === 3, goal: 100, ans: more, opts: mOpts(more, [more + 10, more - 10, a, more + 5]), show: fmt(a, m.unit) + '→' + fmt(100, m.unit), lines: MONEY_LINES };
+};
+// 牌子上少一笔：6 元 5 角 + ? = 10 元
+const missM = (lvl) => { const m = mx(), a = under(lvl), ans = 100 - a, u = m.unit; return { sayk: ['missMAsk'], card: `${fmt(a, u)} + ? = ${fmt(100, u)}`, unit: u, big: true, ans, opts: mOpts(ans, [ans + 10, ans - 10, a, ans + 5, ans - 5]), show: fmt(a, u) + '+?' }; };
+// 照价钱付钱：钱包里大的小的都有
+const payX = (lvl) => { const m = mx(), v = amt(lvl); return { kind: 'pay', set: m.set, den: m.den.filter((d) => d <= Math.max(100, v)), good: R(0, 5), unit: m.unit, big: true, blind: lvl === 3, ans: v, opts: mOpts(v, [flipM(v), v + m.den[2], v - m.den[2]]), show: '→ ' + fmt(v, m.unit), lines: MONEY_LINES }; };
+// 价钱牌上写的是 35 角（245¢），台子上的钱照样有大有小：付之前先换一种说法
+const paySm = (lvl) => { const q = payX(lvl), sm = CUR === 'zh' ? q.ans + ' 角' : q.ans + '¢'; return { ...q, price1: sm, show: '→ ' + sm }; };
+// 一堆钱摆出来，问一共是多少（选一个）
+const pileQ = (lvl) => {
+  const m = mx(), v = amt(lvl), items = breakup(v, m.den);
+  return { kind: 'ask', soft: true, prompt: ['moneySum'], scene: { type: 'pic', pic: { t: 'purse', set: m.set, items: lvl === 1 ? items : shuffle(items) } }, unit: m.unit, big: true, ans: v, opts: mOpts(v, [flipM(v), v + m.den[2], v - m.den[2], v + 1]), show: fmt(v, m.unit) };
+};
+// 换一种说法：24 角 = 2 元 4 角，245¢ = $2.45；反过来问有多少角（美分）
+const convQ = (lvl) => {
+  const m = mx(), v = amt(lvl), zh = CUR === 'zh', sm = zh ? v + ' 角' : v + '¢';
+  return { kind: 'ask', soft: true, prompt: ['convAsk'], scene: { type: 'card', text: sm + ' = ?' }, unit: m.unit, big: true, ans: v, opts: mOpts(v, zh ? [flipM(v), v * 10, v + 10] : [flipM(v), Math.floor(v / 100) * 1000 + (v % 100) * 10, v + 100]), show: sm };
+};
+const convBack = (lvl) => {
+  const m = mx(), v = amt(lvl), zh = CUR === 'zh', card = fmt(v, m.unit) + (zh ? ' = ? 角' : ' = ?¢');
+  return { sayk: ['missAsk'], card, big: true, ans: v, opts: shuffle([v, flipM(v) === v ? v + 10 : flipM(v), zh ? Math.floor(v / 10) + (v % 10) : Math.floor(v / 100) + (v % 100)]), show: card };
+};
+// 找钱：客人给了一张整的，买一样东西，把要找的钱放到台子上
+const chgPay = (lvl) => {
+  const m = mx(), den = small(m), en5 = lvl === 3 && CUR === 'en' && Math.random() < 0.5;
+  let paid, price; do { paid = en5 ? 500 : lvl > 1 && CUR === 'zh' && Math.random() < 0.3 ? 50 : 100; price = en5 ? R(52, 96) * 5 : paid === 50 ? R(11, 44) : under(lvl); } while (breakup(paid - price, m.den).length > 7);
+  const ans = paid - price;
+  return { kind: 'pay', chg: true, set: m.set, den: en5 ? [100, ...den] : den, paid, price, good: R(0, 5), unit: m.unit, big: true, blind: lvl === 3, ans, opts: mOpts(ans, [ans + 10, ans - 10, price, ans + 5]), show: fmt(paid, m.unit) + '−' + fmt(price, m.unit), lines: MONEY_LINES };
+};
+// 带了这么多钱，买了一样，还剩多少（看图选一个）
+const leftQ = (lvl) => {
+  const m = mx(); let have, price;
+  do { have = lvl === 1 ? 100 : CUR === 'zh' ? pick([100, 50, 150, 200]) : pick([100, 200, 500]); price = have === 100 ? under(lvl) : lvl === 2 ? R(Math.ceil(have / 10) + 1, Math.floor(have / 5) - 1) * 5 : R(Math.ceil(have / 2), have - 6); } while (price >= have);
+  const ans = have - price;
+  return { kind: 'ask', soft: true, prompt: ['changeAsk'], scene: { type: 'pic', pic: { t: 'change', set: m.set, have: breakup(have, m.den), good: R(0, 5), price } }, unit: m.unit, big: true, ans, opts: mOpts(ans, [ans + 10, ans - 10, have - flipM(price), ans + 5, ans + 100].filter((x) => x < have)), show: fmt(have, m.unit) + '−' + fmt(price, m.unit) };
+};
+// 比一比钱：两三堆钱，点最多（最少）的那一堆。张数多的不一定钱多
+const purseS = (lvl) => {
+  const m = mx(), n = lvl === 1 ? 2 : 3, gap = lvl === 3 ? 5 : lvl === 2 ? 10 : 20;
+  for (;;) {
+    const vals = Array.from({ length: n }, () => (lvl === 1 ? under(1) : amt(lvl)));
+    if (vals.some((v, i) => vals.some((w, j) => i !== j && Math.abs(v - w) < gap))) continue;
+    // 钱少的那一堆换成零钱，个数反而多
+    const piles = vals.map((v) => { const den = v === Math.min(...vals) && lvl > 1 ? m.den.filter((d) => d < (CUR === 'zh' ? 50 : 100) || d > v) : m.den; return shuffle(breakup(v, den)); });
+    if (piles.some((p) => p.length > 8)) continue;
+    const most = Math.random() < 0.6, ans = vals.indexOf(most ? Math.max(...vals) : Math.min(...vals));
+    return { kind: 'purses', set: m.set, unit: m.unit, piles, vals, most, ans, big: true, tell: lvl === 1, show: vals.map((v) => fmt(v, m.unit)).join(' , '), lines: [['purseMost'], ['purseLeast'], ['purseCount'], ['seeAns']] };
+  }
+};
+// 够不够买：带的钱在左边，要买的东西在右边
+const afford = (lvl) => {
+  const m = mx(), yes = Math.random() < 0.5;
+  for (;;) {
+    const price = lvl === 1 ? under(1) : amt(lvl), d = lvl === 3 ? pick([1, 2, 5, 10]) : pick([5, 10, 20, 30]), have = yes ? price + pick([0, d]) : price - d;
+    if (have <= 0 || breakup(have, m.den).length > 8) continue;
+    return { kind: 'ask', soft: true, prompt: ['affordAsk'], scene: { type: 'pic', unit: m.unit, pic: { t: 'change', set: m.set, have: shuffle(breakup(have, m.den)), good: R(0, 5), price } }, yn: true, ans: yes ? 1 : 0, opts: [1, 0], big: true, show: fmt(have, m.unit) + ' ? ' + fmt(price, m.unit) };
+  }
+};
+// 价钱排队：三四个价钱，从便宜到贵（从贵到便宜）一个一个点
+const orderM = (lvl) => {
+  const m = mx(), n = lvl === 1 ? 3 : 4;
+  for (;;) { const nums = Array.from({ length: n }, () => (lvl === 1 ? under(1) : amt(lvl))); if (new Set(nums).size < n) continue; if (lvl > 1 && !nums.includes(flipM(nums[0]))) nums[1] = flipM(nums[0]); if (new Set(nums).size < n || nums.some((v) => v <= 0)) continue; return { kind: 'order', nums: shuffle(nums), unit: m.unit, big: true, desc: lvl > 1 && Math.random() < 0.5, show: nums.map((v) => fmt(v, m.unit)).join(',') }; }
+};
+// 两笔钱中间填 > < =
+const cmpM = (lvl) => {
+  const m = mx(), a = lvl === 1 ? under(1) : amt(lvl), same = Math.random() < 0.2;
+  let b = same ? a : Math.random() < 0.5 ? flipM(a) : a + pick([-10, 10, -1, 1, 5, -5]); if (b <= 0) b = a + 10;
+  // 一样多的那一种，右边换一种说法：35 角 和 3 元 5 角，245¢ 和 $2.45
+  const u = m.unit, right = b === a && same ? (CUR === 'zh' ? b + ' 角' : b + '¢') : fmt(b, u);
+  return { kind: 'sym', cmp: true, la: fmt(a, u), lb: right, a, b, ans: a > b ? 0 : a < b ? 1 : 2, big: true, show: fmt(a, u) + ' ○ ' + right, lines: [['cmpSignAsk'], ['cmpSignNo'], ['seeAns']] };
+};
+// 两样东西的价钱。中文到第二档角要满十进一，英文到第三档美分要满一百进一
+const twoPrices = (lvl) => {
+  for (;;) {
+    let a, b;
+    if (CUR === 'zh') { a = R(1, lvl === 1 ? 4 : 8) * 10 + R(1, 9); b = R(1, lvl === 1 ? 4 : 8) * 10 + R(1, 9); if ((lvl === 1) !== ((a % 10) + (b % 10) < 10)) continue; }
+    else { a = R(1, lvl === 1 ? 3 : 5) * 100 + R(1, 19) * 5; b = R(1, lvl === 1 ? 3 : 4) * 100 + R(1, 19) * 5; if ((lvl < 3) !== ((a % 100) + (b % 100) < 100)) continue; if (lvl === 1 && ((a % 100) % 10 || (b % 100) % 10)) continue; if (a + b >= 1000) continue; }
+    if (a !== b) return [a, b];
+  }
+};
+const sumWrong = (a, b) => (CUR === 'zh' ? [a + b - 10, a + b + 10, a + b + 1, Math.floor(a / 10) * 10 + Math.floor(b / 10) * 10 + ((a % 10) + (b % 10)) % 10] : [a + b - 100, a + b + 100, a + b + 10, a + b - 10]);
+// 两样都买，把钱付够（一共多少要自己算）
+const pay2 = (lvl) => {
+  const m = mx(); let a, b; do { [a, b] = twoPrices(lvl); } while (breakup(a + b, m.den).length > 9);
+  const g = shuffle([0, 1, 2, 3, 4, 5]);
+  return { kind: 'pay', set: m.set, den: m.den.filter((d) => d <= Math.max(100, a + b)), tags: [[g[0], a], [g[1], b]], unit: m.unit, big: true, blind: lvl === 3, ans: a + b, opts: mOpts(a + b, sumWrong(a, b)), show: fmt(a, m.unit) + '+' + fmt(b, m.unit), lines: MONEY_LINES };
+};
+// 两样都买一共多少（看图选一个）；只写算式的一种；少一笔的一种
+const sumQ = (lvl) => { const m = mx(), [a, b] = twoPrices(lvl), g = shuffle([0, 1, 2, 3, 4, 5]); return { kind: 'ask', soft: true, prompt: ['shopSum'], scene: { type: 'pic', pic: { t: 'tags', set: m.set, goods: [g[0], g[1]], prices: [a, b] } }, unit: m.unit, big: true, ans: a + b, opts: mOpts(a + b, sumWrong(a, b)), show: fmt(a, m.unit) + '+' + fmt(b, m.unit) }; };
+const sumCard = (lvl) => { const m = mx(), [a, b] = twoPrices(lvl), u = m.unit, card = `${fmt(a, u)} + ${fmt(b, u)}`; return { sayk: ['calc'], card, unit: u, big: true, ans: a + b, opts: mOpts(a + b, sumWrong(a, b)), show: card }; };
+const sumMiss = (lvl) => { const m = mx(), [a, b] = twoPrices(lvl), u = m.unit, card = `${fmt(a, u)} + ? = ${fmt(a + b, u)}`; return { sayk: ['missMAsk'], card, unit: u, big: true, ans: b, opts: mOpts(b, [b + 10, b - 10, flipM(b), a]), show: card }; };
+// 自己的钱一个一个递过去，付得正好，再说还剩多少
+const spendS = (lvl) => {
+  const m = mx();
+  for (;;) {
+    const price = lvl === 1 ? under(1) : amt(lvl), left = lvl === 1 ? pick([10, 20, 30, 50]) : CUR === 'zh' ? R(1, 5) * 10 + pick([0, 5, R(1, 9)]) : R(1, 3) * 100 + R(0, 9) * 5;
+    const mine = [...breakup(price, m.den), ...breakup(left, m.den)];
+    if (mine.length > 8 || price === left) continue;
+    return { kind: 'spend', set: m.set, unit: m.unit, mine: shuffle(mine), price, good: R(0, 5), blind: lvl === 3, big: true, ans: left, opts: mOpts(left, [left + 10, left - 10, price, left + 5]), show: fmt(price + left, m.unit) + '−' + fmt(price, m.unit), lines: [['spendSet'], ['payLess'], ['payMore'], ['spendHelp'], ['spendAsk'], ['seeAns'], ['think']] };
+  }
+};
+// 两样都买，用自己带的钱付：先算一共多少，付得正好，再说还剩多少
+const spend2 = (lvl) => {
+  const m = mx();
+  for (;;) {
+    const [a, b] = twoPrices(lvl), price = a + b, left = lvl === 1 ? pick([10, 20, 30]) : CUR === 'zh' ? R(1, 4) * 10 + pick([0, 5, R(1, 4)]) : pick([0, 100, 200]) + R(1, 9) * 5;
+    const mine = [...breakup(price, m.den), ...breakup(left, m.den)];
+    if (mine.length > 8 || price === left) continue;
+    const g = shuffle([0, 1, 2, 3, 4, 5]);
+    return { kind: 'spend', set: m.set, unit: m.unit, mine: shuffle(mine), price, tags: [[g[0], a], [g[1], b]], blind: lvl === 3, big: true, ans: left, opts: mOpts(left, [left + 10, left - 10, left + 5, left + 20]), show: fmt(price + left, m.unit) + '−' + fmt(a, m.unit) + '−' + fmt(b, m.unit), lines: [['pay2Set'], ['payLess'], ['payMore'], ['spendHelp'], ['spendAsk'], ['seeAns'], ['think']] };
+  }
+};
+// 两样东西价钱差多少
+const diffQ = (lvl) => {
+  const m = mx(), g = shuffle([0, 1, 2, 3, 4, 5]);
+  for (;;) {
+    let a, b;
+    if (CUR === 'zh') { a = R(3, 9) * 10 + R(0, 9); b = R(1, 6) * 10 + R(0, 9); if (a <= b || (lvl < 3) !== ((a % 10) >= (b % 10))) continue; }
+    else { a = R(2, 6) * 100 + R(0, 19) * 5; b = R(1, 4) * 100 + R(0, 19) * 5; if (a <= b || (lvl < 3) !== ((a % 100) >= (b % 100))) continue; }
+    const ans = a - b, sw = Math.random() < 0.5;
+    return { kind: 'ask', soft: true, prompt: ['diffMAsk'], scene: { type: 'pic', pic: { t: 'tags', vs: true, set: m.set, goods: [g[0], g[1]], prices: sw ? [b, a] : [a, b] } }, unit: m.unit, big: true, ans, opts: mOpts(ans, [ans + 10, ans - 10, a + b, CUR === 'zh' ? ans + 1 : ans + 100]), show: fmt(a, m.unit) + '−' + fmt(b, m.unit) };
+  }
+};
+const subCard = (lvl) => { const m = mx(), u = m.unit; let q; do { q = leftQ(lvl); } while (false); const p = q.scene.pic, have = p.have.reduce((x, y) => x + y, 0), card = `${fmt(have, u)} − ${fmt(p.price, u)}`; return { sayk: ['calc'], card, unit: u, big: true, ans: q.ans, opts: q.opts, show: card }; };
+const mTunW = (g) => (lvl) => tunnel({ ...g(lvl), wide: true });
+
+/* ───────── 二年级下册 第 11 章：分数 ─────────
+   课本这一章公开的只有每课的标题和练习册里“分数比大小”那一课：同样大的纸条各涂一份，份数越多每一份越小；几个分子是 1 的分数排大小；谁吃得少。
+   比大小照这个思路做，别的题和画面是自己定的。一个分数记成一个数：分子乘 100 加分母，305 就是五分之三。分母只用 2、3、4、5、6、8、10、12。 */
+const FD = [2, 3, 4, 5, 6, 8, 10, 12];
+export const fr = (n, d) => n * 100 + d, frN = (v) => Math.floor(v / 100), frD = (v) => v % 100;
+const denOf = (lvl) => pick(lvl === 1 ? [3, 4, 5, 6] : lvl === 2 ? [3, 5, 6, 8] : [5, 6, 8, 10, 12]);
+const fracOf = (lvl, unit) => { const d = denOf(lvl); return fr(unit ? 1 : R(2, d - 1), d); };
+// 备选的分数：对的一个，加上几个容易弄混的（分子分母看反、数没涂的、份数差一档）
+const frOpts = (v, n = 3) => {
+  const a = frN(v), d = frD(v), near = FD[Math.max(0, FD.indexOf(d) - 1)] === d ? FD[1] : FD[Math.max(0, FD.indexOf(d) - 1)], far = FD[Math.min(FD.length - 1, FD.indexOf(d) + 1)];
+  const cands = [d - a !== a && d - a > 0 ? fr(d - a, d) : 0, fr(a, near), fr(a, far), a + 1 < d ? fr(a + 1, d) : 0, a > 1 ? fr(1, d) : 0, FD.includes(a) && a > 1 ? fr(1, a) : 0].filter((x) => x && x !== v && frN(x) < frD(x) && frN(x) * d !== a * frD(x));   // 和对的一样大的（2/4 和 1/2）不放进去，免得有两个对的
+  const out = [v]; for (const c of shuffle(cands)) { if (out.length >= n) break; if (!out.includes(c)) out.push(c); }
+  for (const dd of shuffle(FD)) { if (out.length >= n) break; const c = fr(1, dd); if (!out.includes(c) && a * dd !== d) out.push(c); }
+  return shuffle(out);
+};
+const FRAC_LINES = [['cutSet'], ['cutNoParts'], ['cutNoPaint'], ['cutHelp'], ['cutAskN'], ['cutAskD'], ['restSet'], ['restNo'], ['restHelp'], ['restAsk'], ['seeAns'], ['think']];
+// 切一切、涂一涂：一整条纸，切成牌子上分母那么多份，涂上分子那么多份
+// 要动手切、动手涂的，分母最多到 8：再多，手机上一份就小得点不准
+const cutDen = (lvl) => pick(lvl === 1 ? [3, 4, 5, 6] : lvl === 2 ? [3, 5, 6, 8] : [5, 6, 8]);
+const cutS = (unit, only) => (lvl) => {
+  const cd = only ? pick(only) : cutDen(lvl), v = fr(unit ? 1 : R(2, cd - 1), cd), n = frN(v), d = frD(v), ans = n === 1 ? d : n;
+  return { kind: 'cutbar', v, big: true, ans, opts: shuffle([...new Set([ans, n === 1 ? d + 1 : d, n === 1 ? d - 1 : d - n, ans + 1])].filter((x) => x > 0).slice(0, 3)), show: '→' + n + '/' + d, lines: FRAC_LINES };
+};
+// 一站里切三回，三回切的份数不一样：先少后多。第一档不切八份
+const cutK = (unit, k) => (lvl) => cutS(unit, (lvl === 1 ? [[3, 4], [5], [6]] : [[3, 4], [5, 6], [8]])[k])(lvl);
+// 凑成一整条：纸条已经涂了几份，把剩下的涂上，再说后来涂的是几分之几
+const restS = (lvl) => {
+  const d = cutDen(lvl), k = R(1, d - 1), ans = fr(d - k, d);
+  return { kind: 'cutbar', rest: true, d, k, frac: true, big: true, ans, opts: frOpts(ans), show: k + '/' + d + '+?=1', lines: FRAC_LINES };
+};
+// 看图说分数：涂了颜色的是几分之几（选一个）
+const nameQ = (unit, only) => (lvl) => {
+  const v = only ? fr(1, pick(only)) : fracOf(lvl, unit), shape = Math.random() < 0.5 ? 'bar' : 'pie';
+  return { kind: 'ask', soft: true, prompt: ['fracName'], scene: { type: 'frac', shape, v, on: (lvl > 1 ? shuffle(Array.from({ length: frD(v) }, (_, i) => i)) : Array.from({ length: frD(v) }, (_, i) => i)).slice(0, frN(v)) }, frac: true, big: true, ans: v, opts: only ? shuffle([fr(1, 2), fr(1, 4), fr(1, 3)]) : frOpts(v), show: frN(v) + '/' + frD(v) + '?' };
+};
+// 没涂的是几分之几；牌子上少一个分数：3/5 + ? = 1
+const wholeQ = (lvl) => {
+  const d = denOf(lvl), k = R(1, d - 1), ans = fr(d - k, d), pic = Math.random() < 0.5;
+  return { kind: 'ask', soft: true, prompt: [pic ? 'fracRest' : 'fracMiss'], scene: pic ? { type: 'frac', shape: 'bar', v: fr(k, d), on: Array.from({ length: k }, (_, i) => i) } : { type: 'fsum', v: fr(k, d) }, frac: true, big: true, ans, opts: frOpts(ans), show: k + '/' + d + '+?=1' };
+};
+// 哪一个涂的是牌子上的分数：三四个图里点一个。错的有涂的份数不对的、份数不对的、分得不一样大的
+const readP = (unit, only) => (lvl) => {
+  const rd = cutDen(lvl), v = only ? fr(1, pick(only)) : fr(unit ? 1 : R(2, rd - 1), rd), /* 三四个小图并排，分母最多到 8，再多就数不清了 */ n = frN(v), d = frD(v), shape = Math.random() < 0.5 ? 'bar' : 'pie', items = [{ v, ok: true }];
+  const add = (it) => { if (items.length < (lvl === 3 ? 4 : 3) && !items.some((x) => x.v === it.v && !!x.uneven === !!it.uneven)) items.push(it); };
+  if (lvl > 1 || unit) add({ v, uneven: true });   // 份数对、涂的也对，可是分得不一样大
+  if (d - n !== n) add({ v: fr(d - n, d) });
+  for (const dd of shuffle(FD.filter((x) => x !== d && x > n && Math.abs(x - d) <= 4))) add({ v: fr(n, dd) });
+  if (n + 1 < d) add({ v: fr(n + 1, d) });
+  const list = shuffle(items);
+  return { kind: 'fpick', mode: 'read', shape, sign: v, items: list, ans: list.findIndex((x) => x.ok), big: true, show: '→' + n + '/' + d, lines: [['fpickRead'], ['fpickUneven'], ['think'], ['figSee']] };
+};
+// 分子是 1 的分数比大小：同样大的纸条（饼），各涂一份。最大的、最小的；吃得最多的、最少的
+const cmpP = (mode) => (lvl, how) => {
+  const n = lvl === 1 ? 3 : lvl === 2 ? 3 : 4, ds = shuffle(lvl === 1 ? [2, 3, 4, 5, 6, 8] : lvl === 2 ? [3, 4, 5, 6, 8, 10] : [3, 4, 5, 6, 8, 10, 12]).slice(0, n);
+  const big = mode === 'most' || (mode !== 'least' && mode !== 'small' && (mode === 'big' || Math.random() < 0.5)), story = mode === 'most' || mode === 'least' || mode === 'eat';
+  const most = story ? (mode === 'eat' ? Math.random() < 0.5 : mode === 'most') : big, want = most ? Math.min(...ds) : Math.max(...ds);
+  return { kind: 'fpick', mode: story ? (most ? 'most' : 'least') : most ? 'big' : 'small', shape: story ? 'pie' : 'bar', items: ds.map((d) => ({ v: fr(1, d), ok: d === want })), ans: ds.indexOf(want), hide: lvl > 1 && !story, big: true, show: ds.map((d) => '1/' + d).join(' , '), lines: [['fpickBig'], ['fpickSmall'], ['fpickMost'], ['fpickLeast'], ['fpickShow'], ['figSee'], ['think']] };
+};
+// 凑成一整个：点两个分数，分母一样、分子加起来正好是分母
+const pairF = (lvl) => {
+  const n = lvl === 3 ? 4 : 3, nums = [], ds = lvl === 1 ? pick([[8], [10], [5, 6]]) : shuffle([4, 5, 6, 8, 10]).slice(0, lvl === 2 ? 2 : 3);
+  for (let q = 0; nums.length < n * 2 && q < 200; q++) { const d = ds[q % ds.length], a = R(1, d - 1); if (a * 2 === d || nums.includes(fr(a, d)) || nums.includes(fr(d - a, d))) continue; nums.push(fr(a, d), fr(d - a, d)); }
+  return { kind: 'pair', frac: true, big: true, nums: shuffle(nums), show: '→1', lines: [['pairFAsk'], ['pairFNo']] };
+};
+// 分子是 1 的分数排队
+const orderF = (lvl) => { const n = lvl === 1 ? 3 : 4, ds = shuffle(lvl === 3 ? [2, 3, 4, 5, 6, 8, 10, 12] : [2, 3, 4, 5, 6, 8]).slice(0, n); return { kind: 'order', frac: true, big: true, nums: ds.map((d) => fr(1, d)), desc: lvl > 1 && Math.random() < 0.5, show: ds.map((d) => '1/' + d).join(',') }; };
+// 两个分数中间填 > < =。第三档有分子一样的（2/4 和 2/5）
+const cmpF = (lvl) => {
+  let a, b;
+  if (lvl === 3 && Math.random() < 0.5) { const n = pick([2, 3]), ds = shuffle(FD.filter((d) => d > n)).slice(0, 2); a = fr(n, ds[0]); b = fr(n, ds[1]); }
+  else if (Math.random() < 0.15) { a = b = fr(1, pick(FD)); }
+  else { const ds = shuffle(lvl === 1 ? [2, 3, 4, 5, 6] : FD).slice(0, 2); a = fr(1, ds[0]); b = fr(1, ds[1]); }
+  const va = frN(a) / frD(a), vb = frN(b) / frD(b);
+  return { kind: 'sym', cmp: true, frac: true, fa: a, fb: b, ans: va > vb ? 0 : va < vb ? 1 : 2, big: true, show: frN(a) + '/' + frD(a) + ' ○ ' + frN(b) + '/' + frD(b), lines: [['cmpSignAsk'], ['cmpSignNo'], ['seeAns']] };
+};
+
 export const V1_IDS = [[12, 5], [13, 8], [14, 4], [15, 3], [16, 5], [17, 10], [18, 4], [19, 5]].flatMap(([c, n]) => Array.from({ length: n }, (_, k) => `1B${c}-${k + 1}`));
 export const BOOKS = [1, 11, 18];   // 每一册的第一段是第几段：一年级下册从第 1 段起，二年级上册从第 11 段起，二年级下册从第 18 段起
 export const partNo = (unit) => unit - BOOKS[bookOf(unit)] + 1;   // 这一册里的第几段
@@ -1149,4 +1384,19 @@ export const STATIONS = [
   { id: '2B9-5', unit: 19, rounds: 6, gen: seqOf([arrS(4), arrS(4, 'col'), famM(4, 'mul'), fishM(swapM(4)), sentS(4, ['mul', 'row']), eqM([3, 4])]), quick: tunM(calcM([3, 4], ['mul'])) },
   { id: '2B9-6', unit: 19, rounds: 6, gen: seqOf([shareD(4), grpD(4), sentS(4, ['share', 'grp']), symS(4), famM(4, 'both'), fpM(calcM(4, ['div', 'miss']))]), quick: fishM(calcM(4, ['div'])) },
   { id: '2B9-7', unit: 19, rounds: 10, big: true, gen: seqOf([eqM([3, 4]), nextM([3, 4]), sentS([3, 4], ['mul', 'share', 'grp']), arrS([3, 4], 'col'), grpD([3, 4]), symS([2, 3, 4, 5]), famM([3, 4], 'both'), sentS([2, 3, 4, 5, 10], ['share', 'grp', 'row']), shareD([3, 4]), fpM(calcM([2, 3, 4, 5, 10], ['mul', 'div', 'miss']))]) },
+  // 二年级下册第 10 章：认钱。中文用元和角，英文用美元和美分；选隧道每站最多一道，点一下就完的一站不超过一半，别的都要动手
+  { id: '2B10-1', unit: 20, rounds: 6, gen: seqOf([pairM, topUp, mTunW(missM), topUp, pairM, topUp]), quick: mTunW(missM) },
+  { id: '2B10-2', unit: 20, rounds: 6, gen: seqOf([payX, pileQ, spendS, convQ, paySm, (l) => tunnel(convBack(l))]), quick: pileQ },
+  { id: '2B10-3', unit: 20, rounds: 6, gen: seqOf([chgPay, leftQ, pairM, chgPay, mTunW(missM), chgPay]), quick: leftQ },
+  { id: '2B10-4', unit: 20, rounds: 6, gen: seqOf([purseS, orderM, afford, cmpM, purseS, orderM]), quick: afford },
+  { id: '2B10-5', unit: 20, rounds: 6, gen: seqOf([pay2, sumQ, spend2, mTunW((l) => pick([sumCard, sumMiss])(l)), pay2, spend2]), quick: sumQ },
+  { id: '2B10-6', unit: 20, rounds: 6, gen: seqOf([spendS, diffQ, chgPay, spendS, mTunW(subCard), chgPay]), quick: diffQ },
+  { id: '2B10-7', unit: 20, rounds: 10, big: true, gen: seqOf([pairM, pileQ, chgPay, purseS, spend2, orderM, pay2, (l) => tunnel(convBack(l)), paySm, cmpM]) },
+  // 二年级下册第 11 章：分数
+  { id: '2B11-1', unit: 21, rounds: 6, gen: seqOf([(l) => paintS(2, Math.max(l, 2)), nameQ(true, [2, 4]), cutS(true, [2, 4]), (l) => shadePick(4, Math.max(l, 2)), readP(true, [2, 4]), () => joinS(4)]), quick: nameQ(true, [2, 4]) },
+  { id: '2B11-2', unit: 21, rounds: 6, gen: seqOf([cutK(true, 0), nameQ(true), (l) => paintS(4, Math.max(l, 2)), cutK(true, 1), readP(true), cutK(true, 2)]), quick: nameQ(true) },
+  { id: '2B11-3', unit: 21, rounds: 6, gen: seqOf([cutK(false, 0), nameQ(false), cutK(false, 1), readP(false), cutK(false, 2), nameQ(false)]), quick: nameQ(false) },
+  { id: '2B11-4', unit: 21, rounds: 6, gen: seqOf([restS, pairF, wholeQ, restS, pairF, wholeQ]), quick: wholeQ },
+  { id: '2B11-5', unit: 21, rounds: 6, gen: seqOf([cmpP('big'), orderF, cmpP('small'), cmpF, orderF, cmpP('eat')]), quick: cmpP('any') },
+  { id: '2B11-6', unit: 21, rounds: 10, big: true, gen: seqOf([cutS(false), nameQ(false), pairF, readP(false), restS, orderF, (l) => cmpP(pick(['any', 'eat']))(l), cutS(true), wholeQ, cmpF]) },
 ];

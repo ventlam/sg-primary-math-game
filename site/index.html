@@ -50,6 +50,11 @@ button:focus-visible { outline: calc(.4 * var(--cq)) solid #FF6BB5; outline-offs
 #acts > * { pointer-events: auto; }
 .choice { width: calc(17 * var(--cq)); height: calc(10 * var(--cq)); border-radius: calc(3 * var(--cq)); border: 0; background: #fff; font: 800 calc(6 * var(--cq)) var(--num); color: var(--navy); box-shadow: 0 calc(.7 * var(--cq)) 0 #BFC6F5; transition: transform .1s; }
 .choice.long { font-size: calc(4.3 * var(--cq)); }
+.choice.wide { width: calc(25 * var(--cq)); font-size: calc(4.1 * var(--cq)); }
+.choice.fr { font-size: calc(4.2 * var(--cq)); }
+.frac { display: inline-flex; flex-direction: column; align-items: center; line-height: 1; }
+.frac i { font-style: normal; padding: 0 calc(.9 * var(--cq)); }
+.frac i:first-child { border-bottom: calc(.5 * var(--cq)) solid currentColor; padding-bottom: calc(.3 * var(--cq)); margin-bottom: calc(.3 * var(--cq)); }
 .choice:active { transform: translateY(calc(.4 * var(--cq))); }
 .choice.no { opacity: .35; transform: translateY(calc(.4 * var(--cq))); box-shadow: none; }
 .choice.yes { background: #2FD3B0; color: #fff; box-shadow: 0 calc(.7 * var(--cq)) 0 #14A98B; }

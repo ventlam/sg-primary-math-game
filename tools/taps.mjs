@@ -128,6 +128,24 @@ for (let i = +(process.env.FROM || 0); i < +(process.env.TO || STATIONS.length);
       else { if (st.phase !== 'ask') { let d = 100 - sp.a; while (d % 10) { await go(await box(1)); d--; } while (d > 0) { await go(await box(0)); d -= 10; } await page.waitForTimeout(600); } await page.waitForTimeout(450); await go(await choice(sp.ans)); }
       await page.waitForTimeout(150);
       note(st.kind + (st.kind === 'hop' ? ' far' : ''), (await state()).done && inside, `站${i + 1} 第${ri + 1}题 ${sp.show} 点完没过${inside ? '' : '，有的在窗口外'}`);
+    } else if (['purses', 'spend', 'cutbar', 'fpick'].includes(st.kind) || (['pair', 'order', 'ask'].includes(st.kind) && (sp.frac || sp.unit || sp.yn))) {
+      // 二年级下册第 10、11 章：钱堆、自己的钱、纸条上的每一份、分数的牌子、下面的按钮和选项，都按坐标真的点
+      const box = (sel) => page.evaluate((sel) => { const b = document.querySelectorAll('#acts .act'), e = typeof sel === 'number' ? b[sel < 0 ? b.length + sel : sel] : document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, in: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }; }, sel);
+      const choice = (v) => box(`#acts .choice[data-v="${v}"]`), fv = (x) => (sp.frac ? Math.floor(x / 100) / (x % 100) : x);
+      let inside = true; const go = async (c) => { if (!c) { inside = false; return; } inside = inside && c.in; await tapAt(c.x, c.y); await page.waitForTimeout(170); };
+      if (st.kind === 'purses') await go(await centre('purse', sp.ans));
+      else if (st.kind === 'fpick') await go(await centre('fp', sp.ans));
+      else if (st.kind === 'spend') { let left = sp.price; for (const k of sp.mine.map((v, k) => k).sort((x, y) => sp.mine[y] - sp.mine[x])) if (sp.mine[k] <= left) { await go(await centre('mine', k)); left -= sp.mine[k]; } await go(await box(-1)); await page.waitForTimeout(450); await go(await choice(sp.ans)); }
+      else if (st.kind === 'cutbar') {
+        if (sp.rest) for (let k = sp.k; k < sp.d; k++) await go(await centre('cell', k));
+        else { for (let k = 1; k < sp.v % 100; k++) await go(await box(0)); for (let k = 0; k < Math.floor(sp.v / 100); k++) await go(await centre('cell', k)); }
+        await go(await box(-1)); if (sp.rest) { await page.waitForTimeout(450); await go(await choice(sp.ans)); }
+      }
+      else if (st.kind === 'pair') { const left = sp.nums.map((v, k) => k), fits = (x, y) => (sp.frac ? x % 100 === y % 100 && Math.floor(x / 100) + Math.floor(y / 100) === x % 100 : x + y === sp.sum); while (left.length) { const a = left.shift(), b = left.splice(left.findIndex((k) => fits(sp.nums[k], sp.nums[a])), 1)[0]; await go(await centre('pair', a)); await go(await centre('pair', b)); } }
+      else if (st.kind === 'order') { for (const v of sp.nums.slice().sort((x, y) => (sp.desc ? fv(y) - fv(x) : fv(x) - fv(y)))) await go(await centre('ord', sp.nums.indexOf(v))); }
+      else { await page.waitForTimeout(450); await go(await choice(sp.ans)); }
+      await page.waitForTimeout(200);
+      note(st.kind + (st.kind === 'ask' ? (sp.yn ? ' 够不够' : sp.frac ? ' 分数' : ' 钱') : ''), (await state()).done && inside, `站${i + 1} 第${ri + 1}题 ${sp.show} 点完没过${inside ? '' : '，有的在窗口外'}`);
     } else if (st.kind === 'count' && st.phase === 'load') {
       const c = await page.evaluate(() => { const g = document.querySelector('#world [data-act]'); const r = g.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
       await tapAt(c.x, c.y); await page.waitForTimeout(200);
