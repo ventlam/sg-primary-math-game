@@ -2,10 +2,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { STATIONS, V1_IDS, HEAR, numWord, setCur, fmt, breakup, SENSE, cardEq } from '../site/js/levels.js';
+import { STATIONS, V1_IDS, HEAR, numWord, setCur, fmt, breakup, SENSE, cardEq, fixable } from '../site/js/levels.js';
+import { SH2, stOf, cvOf, nameOf, baseOf, ROLLS } from '../site/js/geo.js';
 
 const value = (label) => label.split(' ').reduce((acc, tok, i, all) => (i % 2 ? acc : acc + (i && all[i - 1] !== '+' ? -1 : 1) * +tok), 0);
-const KINDS = new Set(['count', 'build', 'hop', 'compare', 'board', 'alight', 'fact', 'three', 'ask', 'tunnel', 'fish', 'pad', 'fix', 'order', 'ticket', 'pair', 'eq', 'share', 'grp', 'figs', 'paint', 'join', 'adj', 'chart', 'clock', 'pay', 'len', 'rope', 'units', 'match', 'graph', 'ruler', 'sense', 'scale', 'bal', 'heavy', 'dial', 'split', 'cmp3', 'zoom', 'bond', 'bar', 'fam', 'arr', 'sent', 'col', 'colfix', 'regroup', 'near', 'sym', 'purses', 'spend', 'cutbar', 'fpick', 'span', 'tank', 'pour']);
+const KINDS = new Set(['gr2', 'sides', 'shp', 'nxt', 'count', 'build', 'hop', 'compare', 'board', 'alight', 'fact', 'three', 'ask', 'tunnel', 'fish', 'pad', 'fix', 'order', 'ticket', 'pair', 'eq', 'share', 'grp', 'figs', 'paint', 'join', 'adj', 'chart', 'clock', 'pay', 'len', 'rope', 'units', 'match', 'graph', 'ruler', 'sense', 'scale', 'bal', 'heavy', 'dial', 'split', 'cmp3', 'zoom', 'bond', 'bar', 'fam', 'arr', 'sent', 'col', 'colfix', 'regroup', 'near', 'sym', 'purses', 'spend', 'cutbar', 'fpick', 'span', 'tank', 'pour']);
 
 // 从这些牌子里挑 m 块，加起来正好是 n，有几种挑法
 const ways = (c, m, n) => (m === 0 ? +(n === 0) : c.reduce((a, v, i) => a + ways(c.slice(i + 1), m - 1, n - v), 0));
@@ -51,7 +52,7 @@ function check(sp, where, hi = 40, carry = false) {
     for (const v of sp.opts || []) assert.ok(v >= 60 && v <= 775 && v % 5 === 0, `${where}: 选项 ${v} 不在钟面上`);
     assert.match(fmt(sp.ans, 'time'), /^\d{1,2}:\d\d$/, where);
   }
-  if (sp.unit && sp.unit !== 'time' && typeof sp.ans === 'number' && sp.kind !== 'purses') { assert.ok(sp.ans >= 1, `${where}: 钱不能是 0`); for (const v of sp.opts || []) assert.ok(v >= 1, `${where}: 选项里有 0 或负的钱`); if (sp.unit === 'jiao') assert.ok(sp.ans <= 10, `${where}: 角只到 1 元`); }
+  if (sp.unit && sp.unit !== 'time' && sp.unit !== 'so' && typeof sp.ans === 'number' && sp.kind !== 'purses') { assert.ok(sp.ans >= 1, `${where}: 钱不能是 0`); for (const v of sp.opts || []) assert.ok(v >= 1, `${where}: 选项里有 0 或负的钱`); if (sp.unit === 'jiao') assert.ok(sp.ans <= 10, `${where}: 角只到 1 元`); }
   if (sp.kind === 'clock') {
     assert.notEqual(sp.start, sp.ans, `${where}: 钟一开始就是对的`);
     const d = (sp.ans - sp.start + 720) % 720, step = sp.type === 'hour' ? 60 : sp.type === 'half' ? 30 : 5;
@@ -248,8 +249,8 @@ test('拆数：下面的牌子只有一种凑法', () => {
   for (let k = 0; k < 12000; k++) for (const lvl of [1, 2, 3]) { const sp = st.gen(lvl, 0, false); assert.equal(sp.kind, 'split'); check(sp, `拆数 第 ${lvl} 档`, 999); }
 });
 
-test('一共一百三十三站，每站六题，大站十题', () => {
-  assert.equal(STATIONS.length, 133);
+test('一共一百四十三站，每站六题，大站十题', () => {
+  assert.equal(STATIONS.length, 143);
   for (const st of STATIONS) assert.equal(st.rounds, st.big ? 10 : 6);
 });
 
@@ -409,9 +410,11 @@ test('二年级下册：一站里选隧道、点星星、按数字加起来不�
   }
 });
 
-test('认钱、分数、时间、容量：选一个答案就完的题，一站不超过一半', () => {
-  for (const st of STATIONS.filter((x) => x.unit >= 20 && x.unit <= 23)) for (const lvl of [1, 2, 3]) {
-    const n = Array.from({ length: st.rounds }, (_, ri) => st.gen(lvl, ri, false).kind).filter((k) => ['tunnel', 'ask', 'fish', 'sense'].includes(k)).length;
+test('认钱、分数、时间、容量、图表、图形：选一个答案就完的题，一站不超过一半', () => {
+  // 图表里不动手、直接看图回答的，图形里拼圆、找摆错的那一个、只空着一个的，也都算选一个就完
+  const one = (sp) => ['tunnel', 'ask', 'fish', 'sense', 'join'].includes(sp.kind) || (sp.kind === 'gr2' && sp.direct) || (sp.kind === 'nxt' && (sp.mode === 'spot' || sp.row.length - sp.shown === 1));
+  for (const st of STATIONS.filter((x) => x.unit >= 20 && x.unit <= 25)) for (const lvl of [1, 2, 3]) {
+    const n = Array.from({ length: st.rounds }, (_, ri) => st.gen(lvl, ri, false)).filter(one).length;
     assert.ok(n <= st.rounds / 2, `${st.id} 第 ${lvl} 档有 ${n} 题`);
   }
 });
@@ -547,3 +550,61 @@ test('二年级下册第 12、13 章：时间和容量的题都对，答案只�
   for (const k of ['clock', 'ask:clock', 'fish:sign', 'span:dur', 'span:end', 'span:back', 'ask:clk2', 'tunnel:clk2', 'ask:end', 'tunnel:end', 'tunnel:ap2', 'order', 'sense', 'pour:most', 'pour:least', 'pour:diff', 'pour:litre', 'ask:cups', 'tunnel:cups', 'tank:to', 'tank:add', 'tank:out', 'tunnel:tank', 'fish:tank', 'ask:two', 'tunnel:two']) assert.ok(seen.has(k), `这两章里没出过 ${k}`);
 });
 
+
+// 图表：st 是每一列有几格，per 是一格几位，c 是真的人数。图形：每个图形有几条直边、几个角记在 geo.js 里
+test('二年级下册第 14、15 章：图表和图形的题都对，答案只有一个，点得出来', () => {
+  const sum = (a) => a.reduce((x, y) => x + y, 0), seen = new Set(), look = (e) => [e.sh, e.ci, e.z || 1, e.rot || 0].join('|');
+  const RULE = { straight: (k) => !cvOf(k), curved: (k) => cvOf(k) > 0, tri: (k) => nameOf(k) === 'tri', quad: (k) => nameOf(k) === 'quad', pent: (k) => nameOf(k) === 'pent', hex: (k) => nameOf(k) === 'hex', semi: (k) => k === 'semi', quart: (k) => k === 'quart' };
+  for (const cur of ['zh', 'en']) for (const st of STATIONS.filter((x) => x.unit === 24 || x.unit === 25)) for (let rep = 0; rep < 200; rep++) for (const lvl of [1, 2, 3]) for (let ri = 0; ri < st.rounds; ri++) {
+    setCur(cur); const sp = st.gen(lvl, ri, false), pic = sp.pic || (sp.scene && sp.scene.pic), where = `${st.id} ${cur} 第 ${lvl} 档 第 ${ri + 1} 题 ${sp.show}`;
+    seen.add(sp.kind + (pic ? ':' + pic.t : '') + (sp.mode ? ':' + sp.mode : '') + (sp.kind === 'gr2' ? ':' + sp.style + (sp.build ? ':build' : sp.fix ? ':fix' : '') : '') + (sp.rule ? ':' + sp.rule : ''));
+    if (sp.opts) { assert.equal(new Set(sp.opts).size, sp.opts.length, `${where}: 选项有重样的`); assert.ok(sp.opts.includes(sp.ans), `${where}: 选项里没有答案`); assert.ok(sp.opts.length >= 3, where); assert.ok(sp.opts.every((v) => Number.isInteger(v) && v >= 0), `${where}: 选项 ${sp.opts}`); }
+    if (sp.kind === 'gr2') {
+      const K = sp.c.length; assert.ok([1, 2, 5, 10].includes(sp.per) && (sp.style === 'bar' || sp.per > 1), where); assert.ok(K >= 3 && K <= 4 && sp.ico.length === K && new Set(sp.ico).size === K, where);
+      assert.ok(sp.st.every((v) => v >= 1 && v <= 5) && new Set(sp.st).size === K, `${where}: 每一列 1 到 5 格，各不一样`);
+      sp.c.forEach((v, k) => assert.equal(v, sp.st[k] * sp.per - (sp.half === k ? sp.per / 2 : 0), where));
+      if (sp.half != null) assert.ok(lvl === 3 && sp.style === 'bar' && sp.direct && sp.per % 2 === 0, `${where}: 画在两格中间的只在第三档看图的题里`);
+      if (sp.build) assert.ok(sum(sp.st) <= 13, `${where}: 要点 ${sum(sp.st)} 下`);
+      assert.equal(sp.direct, !sp.build && !sp.fix, where); assert.equal(!!sp.src, sp.build || sp.fix, where);
+      if (sp.fix) { const d = sp.shown.map((v, k) => v - sp.st[k]); assert.ok(d.filter(Boolean).length === 1 && Math.abs(d[sp.badK]) === 1 && sp.shown.every((v) => v >= 0 && v <= 5), `${where}: 只有一列画错、差一格`); }
+      const h = sp.hl || [], want = sp.qk === 'gr2N' ? sp.c[h[0]] : sp.qk === 'gr2All' ? sum(sp.c) : sp.qk === 'gr2More' ? Math.abs(sp.c[h[0]] - sp.c[h[1]]) : sp.c[h[0]] + sp.c[h[1]];
+      assert.equal(sp.ans, want, where); assert.ok(sp.ans > 0 && sp.ans <= 100, `${where}: 答案 ${sp.ans}`);
+    } else if (pic && pic.t === 'gr2') {
+      assert.ok(pic.c.every((v) => v % pic.per === 0 && v / pic.per >= 1 && v / pic.per <= 4) && new Set(pic.c).size === 3, where);
+      assert.equal(sp.ans, pic.hl.length === 1 ? pic.c[pic.hl[0]] : Math.abs(pic.c[pic.hl[0]] - pic.c[pic.hl[1]]), where);
+    } else if (sp.kind === 'sides') {
+      const g = SH2[sp.sh]; assert.equal(sp.ans, sp.mode === 'st' ? stOf(sp.sh) : sp.mode === 'co' ? g.vs.length : g.e.length, where); assert.ok(sp.ans >= 1, `${where}: 没有能点的`);
+      if (sp.mode !== 'st') assert.equal(cvOf(sp.sh), 0, `${where}: 数边、数角只用多边形`);
+      for (const e of g.e) assert.ok(e.cv ? e.hits.length >= 3 : e.a && e.b, `${where}: 边上没有能点的地方`);
+    } else if (pic && pic.t === 'sh') {
+      const q = (sp.sayk || sp.prompt)[0]; assert.equal(sp.ans, q === 'shStAsk' ? stOf(pic.sh) : SH2[pic.sh].e.length, where); if (q !== 'shStAsk') assert.equal(cvOf(pic.sh), 0, where);
+    } else if (sp.kind === 'shp' && sp.items[0].so == null) {
+      for (const it of sp.items) assert.equal(it.ok, RULE[sp.rule](it.sh), `${where}: ${it.sh}`);
+      const no = sp.items.filter((it) => !it.ok).map((it) => it.sh), yes = sp.items.filter((it) => it.ok);
+      assert.ok(yes.length >= 2 && no.length >= 2 && new Set(no).size === no.length, `${where}: 对的至少两个，不对的没有重样`); assert.equal(new Set(yes.map(look)).size, yes.length, `${where}: 有两个一模一样的`);
+    } else if (sp.kind === 'shp') {
+      for (const it of sp.items) assert.equal(it.ok, sp.rule === 'like' ? baseOf(it.so) === sp.v : ROLLS.includes(baseOf(it.so)) === (sp.rule === 'roll'), `${where}: ${it.so}`);
+      assert.ok(sp.items.some((it) => it.ok) && sp.items.some((it) => !it.ok) && sp.items.length >= 5 && sp.items.length <= 7, where);
+      if (sp.rule === 'like') { assert.ok(sp.v >= 0 && sp.v <= 4 && sp.items.filter((it) => it.ok).length >= 2, where); if (sp.v === 1) assert.ok(!sp.items.some((it) => baseOf(it.so) === 0), `${where}: 问长方体的时候不放正方体`); }
+    } else if (pic && pic.t === 'shs') {
+      const want = sp.sayk[0] === 'shCountSemi' ? 'semi' : 'quart'; assert.equal(sp.ans, pic.items.filter((it) => it.sh === want).length, where); assert.ok(sp.ans >= 1, where);
+    } else if (sp.kind === 'join') { assert.equal(sp.shape, 'circle', where); assert.equal(sp.ans, sp.cut === 'X' ? 4 : 2, where); }
+    else if (sp.kind === 'nxt') {
+      const keys = sp.row.map((v) => look(sp.els[v]));
+      assert.equal(new Set(sp.els.map(look)).size, sp.els.length, `${where}: 有两种长得一样`);
+      if (sp.mode === 'spot') { assert.deepEqual(fixable(keys), [sp.wrong], `${where}: 摆错的不止一种说法`); assert.ok(sp.row.length <= 9 && sp.fixv !== sp.row[sp.wrong], where); }
+      else {
+        const n = sp.row.length - sp.shown; assert.ok((n === 1 || n === 3) && sp.row.length <= 9 && sp.bank.length === 3 && new Set(sp.bank).size === 3, where);
+        let p = 1; while (!sp.row.every((v, i) => i < p || v === sp.row[i - p])) p++;
+        assert.ok(p >= 2 && p <= 4 && sp.shown >= (p === 4 ? 5 : 2 * p), `${where}: 露出来的不够看出规律`);
+        for (let i = sp.shown; i < sp.row.length; i++) assert.ok(sp.bank.includes(sp.row[i]), `${where}: 牌子里没有要摆的`);
+      }
+    } else if (pic && pic.t === 'so') {
+      assert.equal(baseOf(pic.it), sp.ans, where); assert.equal(sp.unit, 'so', where); assert.ok(sp.opts.every((v) => v >= 0 && v <= 4) && !(sp.ans === 0 && sp.opts.includes(1)), `${where}: 正方体的题不给长方体当选项`);
+      assert.equal(new Set(sp.opts.map((v) => fmt(v, 'so'))).size, 3, where);
+    } else if (pic && pic.t === 'sos') {
+      const v = +sp.sayk[0].slice(-1); assert.equal(sp.ans, pic.items.filter((it) => baseOf(it.so) === v).length, where); assert.ok(sp.ans >= 1 && !pic.items.some((it) => baseOf(it.so) + v === 1 && baseOf(it.so) !== v), `${where}: 正方体和长方体不放在一起数`);
+    } else assert.fail(`${where}: 没查到的题型 ${sp.kind}`);
+  }
+  for (const k of ['gr2:pic:build', 'gr2:pic:fix', 'gr2:pic', 'gr2:bar:build', 'gr2:bar:fix', 'gr2:bar', 'tunnel:gr2', 'fish:gr2', 'sides:st', 'sides:all', 'sides:co', 'tunnel:sh', 'fish:sh', 'ask:sh', 'shp:straight', 'shp:curved', 'shp:tri', 'shp:quad', 'shp:pent', 'shp:hex', 'shp:semi', 'shp:quart', 'shp:roll', 'shp:flat', 'shp:like', 'tunnel:shs', 'join', 'nxt:fill', 'nxt:spot', 'ask:so', 'fish:sos']) assert.ok(seen.has(k), `没出过 ${k}（出过的：${[...seen].join(' ')}）`);
+});

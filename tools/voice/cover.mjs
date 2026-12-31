@@ -19,7 +19,7 @@ STATIONS.forEach((st, si) => {
       if (sp && sp.kind === 'fact') { chk(sp.op === '+' ? 'factAdd' : 'factSub', { a: sp.a, b: sp.b }); }
       if (!sp) continue; kinds[sp.kind] = (kinds[sp.kind] || 0) + 1;
       // 带单位的答案（几点、多少钱）念的是“是 3:30。”“是 25 元。”
-      const isA = () => (sp.big ? chk('seeAns') : sp.unit ? chk('isV', { v: fmt(sp.ans, sp.unit) }) : chk('isN', { n: sp.ans }));   // 三位数的答案不念出来，只说“圈出来的才对”
+      const isA = () => (sp.big ? chk('seeAns') : sp.unit === 'so' ? chk('soIs' + sp.ans) : sp.unit ? chk('isV', { v: fmt(sp.ans, sp.unit) }) : chk('isN', { n: sp.ans }));   // 三位数的答案不念出来，只说“圈出来的才对”
       if (sp.ans != null && !sp.unit && !sp.big) chk('wrong3', { n: sp.ans });
       if (sp.kind === 'clock') { for (const k of ['clkSet', 'clkNo', 'clkHelp', 'clkAsk', 'think']) chk(k); isA(); }
       else if (sp.kind === 'pay') { for (const k of ['paySet', 'payLess', 'payMore', 'payFull', 'payHelp', 'payAsk', 'think']) chk(k); if (sp.lines) for (const [k, v] of sp.lines) chk(k, v); isA(); }

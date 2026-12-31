@@ -1,6 +1,7 @@
 // 五十二站的出题规则。范围和顺序照 Dimensions Math 1B 第 10 到 19 章，题目自己出。
 // lvl 是难度 1 到 3；scaf 为真时给数字提示。
 import { CUTS, LET, PARTS_ON } from './shapes.js';
+import { SH2, POLY, CURVY, stOf, cvOf, nameOf, SOLIDS, OBJ, ROLLS, baseOf } from './geo.js';
 export const R = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 export const pick = (arr) => arr[R(0, arr.length - 1)];
 export const shuffle = (arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = R(0, i); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -340,7 +341,8 @@ const ticketG = (g, op) => (lvl) => {
 
 /* ───────── 第 18 章：认钟表。一个时间用“从 0 点起过了多少分钟”这一个数来记，3:30 就是 210 ───────── */
 // 选项、牌子上的写法：time 是几点几分，yuan 元，jiao 角（10 角写成 1 元），cent 美分，usd 美元
-export const fmt = (v, u) => (u === 'time' ? Math.floor(v / 60) + ':' + String(v % 60).padStart(2, '0') : u === 'ap' ? apText(CUR, v) : u === 'yuan' ? v + ' 元' : u === 'jiao' ? (v === 10 ? '1 元' : v + ' 角') : u === 'cent' ? v + '¢' : u === 'usd' ? '$' + v : u === 'yj' ? [v >= 10 ? Math.floor(v / 10) + ' 元' : '', v % 10 ? (v % 10) + ' 角' : ''].filter(Boolean).join(' ') || '0 角' : u === 'dc' ? (v < 100 ? v + '¢' : '$' + (v % 100 ? (v / 100).toFixed(2) : v / 100)) : String(v));
+const SO_NAME = { zh: ['正方体', '长方体', '圆柱', '圆锥', '球'], en: ['cube', 'cuboid', 'cylinder', 'cone', 'sphere'] };   // 立体图形的名字跟着语言写
+export const fmt = (v, u) => (u === 'so' ? SO_NAME[CUR][v] : u === 'time' ? Math.floor(v / 60) + ':' + String(v % 60).padStart(2, '0') : u === 'ap' ? apText(CUR, v) : u === 'yuan' ? v + ' 元' : u === 'jiao' ? (v === 10 ? '1 元' : v + ' 角') : u === 'cent' ? v + '¢' : u === 'usd' ? '$' + v : u === 'yj' ? [v >= 10 ? Math.floor(v / 10) + ' 元' : '', v % 10 ? (v % 10) + ' 角' : ''].filter(Boolean).join(' ') || '0 角' : u === 'dc' ? (v < 100 ? v + '¢' : '$' + (v % 100 ? (v / 100).toFixed(2) : v / 100)) : String(v));
 // 钱跟着语言走：中文用人民币，英文用美元
 let CUR = 'zh';
 export const setCur = (lang) => { CUR = lang === 'en' ? 'en' : 'zh'; };
@@ -1341,6 +1343,143 @@ const twoL = (op) => (lvl) => {
 };
 const twoAsk = (op) => (lvl) => { const { mk, sayk, pic, ...q } = twoL(op)(lvl); return { kind: 'ask', soft: true, prompt: sayk, scene: { type: 'pic', pic }, ...q, opts: mk(3) }; };
 
+/* ───────── 二年级下册 第 14 章：图表 ─────────
+   课本这一章公开的只有每课的标题（象形图、条形图），数和题型是自己定的。
+   象形图一个笑脸代表 2、5、10 位乘客；条形图一格是 1、2、5、10。四样东西是乘客各自喜欢的。 */
+const GR2_ASK = { n: 'gr2N', more: 'gr2More', sum: 'gr2Sum', all: 'gr2All' };
+const sumOf = (a) => a.reduce((x, y) => x + y, 0);
+// style：pic 象形图，bar 条形图。ask：n 一列是多少，more 多几位，sum 两列一共，all 全部一共，fix 有一列画错了、改对，null 只画不问。
+// o.build 先照着左边自己贴（画）出来；o.src 左边摆的是什么：table 一张表，pic 一张象形图；o.per 三档各用哪几种“一格几位”
+const gr2 = (style, ask, o = {}) => (lvl) => {
+  const build = !!o.build, fix = ask === 'fix', pers = o.per || (style === 'pic' ? [[2], [2, 5], [5, 10]] : [[1, 2], [2, 5], [5, 10]]), per = pick(pers[lvl - 1]);
+  const K = build || fix ? (lvl === 3 ? 4 : 3) : lvl === 1 ? 3 : 4; let st;
+  do st = Array.from({ length: K }, () => R(1, 5)); while (new Set(st).size < K || (build && sumOf(st) > 13));
+  const c = st.map((v) => v * per), q = fix || !ask ? 'n' : ask;   // 只画不问、改错的两种，帮着弄好以后也问一句“这一列是多少”
+  const sp = { kind: 'gr2', style, per, st, c, ico: shuffle([0, 1, 2, 3]).slice(0, K), build, fix, only: build && !ask, direct: !build && !fix, src: o.src || (build || fix ? 'table' : null), qk: GR2_ASK[q], soon: true };
+  let ans, extra;
+  if (q === 'n') {
+    const k = R(0, K - 1); sp.hl = [k];
+    if (style === 'bar' && lvl === 3 && sp.direct && per % 2 === 0) { sp.half = k; c[k] -= per / 2; }   // 第三档：条画在两格中间，要自己想是多少
+    ans = c[k]; extra = [sp.half != null ? ans + per / 2 : st[k], sp.half != null ? ans - per / 2 : ans + per, ans - per, ans + per];
+  } else if (q === 'all') { ans = sumOf(c); extra = [sumOf(st), ans + per, ans - per, ans + 2 * per]; }
+  else { const [i, j] = shuffle(c.map((_, k) => k)).slice(0, 2); sp.hl = [i, j]; ans = q === 'more' ? Math.abs(c[i] - c[j]) : c[i] + c[j]; extra = q === 'more' ? [Math.abs(st[i] - st[j]), Math.max(c[i], c[j]), Math.min(c[i], c[j]), ans + per] : [st[i] + st[j], Math.abs(c[i] - c[j]), ans + per, ans - per]; }
+  sp.ans = ans; sp.opts = optsN(ans, extra.filter((x) => x > 0 && x !== ans), 3, [], 200);
+  if (fix) { const k = R(0, K - 1), d = st[k] === 5 ? -1 : st[k] === 1 ? 1 : pick([1, -1]); sp.shown = st.map((v, i) => (i === k ? v + d : v)); sp.badK = k; }
+  const key = style === 'pic' ? [['gr2Key', { n: per }]] : [];
+  sp.lines = [...(build ? [[style === 'pic' ? 'gr2PicSet' : o.src === 'pic' ? 'gr2FromPic' : 'gr2BarSet', { n: per }], [style === 'pic' ? 'gr2PicNo' : 'gr2BarNo', { n: per }], ['tankHelp']] : fix ? [...key, ['gr2Fix'], ['gr2FixNo'], ['gr2FixPick'], ['tankHelp']] : key), [sp.qk], ['think'], ['isN', { n: ans }]];
+  sp.show = (style === 'pic' ? '☺×' : '▮') + per + ' ' + c.join(' ') + (ask ? ' ' + ask : '');
+  return sp;
+};
+// 看图：一张小的条形图，三条。亮起来的一条是多少，亮起来的两条差多少
+const gr2Q = (ask) => (lvl) => {
+  const per = [0, pick([1, 2]), pick([2, 5]), pick([5, 10])][lvl]; let st; do st = Array.from({ length: 3 }, () => R(1, 4)); while (new Set(st).size < 3);
+  const c = st.map((v) => v * per), [i, j] = shuffle([0, 1, 2]).slice(0, 2), ans = ask === 'n' ? c[i] : Math.abs(c[i] - c[j]);
+  return { sayk: [GR2_ASK[ask]], pic: { t: 'gr2', c, per, ico: shuffle([0, 1, 2, 3]).slice(0, 3), hl: ask === 'n' ? [i] : [i, j] }, ans, show: '▮' + per + ' ' + c.join(' ') + ' ' + ask, mk: (k) => optsN(ans, (ask === 'n' ? [ans + per, ans - per, st[i], ans + 2 * per] : [Math.max(c[i], c[j]), Math.min(c[i], c[j]), ans + per, Math.abs(st[i] - st[j])]).filter((x) => x > 0 && x !== ans), k, [], 99) };
+};
+
+/* ───────── 二年级下册 第 15 章：图形 ─────────
+   课本这一章公开的只有每课的标题（直边和弯边、多边形、半圆和四分之一圆、规律、立体图形）。图形和题型是自己定的。 */
+const SIDE_SET = { st: 'sidesSt', all: 'sidesAll', co: 'sidesCo' }, SIDE_ASK = { st: 'shStAsk', all: 'shAllAsk', co: 'shCoAsk' };
+// 点一点每一条直的边（每一条边、每一个角），点完了再说有几条
+const sidesS = (mode) => (lvl) => {
+  const pool = mode === 'st' ? [[], ['semi', 'quart', 'tri', 'sq'], ['semi', 'quart', 'arch', 'pac', 'rect', 'trap'], ['arch', 'pac', 'quart', 'house', 'lsh', 'quad']][lvl] : [[], ['tri', 'sq', 'rect', 'rtri'], ['para', 'trap', 'pent', 'house', 'quad', 'rhom'], ['hex', 'lsh', 'house', 'pent', 'quad', 'ttri']][lvl];
+  const sh = pick(pool), ans = mode === 'st' ? stOf(sh) : mode === 'co' ? SH2[sh].vs.length : SH2[sh].e.length;
+  return { kind: 'sides', mode, sh, ci: R(0, 4), nolab: lvl === 3, ans, opts: options(ans, [ans + 1, ans - 1, ans + 2], 0, 9), lines: [[SIDE_SET[mode]], ['sidesCv'], ['sidesHelp'], [SIDE_ASK[mode]], ['think'], ['isN', { n: ans }]], soon: true, show: sh + ' ' + mode };
+};
+// 看图：一个图形，有几条直的边（几条边、几个角）
+const shQ = (mode) => (lvl) => {
+  const pool = mode === 'st' ? [[], ['circle', 'semi', 'quart', 'tri', 'sq'], ['circle', 'oval', 'semi', 'quart', 'arch', 'pac', 'tri', 'pent'], [...CURVY, 'hex', 'quad']][lvl] : [[], ['tri', 'sq', 'rect', 'rtri'], POLY, POLY][lvl];
+  const sh = pick(pool), ans = mode === 'st' ? stOf(sh) : SH2[sh].e.length;
+  return { sayk: [SIDE_ASK[mode]], pic: { t: 'sh', sh, ci: R(0, 4), rot: lvl > 1 && mode !== 'st' ? pick([0, 90, 180, 270]) : 0 }, ans, show: sh + ' ' + mode, mk: (k) => optsN(ans, [ans + 1, ans - 1, ans + 2, ans + 3], k, [], 9) };
+};
+// 把对的都点出来：rule 是要找的那一种
+const SHP_OK = { straight: (k) => !cvOf(k), curved: (k) => cvOf(k) > 0, tri: (k) => nameOf(k) === 'tri', quad: (k) => nameOf(k) === 'quad', pent: (k) => nameOf(k) === 'pent', hex: (k) => nameOf(k) === 'hex', semi: (k) => k === 'semi', quart: (k) => k === 'quart' };
+const SHP_NO = { semi: ['circle', 'quart', 'oval', 'arch', 'moon', 'pac', 'tri'], quart: ['semi', 'pac', 'circle', 'rtri', 'oval', 'tri', 'sq'], tri: ['sq', 'rect', 'para', 'trap', 'quad', 'pent', 'house', 'hex', 'semi', 'rhom'], quad: ['tri', 'rtri', 'ttri', 'pent', 'house', 'hex', 'lsh', 'circle', 'semi'], pent: ['tri', 'sq', 'rect', 'trap', 'hex', 'lsh', 'quad', 'rhom', 'oval'], hex: ['tri', 'sq', 'pent', 'house', 'quad', 'para', 'rhom', 'circle'] };
+const SHP_KEY = { straight: 'shpStraight', curved: 'shpCurved', tri: 'shpTri', quad: 'shpQuad', pent: 'shpPent', hex: 'shpHex', semi: 'shpSemi', quart: 'shpQuart' };
+export const shpNo = (rule, it) => (rule === 'straight' ? 'shpNoSt' : rule === 'curved' ? 'shpNoCv' : rule === 'semi' ? 'shpNoSemi' : rule === 'quart' ? 'shpNoQuart' : cvOf(it.sh) ? 'shpNoSt' : 'shpCount');
+const shpS = (rule) => (lvl) => {
+  const rl = Array.isArray(rule) ? pick(rule) : rule, n = lvl === 1 ? 6 : 8, ok = SHP_OK[rl], all = [...POLY, ...CURVY];
+  const yes = shuffle(all.filter(ok)), no = shuffle(SHP_NO[rl] || all.filter((k) => !ok(k))), ny = R(2, lvl === 1 ? 3 : 4), rots = shuffle([0, 90, 180, 270]), turn = lvl === 3 ? [0, 45, 90, 135, 180, 270] : [0, 90, 180, 270];
+  const items = shuffle([...Array.from({ length: ny }, (_, i) => ({ sh: yes[i % yes.length], ok: true, rot: ny > yes.length ? rots[i % 4] : lvl === 1 ? 0 : pick(turn) })), ...no.slice(0, n - ny).map((sh) => ({ sh, ok: false, rot: lvl === 1 ? 0 : pick(turn) }))]).map((it) => ({ ...it, ci: R(0, 4), z: lvl === 3 ? pick([0.82, 1, 1.12]) : 1 }));
+  return { kind: 'shp', rule: rl, pk: SHP_KEY[rl], items, lines: [[SHP_KEY[rl]], ['shpNoSt'], ['shpNoCv'], ['shpCount'], ['shpNoSemi'], ['shpNoQuart'], ['shpSee']].filter(([k]) => k === SHP_KEY[rl] || k === 'shpSee' || items.some((it) => !it.ok && shpNo(rl, it) === k)), soon: true, show: rl + ' ' + items.map((it) => it.sh).join(',') };
+};
+// 看图数一数：这一排里有几个半圆（四分之一圆）
+const shCount = (lvl) => {
+  const want = pick(['semi', 'quart']), n = [0, R(1, 2), R(2, 3), R(2, 4)][lvl], tot = 6, no = shuffle(SHP_NO[want]).slice(0, tot - n), rots = [0, 90, 180, 270];
+  const items = shuffle([...Array.from({ length: n }, (_, i) => ({ sh: want, rot: rots[(i + R(0, 3)) % 4] })), ...no.map((sh) => ({ sh, rot: lvl === 1 ? 0 : pick(rots) }))]).map((it) => ({ ...it, ci: R(0, 4) }));
+  return { sayk: [want === 'semi' ? 'shCountSemi' : 'shCountQuart'], pic: { t: 'shs', items }, ans: n, show: want + '×' + n, mk: (k) => optsN(n, [n + 1, n - 1, n + 2, n + 3], k, [], 6) };
+};
+// 几个半圆（四分之一圆）拼成一个圆
+const joinC = (n) => () => { const ask = n === 2 ? 'joinSemi' : 'joinQuart'; return { kind: 'join', shape: 'circle', cut: n === 2 ? pick(['V0', 'H0']) : 'X', ask, ans: n, opts: [2, 3, 4], show: (n === 2 ? '◗' : '◔') + '×' + n, lines: [[ask], ['think'], ['isN', { n }]] }; };
+// 接着摆：一排图形照着一个规律排。by：shape 形状在换，color 颜色在换，size 大小在换，turn 一个图形在转，both 形状和颜色一起换。
+// mode：fill 后面空着（holes 个），从下面的牌子里一个一个摆上去；spot 有一个摆错了，点出来
+const elKey = (e) => [e.sh, e.ci, e.z || 1, e.rot || 0].join('|');
+// 一排东西只动一个，能不能变成几个一组一直重复：返回动哪一个都行的那些位置
+export const fixable = (keys) => {
+  const out = [];
+  for (let i = 0; i < keys.length; i++) for (let p = 1; p <= 4 && p * 2 <= keys.length; p++) {
+    // 按 p 个一组来看，除了第 i 个，别的都要和同一组位置上的对得上
+    let good = true; for (let a = 0; a < keys.length && good; a++) for (let b = a + p; b < keys.length; b += p) if (a !== i && b !== i && keys[a] !== keys[b]) { good = false; break; }
+    const same = []; for (let b = i % p; b < keys.length; b += p) if (b !== i) same.push(keys[b]);
+    if (good && same.length && same.every((x) => x === same[0]) && same[0] !== keys[i] && !out.includes(i)) out.push(i);
+  }
+  return out;
+};
+const nxtS = (mode, by, holes = 3) => (lvl) => {
+  const shs = shuffle(['circle', 'sq', 'tri', 'hex', 'semi', 'rhom', 'pent']), cs = shuffle([0, 1, 2, 3, 4]), three = lvl > 1 && by !== 'size' && Math.random() < 0.5;
+  let els, unit;
+  if (by === 'turn') { const sh = pick(['rtri', 'semi', 'quart', 'house']); els = [0, 90, 180, 270].map((rot) => ({ sh, ci: cs[0], rot })); unit = [0, 1, 2, 3]; }
+  else {
+    els = (three ? [0, 1, 2] : [0, 1]).map((i) => (by === 'shape' ? { sh: shs[i], ci: cs[0] } : by === 'color' ? { sh: shs[0], ci: cs[i] } : by === 'size' ? { sh: shs[0], ci: cs[0], z: i ? 0.5 : 1 } : { sh: shs[i], ci: cs[i] }));
+    unit = three ? [0, 1, 2] : lvl === 1 ? [0, 1] : pick([[0, 0, 1], [0, 1, 1], [0, 1]]);
+  }
+  const L = unit.length, base = { kind: 'nxt', mode, els, soon: true };
+  if (mode === 'spot') {
+    for (;;) {
+      const N = Math.min(9, 2 * L + R(2, 3)), seq = Array.from({ length: N }, (_, i) => unit[i % L]), w = R(1, N - 1);
+      // 摆错的那一个：第一档换成一个别处没有的，后两档换成这一排里另外的一种
+      const other = by === 'turn' || lvl > 1 ? pick(els.map((_, i) => i).filter((i) => i !== seq[w])) : els.length;
+      const all = lvl > 1 || by === 'turn' ? els : [...els, by === 'color' ? { sh: shs[0], ci: cs[3] } : by === 'size' ? { sh: shs[1], ci: cs[0], z: 1 } : { sh: shs[4], ci: by === 'both' ? cs[3] : cs[0] }];
+      const row = seq.map((v, i) => (i === w ? other : v)), bad = fixable(row.map((v) => elKey(all[v])));
+      if (bad.length === 1 && bad[0] === w) return { ...base, els: all, row, wrong: w, fixv: seq[w], lines: [['nxtSpot'], ['nxtSpotNo'], ['figSee']], show: by + ' spot ' + row.join('') };
+    }
+  }
+  const shown = by === 'turn' ? R(5, 7) : Math.max(2 * L, 5), n = by === 'turn' ? 1 : holes, row = Array.from({ length: shown + n }, (_, i) => unit[i % L]);
+  // 下面的牌子：这一排里有的几种，不够三张再添一张别的
+  let all = els, bank = els.map((_, i) => i);
+  if (by === 'turn') bank = shuffle([row[shown], ...shuffle([0, 1, 2, 3].filter((i) => i !== row[shown])).slice(0, 2)]);
+  else { if (els.length < 3) { all = [...els, by === 'color' ? { sh: shs[0], ci: cs[3] } : by === 'size' ? { sh: shs[1], ci: cs[0], z: 1 } : { sh: shs[4], ci: by === 'both' ? cs[3] : cs[0] }]; bank = [0, 1, 2]; } bank = shuffle(bank); }
+  return { ...base, els: all, row, shown, bank, lines: [[n === 1 ? 'nxtOne' : 'nxtFill'], ['nxtNo'], ['figSee']], show: by + ' ' + row.slice(0, shown).join('') + '→' + row.slice(shown).join('') };
+};
+// 立体图形。把对的都点出来：roll 能滚的，flat 每一面都是平的，like 形状和某一种一样的东西
+const objsOf = (b) => Object.keys(OBJ).filter((k) => OBJ[k] === b);
+const solS = (rule) => (lvl) => {
+  const rl = Array.isArray(rule) ? pick(rule) : rule;
+  if (rl === 'like') {
+    const v = R(0, 4), yes = [...objsOf(v), ...(lvl > 1 && Math.random() < 0.5 ? [v] : [])].slice(0, lvl === 1 ? 2 : 3);
+    // 问长方体的时候不放正方体的东西：正方体也算一种长方体，孩子点了不能算错
+    const no = shuffle([0, 1, 2, 3, 4, 5].filter((b) => b !== v && !(v === 1 && b === 0))).slice(0, lvl === 1 ? 3 : 4).map((b) => (lvl > 1 && Math.random() < 0.4 ? b : pick(objsOf(b))));
+    const items = shuffle([...yes.map((so) => ({ so, ok: true })), ...no.map((so) => ({ so, ok: false }))]).map((it) => ({ ...it, ci: R(0, 4) }));
+    return { kind: 'shp', rule: 'like', pk: 'soLike' + v, v, items, lines: [['soLike' + v], ['soLikeNo' + v], ['shpSee']], soon: true, show: 'like ' + SOLIDS[v] };
+  }
+  let items = shuffle([0, 1, 2, 3, 4, 5].map((b) => (lvl === 1 || Math.random() < 0.4 ? b : pick(objsOf(b))))); if (Math.random() < 0.5) items = items.slice(1);
+  if (rl === 'roll' ? !items.some((so) => ROLLS.includes(baseOf(so))) : !items.some((so) => !ROLLS.includes(baseOf(so)))) items.push(rl === 'roll' ? 4 : 0);
+  items = items.map((so) => ({ so, ci: R(0, 4), ok: ROLLS.includes(baseOf(so)) === (rl === 'roll') }));
+  return { kind: 'shp', rule: rl, pk: rl === 'roll' ? 'soRoll' : 'soFlat', items, lines: [[rl === 'roll' ? 'soRoll' : 'soFlat'], [rl === 'roll' ? 'soRollNo' : 'soFlatNo'], ['shpSee']], soon: true, show: rl + ' ' + items.map((it) => it.so).join(',') };
+};
+// 这是什么形状：obj 为真时画的是一样东西（骰子、罐头），不然就是图形自己
+const soName = (obj) => (lvl) => {
+  const v = R(0, 4), it = obj ? pick(objsOf(v)) : v;
+  // 正方体那一题不给“长方体”当选项
+  return { kind: 'ask', soft: true, unit: 'so', prompt: [obj ? 'soObj' : 'soWhat'], scene: { type: 'pic', pic: { t: 'so', it, ci: R(0, 4) } }, ans: v, opts: shuffle([v, ...shuffle([0, 1, 2, 3, 4].filter((x) => x !== v && !(v === 0 && x === 1))).slice(0, 2)]), lines: [['soIs' + v]], show: '◆ ' + it };
+};
+// 看图数一数：这一排东西里有几个是圆柱（正方体……）的形状
+const soCount = (lvl) => {
+  const v = R(0, 4), n = [0, R(1, 2), R(2, 3), R(2, 4)][lvl], tot = lvl === 1 ? 5 : 6, mine = [v, ...objsOf(v)], others = [0, 1, 2, 3, 4, 5].filter((b) => b !== v && !(v + b === 1));
+  const items = shuffle([...Array.from({ length: n }, (_, i) => (lvl === 1 ? v : mine[(i + R(0, 2)) % mine.length])), ...Array.from({ length: tot - n }, () => { const b = pick(others); return lvl === 1 ? b : pick([b, ...objsOf(b)]); })]).map((so) => ({ so, ci: R(0, 4) }));
+  return { sayk: ['soCount' + v], pic: { t: 'sos', items }, ans: n, show: SOLIDS[v] + '×' + n, mk: (k) => optsN(n, [n + 1, n - 1, n + 2, n + 3], k, [], 6) };
+};
+
 export const V1_IDS = [[12, 5], [13, 8], [14, 4], [15, 3], [16, 5], [17, 10], [18, 4], [19, 5]].flatMap(([c, n]) => Array.from({ length: n }, (_, k) => `1B${c}-${k + 1}`));
 export const BOOKS = [1, 11, 18];   // 每一册的第一段是第几段：一年级下册从第 1 段起，二年级上册从第 11 段起，二年级下册从第 18 段起
 export const partNo = (unit) => unit - BOOKS[bookOf(unit)] + 1;   // 这一册里的第几段
@@ -1502,4 +1641,16 @@ export const STATIONS = [
   { id: '2B13-2', unit: 23, rounds: 6, gen: seqOf([pourL, senseS('cap'), tankS('to'), (l) => tun3(tankQ(l)), senseS('cap'), tankS('to')]), quick: (l) => tun3(tankQ(l)) },
   { id: '2B13-3', unit: 23, rounds: 6, gen: seqOf([tankS('add'), twoAsk('+'), tankS('out'), (l) => tun3(twoL('-')(l)), tankS('add'), tankS('out')]), quick: (l) => tun3(twoL('+')(l)) },
   { id: '2B13-4', unit: 23, rounds: 10, big: true, gen: seqOf([pourPick(2), tankS('to'), senseS('cap'), pourDiff, tankS('add'), (l) => tun3(twoL('-')(l)), pourL, tankS('out'), asAsk(cupsQ), (l) => fish3(tankQ(l))]) },
+  // 二年级下册第 14 章：图表。先照着表自己贴象形图、画条形图，再看图回答；每站有一题是把画错的一列改对
+  { id: '2B14-1', unit: 24, rounds: 6, gen: seqOf([gr2('pic', 'n', { build: true }), gr2('pic', 'n'), gr2('pic', 'fix'), gr2('pic', 'more'), gr2('pic', 'sum', { build: true }), gr2('pic', 'sum')]), quick: gr2('pic', 'n') },
+  { id: '2B14-2', unit: 24, rounds: 6, gen: seqOf([gr2('bar', 'n', { build: true }), gr2('bar', 'n'), gr2('bar', 'fix'), (l) => fish3(gr2Q('n')(l)), gr2('bar', 'more', { build: true }), gr2('bar', 'sum')]), quick: (l) => tun3(gr2Q('n')(l)) },
+  { id: '2B14-3', unit: 24, rounds: 6, gen: seqOf([gr2('bar', 'sum', { build: true, src: 'pic', per: [[2], [2, 5], [5]] }), gr2('bar', 'all', { per: [[1, 2], [2, 5], [5]] }), gr2('pic', 'fix'), (l) => tun3(gr2Q('more')(l)), gr2('pic', 'more', { build: true, per: [[5], [10], [10]] }), gr2('pic', 'all', { per: [[2], [5], [5]] })]), quick: (l) => tun3(gr2Q('more')(l)) },
+  { id: '2B14-4', unit: 24, rounds: 10, big: true, gen: seqOf([gr2('pic', 'more', { build: true }), gr2('bar', 'n'), gr2('pic', 'fix'), gr2('bar', 'sum', { build: true }), (l) => tun3(gr2Q('more')(l)), gr2('pic', 'sum'), gr2('bar', 'fix'), gr2('bar', null, { build: true, src: 'pic', per: [[2], [2, 5], [5]] }), gr2('pic', 'all', { per: [[2], [5], [5]] }), (l) => fish3(gr2Q('n')(l))]) },
+  // 第 15 章：图形。直边和弯边、多边形、半圆和四分之一圆、规律、立体图形
+  { id: '2B15-1', unit: 25, rounds: 6, gen: seqOf([sidesS('st'), shpS('straight'), sidesS('st'), (l) => tun3(shQ('st')(l)), shpS('curved'), sidesS('st')]), quick: (l) => tun3(shQ('st')(l)) },
+  { id: '2B15-2', unit: 25, rounds: 6, gen: seqOf([sidesS('all'), shpS('quad'), sidesS('co'), (l) => fish3(shQ('all')(l)), shpS(['tri', 'pent', 'hex']), (l) => { const { mk, sayk, pic, ...q } = shQ('co')(l); return { kind: 'ask', soft: true, prompt: sayk, scene: { type: 'pic', pic }, ...q, opts: mk(3) }; }]), quick: (l) => tun3(shQ('all')(l)) },
+  { id: '2B15-3', unit: 25, rounds: 6, gen: seqOf([shpS('semi'), joinC(2), shpS('quart'), joinC(4), shpS(['semi', 'quart']), (l) => tun3(shCount(l))]), quick: joinC(2) },
+  { id: '2B15-4', unit: 25, rounds: 6, gen: seqOf([nxtS('fill', 'shape'), nxtS('spot', 'color'), nxtS('fill', 'size'), nxtS('fill', 'turn'), nxtS('fill', 'both'), nxtS('spot', 'shape')]), quick: nxtS('fill', 'shape', 1) },
+  { id: '2B15-5', unit: 25, rounds: 6, gen: seqOf([solS('roll'), soName(false), solS('like'), soName(true), solS('flat'), (l) => fish3(soCount(l))]), quick: soName(false) },
+  { id: '2B15-6', unit: 25, rounds: 10, big: true, gen: seqOf([sidesS('st'), shpS('quad'), nxtS('fill', 'both'), solS('like'), (l) => tun3(shQ('all')(l)), shpS(['semi', 'quart']), nxtS('spot', 'turn'), soName(true), sidesS('co'), solS(['roll', 'flat'])]) },
 ];

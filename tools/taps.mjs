@@ -3,7 +3,7 @@
 // 用法：node tools/taps.mjs 2560x1190 | 1024x768 touch | 390x844 touch
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
 import chromium from '@sparticuz/chromium'; import { chromium as pw } from 'playwright-core';
-import { STATIONS } from '../site/js/levels.js';
+import { STATIONS } from '../site/js/levels.js'; import { SH2 } from '../site/js/geo.js';
 const here = path.dirname(new URL(import.meta.url).pathname), root = path.join(here, '..', 'site');
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
 const server = http.createServer((req, res) => { const f = path.join(root, req.url === '/' ? 'index.html' : req.url.split('?')[0]); if (!f.startsWith(root) || !fs.existsSync(f)) { res.writeHead(404); res.end(); return; } res.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' }); res.end(fs.readFileSync(f)); }).listen(0);
@@ -162,6 +162,24 @@ for (let i = +(process.env.FROM || 0); i < +(process.env.TO || STATIONS.length);
       }
       await page.waitForTimeout(200);
       note(st.kind + ' ' + sp.mode, (await state()).done && inside, `站${i + 1} 第${ri + 1}题 ${sp.show} 点完没过${inside ? '' : '，有的在窗口外'}`);
+    } else if (['gr2', 'sides', 'shp', 'nxt'].includes(st.kind)) {
+      // 二年级下册第 14、15 章：图表的每一列、下面的按钮、图形的边和角、要点出来的图形、要摆的牌子、选项，都按坐标真的点
+      const box = (sel) => page.evaluate((sel) => { const b = document.querySelectorAll('#acts .act'), e = typeof sel === 'number' ? b[sel < 0 ? b.length + sel : sel] : document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, in: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }; }, sel);
+      const choice = (v) => box(`#acts .choice[data-v="${v}"]`);
+      let inside = true; const go = async (c) => { if (!c) { inside = false; return; } inside = inside && c.in; await tapAt(c.x, c.y); await page.waitForTimeout(170); };
+      if (st.kind === 'gr2') {
+        if (sp.build) for (let k = 0; k < sp.st.length; k++) for (let q = 0; q < sp.st[k]; q++) await go(await centre('gcol', k));
+        else if (sp.fix) { await go(await centre('gcol', sp.badK)); await go(await box(sp.shown[sp.badK] < sp.st[sp.badK] ? 0 : 1)); }
+        if (sp.build || sp.fix) await go(await box(-1));
+        if (!(sp.only || sp.fix)) { await page.waitForTimeout(470); await go(await choice(sp.ans)); }
+      } else if (st.kind === 'sides') {
+        const g = SH2[sp.sh], els = sp.mode === 'co' ? g.vs.map(() => ({})) : g.e; for (let k = 0; k < els.length; k++) if (!els[k].cv) await go(await centre('sd', k));
+        await page.waitForTimeout(1000); await go(await choice(sp.ans));
+      } else if (st.kind === 'shp') { for (let k = 0; k < sp.items.length; k++) if (sp.items[k].ok) await go(await centre('shp', k)); }
+      else if (sp.mode === 'spot') await go(await centre('cell2', sp.wrong));
+      else for (let q = sp.shown; q < sp.row.length; q++) { await go(await centre('bank', sp.bank.indexOf(sp.row[q]))); await page.waitForTimeout(320); }
+      await page.waitForTimeout(200);
+      note(st.kind + ' ' + (st.kind === 'gr2' ? sp.style + (sp.build ? ' build' : sp.fix ? ' fix' : '') : sp.mode || sp.rule), (await state()).done && inside, `站${i + 1} 第${ri + 1}题 ${sp.show} 点完没过${inside ? '' : '，有的在窗口外'}`);
     } else if (st.kind === 'count' && st.phase === 'load') {
       const c = await page.evaluate(() => { const g = document.querySelector('#world [data-act]'); const r = g.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
       await tapAt(c.x, c.y); await page.waitForTimeout(200);
@@ -254,9 +272,26 @@ for (const [id, ri, kind] of [['2B12-2', 0, 'span'], ['2B13-3', 0, 'tank'], ['2B
   if (ok) { await page.waitForTimeout(450); const a = await page.evaluate((v) => { const r = document.querySelector(`#acts .choice[data-v="${v}"]`).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, sp.ans); await tapAt(a.x, a.y); await page.waitForTimeout(100); ok = (await state()).done; }
   note('连点两下', ok, `${kind} 隔 ${gap} 毫秒 ${JSON.stringify(got)}`);
 }
+// 第 14、15 章的连点两下：图表画好以后按“好了”，紧跟着的第二下落在新出来的答案上不能算；摆牌子连点两下，只摆上一张
+for (const [id, ri, kind] of [['2B14-1', 0, 'gr2'], ['2B15-4', 0, 'nxt']]) for (const gap of [80, 180, 300]) {
+  await page.evaluate(([i, ri]) => { window.__game.startStation(i); const { P } = window.__game.state(); P.warm = false; P.next = null; P.lvl = 2; P.ri = ri; window.__game.nextRound(); }, [STATIONS.findIndex((x) => x.id === id), ri]); await page.waitForTimeout(500);
+  const { spec: sp, kind: now } = await state(); if (now !== kind) { note('连点两下', false, `${id} 出来的是 ${now}，不是 ${kind}`); continue; }
+  if (kind === 'nxt') {
+    const c = await centre('bank', sp.bank.indexOf(sp.row[sp.shown]));
+    await tapAt(c.x, c.y); await page.waitForTimeout(gap); await tapAt(c.x, c.y); await page.waitForTimeout(60);
+    const got = await page.evaluate(() => { const r = window.__game.state().P.r; return { fill: r.fill, tries: r.tries, done: !!r.done }; });
+    note('连点两下', got.fill === 1 && !got.tries && !got.done, `${kind} 隔 ${gap} 毫秒 ${JSON.stringify(got)}`); continue;
+  }
+  await page.evaluate((sp) => { const tap = (k) => document.querySelector(`#world [data-act="gcol"][data-k="${k}"]`).dispatchEvent(new MouseEvent('click', { bubbles: true })); sp.st.forEach((n, k) => { for (let q = 0; q < n; q++) tap(k); }); }, sp);
+  const c = await page.evaluate(() => { const r = document.querySelector('#acts .act.go').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  await tapAt(c.x, c.y); await page.waitForTimeout(gap); await tapAt(c.x, c.y); await page.waitForTimeout(60);
+  const got = await page.evaluate(() => { const r = window.__game.state().P.r; return { kind: r.spec.kind, phase: r.phase, tries: r.tries, done: !!r.done }; }); let ok = got.phase === 'ask' && !got.tries && !got.done;
+  if (ok) { await page.waitForTimeout(450); const a = await page.evaluate((v) => { const r = document.querySelector(`#acts .choice[data-v="${v}"]`).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, sp.ans); await tapAt(a.x, a.y); await page.waitForTimeout(100); ok = (await state()).done; }
+  note('连点两下', ok, `${kind} 隔 ${gap} 毫秒 ${JSON.stringify(got)}`);
+}
 // 还没弄对就连点两下“好了”“发车”：只记一次错，不会马上跳到第二次的提示；停一停再按，才记第二次
-for (const kind of ['ruler', 'scale', 'bal', 'unitsM', 'units', 'match', 'clock', 'pay', 'adj', 'build', 'alight', 'dial', 'regroup', 'span', 'tank']) for (const gap of [80, 300]) {
-  const found = await page.evaluate(([kind, ids]) => { for (const [i, n] of ids) for (let ri = 0; ri < n; ri++) { window.__game.startStation(i); const { P } = window.__game.state(); P.warm = false; P.next = null; P.lvl = 2; P.ri = ri; window.__game.nextRound(); const sp = window.__game.state().P.r.spec; if (sp.kind === kind.replace('M', '') && (sp.kind !== 'units' || !!sp.m === (kind === 'unitsM')) && (kind !== 'match' || sp.mode === 'fill')) return true; } return false; }, [kind, STATIONS.map((x, i) => [i, x.rounds]).filter(([i]) => { for (let q = 0; q < STATIONS[i].rounds; q++) if (STATIONS[i].gen(2, q, false).kind === kind.replace('M', '')) return true; return false; })]);
+for (const kind of ['ruler', 'scale', 'bal', 'unitsM', 'units', 'match', 'clock', 'pay', 'adj', 'build', 'alight', 'dial', 'regroup', 'span', 'tank', 'gr2']) for (const gap of [80, 300]) {
+  const found = await page.evaluate(([kind, ids]) => { for (const [i, n] of ids) for (let ri = 0; ri < n; ri++) { window.__game.startStation(i); const { P } = window.__game.state(); P.warm = false; P.next = null; P.lvl = 2; P.ri = ri; window.__game.nextRound(); const sp = window.__game.state().P.r.spec; if (sp.kind === kind.replace('M', '') && (sp.kind !== 'units' || !!sp.m === (kind === 'unitsM')) && (kind !== 'match' || sp.mode === 'fill') && (kind !== 'gr2' || sp.build)) return true; } return false; }, [kind, STATIONS.map((x, i) => [i, x.rounds]).filter(([i]) => { for (let q = 0; q < STATIONS[i].rounds; q++) if (STATIONS[i].gen(2, q, false).kind === kind.replace('M', '')) return true; return false; })]);
   if (!found) { note('没弄对时连点两下', false, `没有找到 ${kind}`); continue; }
   await page.waitForTimeout(500);
   const c = await page.evaluate(() => { const r = document.querySelector('#acts .act.go').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }), tries = () => page.evaluate(() => window.__game.state().P.r.tries);
