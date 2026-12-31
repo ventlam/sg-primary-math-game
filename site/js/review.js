@@ -23,6 +23,12 @@ export function adopt(recs, day, per = 5) {
 }
 // 到了日子的站，按该看的日子排，同一天的把一次答对少的排前面。list 里每一项是 { i, rec }
 export const queue = (list, day) => list.filter((x) => isDue(x.rec.rv, day)).sort((a, b) => a.rec.rv.due - b.rec.rv.due || a.rec.first / a.rec.total - b.rec.first / b.rec.total || a.i - b.i);
+// 一站开头回头看的一题，没有到日子的站时抽哪一站：今天还没抽过的先来，里面挑一次答对最少的，一样少的随便挑一个。一站都没有是 -1
+export function warmUp(list, day, rnd = Math.random) {
+  const rest = list.filter((x) => x.rec.wd !== day), from = rest.length ? rest : list; if (!from.length) return -1;
+  const acc = (x) => x.rec.first / x.rec.total, low = Math.min(...from.map(acc)), ties = from.filter((x) => acc(x) === low);
+  return ties[Math.floor(rnd() * ties.length)].i;
+}
 // 一组复习题出哪几站：先出今天刚弄混的两站，再出到了日子的，还不够就出今天弄混的别的站、以前一次答对少的站。一站最多出一题，除非玩过的站不够。
 // 弄混的只占前两题：要是全排在前面，今天弄混了五站以上，“再来一组”就一直是同样五题，到了日子的站再也轮不到
 export function pick(list, day, mixed, n = 5) {

@@ -1,7 +1,7 @@
 import { T, SKIN_IDS, setSkin, TRAINS, NUM, INK, BLOB, BLOB_D, defs, blob, mini, train, engine, carriage, PITCH, PITCH_C, backdrop, rail, platform, station, ground, signBoard, pod, group, star, sparkle } from './art.js';
 import { STR, tr, timeText } from './i18n.js';
 import * as A from './audio.js';
-import { STATIONS, V1_IDS, BOOKS, bookOf, partNo, R, options, fmt, setCur, breakup, cardEq } from './levels.js';
+import { STATIONS, V1_IDS, BOOKS, bookOf, partNo, R, shuffle, options, fmt, setCur, breakup, cardEq } from './levels.js';
 import * as RD from './rides.js';
 import { PETS, WEAR, TOP, petOf, grown, petDefs, petArt, eggArt, wearIcon, roomArt } from './pets.js';
 import { CUTS, parts, apart, outline, cutLines, fig } from './shapes.js';
@@ -1880,12 +1880,18 @@ function draw() { if (P && P.r) K[P.r.spec.kind].draw(P.r); }
 /* ───────── 一站 ───────── */
 // 玩过、能拿来回头看的站
 const played = () => STATIONS.map((st, i) => ({ i, rec: recOf(i) })).filter((x) => x.rec && x.rec.total && STATIONS[x.i].quick && !STATIONS[x.i].big);
-// 这一站开头回头看哪一站：这一册里到了日子的先来；没有到日子的，就看以前一次答对最少的那一站
+// 这一站开头回头看哪一站：这一册里到了日子的先来；没有到日子的，就看以前一次答对最少的那一站。今天开头抽过的先不抽，一样少的随便挑一个
 function lookBack(i) { const due = RV.queue(played().filter((x) => BK[x.i] === BK[i] && x.i !== i), today()); return due.length ? due[0].i : weakest(i); }
 function weakest(i) {
-  let best = -1, low = 2;
-  for (let j = FIRST[i]; j < i; j++) { if (!STATIONS[j].quick || STATIONS[j].big) continue; const rec = recOf(j); if (!rec || !rec.total) continue; const acc = rec.first / rec.total; if (acc < low) { low = acc; best = j; } }   // 没玩过的站不拿来复习
-  return best < 0 ? (STATIONS[i].quick ? i : 0) : best;
+  const j = RV.warmUp(played().filter((x) => BK[x.i] === BK[i] && x.i < i), today());   // 没玩过的站不拿来复习
+  return j < 0 ? (STATIONS[i].quick ? i : 0) : j;
+}
+// 回头看的一题。有一半的时候，换成那一站里要动手的一题；第 17、19 站的题要连着看，不拆开
+const ONE_TAP = ['tunnel', 'fish', 'pad', 'ask', 'fact'];
+function warmSpec(src) {
+  const st = STATIONS[src], lvl = (recOf(src) && recOf(src).lvl) || 1;
+  const own = Math.random() < 0.5 ? Array.from({ length: st.rounds }, (_, ri) => st.gen(lvl, ri, false)).filter((sp) => !ONE_TAP.includes(sp.kind) && !sp.direct) : [];
+  return own.length ? own[R(0, own.length - 1)] : st.quick(lvl);
 }
 function startStation(i) {
   A.initAudio(); A.setMusic(S.music);
@@ -1928,7 +1934,7 @@ function nextRound() {
   let spec;
   let src = null;
   if (P.review) { src = P.list[P.ri]; spec = specAt(P.ri); }
-  else if (P.warm && P.ri === 0) { src = lookBack(P.i); spec = STATIONS[src].quick((recOf(src) && recOf(src).lvl) || 1); spec.warm = true; if (src === P.i) src = null; }
+  else if (P.warm && P.ri === 0) { src = lookBack(P.i); spec = warmSpec(src); spec.warm = true; if (src === P.i) src = null; else recOf(src).wd = today(); }
   else spec = specAt(P.ri);
   P.next = null;
   const now = performance.now();
@@ -1977,7 +1983,7 @@ function drawResult() {
         <p class="small dim">${t('resStars', { a: first, b: n })}</p></div></div>
     <div class="rmsg">${review ? '' : `<svg class="light" data-tip="${green ? 'green' : 'yellow'}" viewBox="0 0 64 104"><rect x="8" y="4" width="48" height="96" rx="24" fill="#232A7A"/>${lamp(30, '#FFC233', !green)}${lamp(74, '#3BE08F', green)}</svg>`}<p>${resText()}</p><button class="ic" id="r-say" data-tip="say" aria-label="${t('pSay')}">${$('#b-say').innerHTML}</button></div>
     <div class="row">${last ? '' : btn('next', goPic, t('next'))}${review && !left ? '' : btn('again', I_REDO, t(review ? 'revAgain' : 'again'))}${btn('home', I_HOME, t('back'))}</div></div>`;
-  if (!last) $('#r-next').onclick = () => startRide(i + 1);
+  if (!last) $('#r-next').onclick = () => goOn(i + 1);
   if (!review) $('#r-again').onclick = () => startStation(i); else if (left) $('#r-again').onclick = startReview;
   $('#r-home').onclick = goHome; $('#r-pet').onclick = openHouse;
   $('#r-say').onclick = () => { A.initAudio(); resSay(); };
@@ -1999,7 +2005,7 @@ function express() {
   setTimeout(() => { el.stage.classList.remove('express'); el.fx.innerHTML = ''; el.night.innerHTML = ''; }, 3400);
 }
 
-/* ───────── 站和站之间：六种小游戏轮着来，走过一轮再来就难一点 ───────── */
+/* ───────── 站和站之间：隔一站玩一局小游戏。六种打乱了轮着来，同一种再出来就难一点 ───────── */
 let ride = null, rideCtl = null;
 // 画面铺满窗口：设计稿是 1600×1000，贴着窗口的下边居中放；窗口更宽，两边多看到一截，窗口更高，上面多看到一截天。
 // view() 说的是窗口里现在看得见画面的哪一块（用画面里的坐标）
@@ -2015,9 +2021,15 @@ function pt(e) {
   return { x: v.x0 + lx / v.u, y: v.y0 + ly / v.u };
 }
 function stopRide() { if (rideCtl) { rideCtl.stop(); rideCtl = null; } ride = null; }
-function startRide(nextI, force) {
+function goOn(nextI) {
+  if (!S.ride) S.ride = RD.newBag(STATIONS.filter((_, i) => recOf(i) && recOf(i).total).length);
+  const got = RD.nextRide(S.ride, shuffle); save();
+  if (got) startRide(nextI, got.kind, got.lvl); else startStation(nextI);
+}
+// force、round 不写（检查脚本用），就照站号算是哪一种、第几轮
+function startRide(nextI, force, round) {
   stopRide();
-  const kind = force || RD.ORDER[(nextI - 1) % RD.ORDER.length], lvl = 1 + Math.floor((nextI - 1) / RD.ORDER.length);
+  const kind = force || RD.ORDER[(nextI - 1) % RD.ORDER.length], lvl = round || 1 + Math.floor((nextI - 1) / RD.ORDER.length);
   if (kind === 'stars') return starRide(nextI, lvl);
   tok++; const my = tok; el.world.classList.remove('depart', 'arrive'); show('ride'); setBg(true); P = null; refreshTop(); el.dots.innerHTML = ''; el.steam.style.visibility = 'hidden'; el.fx.innerHTML = '';
   // 第二轮起、第七轮起各多一个小花样，开头多说一句
