@@ -345,7 +345,7 @@ test('第 3 章：每一站的进位、退位和站名对得上', () => {
       const sp = st.gen(lvl, rep % st.rounds, false), [a, op, b] = sp.show.split(' '), A = dg3(+a), B = dg3(+b), where = `${id} 第 ${lvl} 档 ${sp.show}`;
       if (op === '+') { const cu = A[2] + B[2] >= 10, ct = A[1] + B[1] + cu >= 10; assert.equal(cu, h === 'o' || h === 'ot', where); assert.equal(ct, h === 't' || h === 'ot', where); assert.ok(+a + +b <= 999, where); }
       else { const bu = A[2] < B[2], bt = A[1] - bu < B[1]; if (h === 'z') assert.ok(A[1] === 0 && bu, where); else { assert.equal(bu, h === 'o' || h === 'ot', where); assert.equal(bt, h === 't' || h === 'ot', where); if (h === 'ot') assert.ok(A[1] > 0, where); } assert.ok(+a - +b >= 1, where); }
-      if (sp.kind === 'colfix') continue;   // 找错的题三档都用三位数
+      if (sp.kind === 'colfix' || sp.kind === 'bar') continue;   // 找错的题、画线段图的题，三档都用三位数
       if (lvl === 1) assert.ok(+b < 100, `${where}: 第一档后面的数是两位数`); else assert.ok(+b >= 100, `${where}: 第二、三档两个都是三位数`);
     }
   }
@@ -357,7 +357,7 @@ test('第 4、5 章：尺子、估一估、秤、天平出的题都对，答案�
     const sp = st.gen(lvl, rep % st.rounds, false), where = `${st.id} 第 ${lvl} 档 ${sp.kind} ${sp.show}`, p = sp.pic; seen.add(sp.kind + (p ? ':' + p.t : ''));
     if (typeof sp.ans === 'number') assert.equal(!!sp.big, sp.ans > 109, `${where}: 大过 109 的答案才不念出来`);
     if (sp.kind === 'ruler') { assert.ok(sp.off !== 0 && sp.off >= -4 && sp.off <= 3, `${where}: 尺子一开始要歪着，也要挪得回来`); assert.ok(sp.len >= 1 && sp.len <= 13 && sp.ans === sp.len, where); }
-    else if (sp.kind === 'units') { assert.ok(sp.m && sp.ans === sp.n && sp.n <= 10, where); }
+    else if (sp.kind === 'units') { assert.ok(sp.ans === sp.n && sp.n <= (sp.m ? 10 : 12), where); }
     else if (sp.kind === 'sense') { assert.ok(sp.us.includes(sp.u) && sp.us.length === 2, where); assert.ok(SENSE[sp.us[0] === 'cm' ? 'len' : 'wt'].some(([it, u, num]) => it === sp.it && u === sp.u && num === sp.num), where); assert.equal(sp.ans, undefined, where); }
     else if (sp.kind === 'scale') { assert.ok(sp.v > 0 && sp.v < sp.max && sp.ans === sp.v, where); assert.equal(sp.v % sp.adds[sp.adds.length - 1], 0, `${where}: 用下面的按钮加不到`); for (const o of sp.opts) assert.ok(o > 0 && o < sp.max, `${where}: 选项 ${o} 秤上指不出来`); }
     else if (sp.kind === 'bal') { let left = sp.v, n = 0; for (const w of sp.ws) while (left >= w) { left -= w; n++; } assert.equal(left, 0, `${where}: 用这几种砝码放不出来`); assert.ok(n <= 9, `${where}: 要放 ${n} 个砝码，太多了`); assert.equal(sp.ans, sp.v, where); }
@@ -374,7 +374,7 @@ test('第 4、5 章：尺子、估一估、秤、天平出的题都对，答案�
     else if (p && p.t === 'est') { const ref = p.u === 'cm' ? 10 : 1; assert.equal(sp.ans, p.k * ref, where); if (sp.opts) for (const o of sp.opts) if (o !== sp.ans) assert.ok(o > 0 && Math.abs(o - sp.ans) >= Math.max(ref / 2, sp.ans / 3), `${where}: 选项 ${o} 和答案离得太近`); }
     else if (p && p.t === 'scale') { assert.ok(p.v > 0 && p.v < p.max && sp.ans === p.v, where); assert.equal(p.v % (p.u === 'g' ? (p.half ? 50 : 100) : 1), 0, `${where}: 指针指在两格中间`); if (sp.opts) for (const o of sp.opts) assert.ok(o > 0 && o < p.max, `${where}: 选项 ${o} 秤上指不出来`); }
     else if (p && p.t === 'two') { const sum = sp.show.includes('+'); assert.ok(p.a >= p.b && p.b > 0, where); if (!sum) assert.ok(p.a > p.b, where); assert.equal(sp.ans, sum ? p.a + p.b : p.a - p.b, where); assert.ok(sp.ans <= (p.u === 'g' ? 950 : 99), where); }
-    else assert.fail(`${where}: 这两章不该出这种题`);
+    else assert.equal(sp.kind, 'len', `${where}: 这两章不该出这种题`);   // 比长短的题从一年级下册借来，check() 查过
   }
   for (const k of ['ruler', 'units', 'sense', 'scale', 'bal', 'heavy', 'tunnel:ruler', 'fish:rcmp', 'pad:ruler', 'tunnel:est', 'fish:est', 'tunnel:scale', 'fish:scale', 'tunnel:two', 'fish:two', 'pad:two']) assert.ok(seen.has(k), `这两章里没出过 ${k}`);
 });
@@ -409,6 +409,13 @@ test('二年级下册：一站里选隧道、点星星、按数字加起来不�
   }
 });
 
+test('认钱和分数：选一个答案就完的题，一站不超过一半', () => {
+  for (const st of STATIONS.filter((x) => x.unit === 20 || x.unit === 21)) for (const lvl of [1, 2, 3]) {
+    const n = Array.from({ length: st.rounds }, (_, ri) => st.gen(lvl, ri, false).kind).filter((k) => k === 'tunnel' || k === 'ask').length;
+    assert.ok(n <= st.rounds / 2, `${st.id} 第 ${lvl} 档有 ${n} 题`);
+  }
+});
+
 // 认钱：中文数的是角，英文数的是美分
 test('二年级下册第 10 章：钱数对得上，要付的钱用台子上的钱付得出来，选项写出来没有重样的', () => {
   const sum = (a) => a.reduce((x, y) => x + y, 0);
@@ -423,6 +430,8 @@ test('二年级下册第 10 章：钱数对得上，要付的钱用台子上的�
       if (sp.chg) { assert.equal(sp.paid - sp.price, sp.ans, where); assert.ok(sp.ans > 0, where); }
       if (sp.tags) assert.equal(sp.tags[0][1] + sp.tags[1][1], sp.ans, where);
     }
+    if (sp.price1) assert.equal(sp.price1, cur === 'zh' ? sp.ans + ' 角' : sp.ans + '¢', `${where}: 价钱牌上写的和要付的不一样多`);
+    if (sp.kind === 'spend' && sp.tags) assert.equal(sp.tags[0][1] + sp.tags[1][1], sp.price, where);
     if (sp.kind === 'pair') assert.equal(sp.sum, 100, where);
     if (sp.kind === 'purses') {
       assert.deepEqual(sp.piles.map(sum), sp.vals, where); const want = sp.most ? Math.max(...sp.vals) : Math.min(...sp.vals);
@@ -444,7 +453,7 @@ test('二年级下册第 10 章：钱数对得上，要付的钱用台子上的�
     }
     // 凑成十元、找钱这两站，和站名对得上
     if (st.id === '2B10-1') assert.ok(sp.kind === 'pair' || (sp.kind === 'pay' && sp.top) || /= (10 元|\$1)$/.test(sp.card), `${where}: 这一站都是凑成整的`);
-    if (st.id === '2B10-3') assert.ok((sp.kind === 'pay' && sp.chg) || (sp.kind === 'ask' && sp.scene.pic.t === 'change') || /\?/.test(sp.card), `${where}: 这一站都是找钱`);
+    if (st.id === '2B10-3') assert.ok((sp.kind === 'pay' && sp.chg) || sp.kind === 'pair' || (sp.kind === 'ask' && sp.scene.pic.t === 'change') || /\?/.test(sp.card), `${where}: 这一站都是找钱`);   // 凑成十元的一对，就是价钱和要找的钱
   }
 });
 
@@ -467,4 +476,24 @@ test('二年级下册第 11 章：分数都是真分数，对的只有一个，�
     if (sp.kind === 'sym') { assert.ok(sp.frac && sp.cmp, where); okF(sp.fa, where); okF(sp.fb, where); const a = N(sp.fa) / D(sp.fa), b = N(sp.fb) / D(sp.fb); assert.equal(sp.ans, a > b ? 0 : a < b ? 1 : 2, where); }
     if (st.id === '2B11-5') assert.ok(['fpick', 'order', 'sym'].includes(sp.kind), `${where}: 这一站都是比大小`);
   }
+});
+
+// 排站的规则写在 docs/design-spec.md 最后一节。钟、钱、估一估只有一种动手的玩法，点一个就完的可以多一道
+const TAPS = (st, lvl) => Array.from({ length: st.rounds }, (_, ri) => st.gen(lvl, ri, false).kind);
+test('选隧道和点星星加起来，一站最多一道，大站最多两道', () => {
+  const more = new Set(['1B18-1', '1B18-2', '1B18-3', '1B18-4', '1B19-1', '1B19-2', '1B19-3', '1B19-4', '1B19-5', '2A4-2']);
+  for (const st of STATIONS) for (const lvl of [1, 2, 3]) {
+    const kinds = TAPS(st, lvl), n = kinds.filter((k) => k === 'tunnel' || k === 'fish').length;
+    assert.ok(n <= (st.big ? 2 : 1) + (more.has(st.id) ? 1 : 0), `${st.id} 第 ${lvl} 档有 ${n} 道：${kinds}`);
+  }
+});
+
+test('不连着三站都用隧道或者点星星收尾', () => {
+  let run = []; for (const st of STATIONS) { const k = TAPS(st, 2).at(-1); run = k === 'fish' || k === 'tunnel' ? [...run, st.id] : []; assert.ok(run.length < 3, `${run} 都是这样收尾`); }
+});
+
+test('到了第三档，第一题是几组一样多、平分、分组、排队的站，这一题还是先动手', () => {
+  let n = 0;
+  for (const st of STATIONS) { const sp = st.gen(3, 0, false); if (!['eq', 'share', 'grp', 'arr'].includes(sp.kind)) continue; n++; for (let q = 0; q < 50; q++) { const x = st.gen(3, 0, false); assert.ok(!x.direct, `${st.id} 第一题直接问了`); if (x.kind === 'share') assert.ok(x.n <= 20, `${st.id} 要一位一位分 ${x.n} 位，太多了`); } }
+  assert.ok(n >= 18, `只有 ${n} 站`);
 });

@@ -1,7 +1,7 @@
 // 隔几天复习的排法（site/js/review.js）
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GAP, dayOf, isDue, begin, attempt, slip, adopt, queue, pick } from '../site/js/review.js';
+import { GAP, dayOf, isDue, begin, attempt, slip, adopt, queue, pick, warmUp } from '../site/js/review.js';
 
 test('第一次到站，第二天该回头看；当天不算到日子', () => {
   const rv = begin(100, false);
@@ -67,4 +67,12 @@ test('今天弄混了五站以上，到了日子的站也轮得到：一组一�
 test('一天从当地的半夜十二点算起', () => {
   const noon = new Date(2026, 11, 28, 12, 0, 0).getTime(), late = new Date(2026, 11, 28, 23, 59, 0).getTime(), next = new Date(2026, 11, 29, 0, 1, 0).getTime();
   assert.equal(dayOf(late), dayOf(noon)); assert.equal(dayOf(next), dayOf(noon) + 1);
+});
+
+test('一站开头回头看的一题：同一天不老抽同一站，先抽一次答对少的', () => {
+  const list = Array.from({ length: 8 }, (_, i) => ({ i, rec: { first: i === 3 ? 3 : 6, total: 6 } })), got = [];
+  for (let k = 0; k < 8; k++) { const i = warmUp(list, 100); got.push(i); list[i].rec.wd = 100; }
+  assert.equal(got[0], 3); assert.equal(new Set(got).size, 8, `八站各抽一次：${got}`);
+  assert.equal(warmUp(list, 100), 3, '今天都抽过了，再从头来'); assert.equal(warmUp([], 100), -1);
+  assert.equal(new Set(Array.from({ length: 200 }, () => warmUp(list.filter((x) => x.i !== 3), 101))).size, 7, '一样少的，每一站都抽得到');
 });

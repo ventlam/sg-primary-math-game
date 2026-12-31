@@ -1,7 +1,7 @@
 import { T, SKIN_IDS, setSkin, TRAINS, NUM, INK, BLOB, BLOB_D, defs, blob, mini, train, engine, carriage, PITCH, PITCH_C, backdrop, rail, platform, station, ground, signBoard, pod, group, star, sparkle } from './art.js';
 import { STR, tr, timeText, fracWords } from './i18n.js';
 import * as A from './audio.js';
-import { STATIONS, V1_IDS, BOOKS, bookOf, partNo, R, options, fmt, setCur, breakup, cardEq } from './levels.js';
+import { STATIONS, V1_IDS, BOOKS, bookOf, partNo, R, shuffle, options, fmt, setCur, breakup, cardEq } from './levels.js';
 import * as RD from './rides.js';
 import { PETS, WEAR, TOP, petOf, grown, petDefs, petArt, eggArt, wearIcon, roomArt } from './pets.js';
 import { CUTS, parts, apart, outline, cutLines, fig } from './shapes.js';
@@ -277,6 +277,8 @@ const taleCard = (st) => { const h = taleH(st); return `<g class="tap" data-act=
 function oops(r, wrong) { miss(wrong === undefined ? wrong : r.spec.yn ? t(wrong ? 'ynYes' : 'ynNo') : r.spec.frac ? fracTxt(wrong) : r.spec.unit ? lab(r, wrong) : wrong); if (r.tries >= 2) { r.reveal = true; if (r.spec.big) say('seeAns'); else if (r.spec.unit) say('isV', { v: lab(r, r.spec.ans) }); else say('isN', { n: r.spec.ans }); } else say('think'); }
 // 带单位的答案（几点、多少钱）怎么写；选项上的字多了就小一点
 const lab = (r, v) => (r.spec.unit ? fmt(v, r.spec.unit) : v);
+// 售货机上面挂着的：一样东西和它的价钱；两样都买的，两样东西、两个价钱
+const shelf = (sp, text, o) => (sp.tags ? sp.tags.map(([g, v], q) => good(g, 214, 242 + q * 84, 0.5) + tag(410, 240 + q * 84, fmt(v, sp.unit), 0.6)).join('') : good(sp.good, 226, 272, 0.78) + tag(text.length > 4 ? 424 : 438, 278, text, text.length > 4 ? 0.64 : 0.78, o));   // 字多的价钱牌小一些，不伸到外面
 // 分数记成一个数：分子乘 100 加分母，305 就是五分之三
 const fracTxt = (v) => Math.floor(v / 100) + '/' + (v % 100);
 const fracH = (v) => `<span class="frac"><i>${Math.floor(v / 100)}</i><i>${v % 100}</i></span>`;
@@ -295,7 +297,7 @@ function strip(x, y, w, h, d, on, o = {}) {
     s += o.act && !(o.second && idx.includes(i)) ? `<g class="tap" data-act="${o.act}" data-k="${i}">${cell}</g>` : cell;   // 本来就涂好的那几份不能点
     if (i) lines += `M${f1(cx)} ${y}V${y + h}`; cx += cw;
   });
-  return `<g><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14" fill="${T.frame}" opacity=".35" transform="translate(0 9)"/>${s}<path d="${lines}" stroke="${T.frame}" stroke-width="5"/><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="none" stroke="${o.hi ? '#FFC233' : T.frame}" stroke-width="${o.hi ? 14 : 8}"/></g>`;
+  return `<g><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14" fill="${T.frame}" opacity=".35" transform="translate(0 9)"/>${s}<path d="${lines}" stroke="${T.frame}" stroke-width="5" pointer-events="none"/><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="none" pointer-events="none" stroke="${o.hi ? '#FFC233' : T.frame}" stroke-width="${o.hi ? 14 : 8}"/></g>`;
 }
 // 一个圆饼分成 d 份
 function pie(cx, cy, rad, d, on, o = {}) {
@@ -1086,8 +1088,7 @@ const K = {
       // 左边是售货机：上面挂着要买的东西和价钱牌，下面的小屏幕显示已经放了多少（最难一档不显示，要自己数）
       const showSum = !sp.blind || r.reveal || !move;
       let s = station(470) + `<g><rect x="150" y="196" width="420" height="274" rx="44" fill="${T.frame}" opacity=".4" transform="translate(0 10)"/><rect x="150" y="186" width="420" height="284" rx="44" fill="url(#gcard)" stroke="${T.frame}" stroke-width="8"/><rect x="186" y="366" width="348" height="80" rx="26" fill="${T.dark}"/><rect x="196" y="374" width="328" height="64" rx="20" fill="${T.sign}" stroke="${even ? '#3CCB7F' : T.led}" stroke-width="${even ? 8 : 4}"/><text x="360" y="425" text-anchor="middle" font-family="${NUM}" font-size="${labSize(fmt(shown, unit), 52, 290)}" font-weight="800" fill="#fff">${showSum ? fmt(shown, unit) : '?'}</text></g>`
-        + (sp.tags ? sp.tags.map(([g, v], q) => good(g, 214, 242 + q * 84, 0.5) + tag(410, 240 + q * 84, fmt(v, unit), 0.6)).join('')   // 两样都买：两样东西、两个价钱
-          : good(sp.good, 226, 272, 0.78) + tag(438, 278, fmt(sp.chg ? sp.price : goal, unit), 0.78, { hint: r.done }));
+        + shelf(sp, sp.price1 || fmt(sp.chg ? sp.price : goal, unit), { hint: r.done });
       const X0 = sp.chg ? 900 : 720, per = sp.chg ? 5 : 6;
       // 右边是台子，放上去的钱一个一个排着
       s += `<rect x="640" y="206" width="850" height="250" rx="50" fill="#fff" fill-opacity=".34" stroke="${T.frame}" stroke-width="6" stroke-dasharray="20 16"/>`;
@@ -1928,11 +1929,11 @@ const K = {
       choiceButtons(sp.opts, pickAns, sp.frac ? fracH : undefined); draw();
     },
     draw(r) {
-      const sp = r.spec, move = r.phase === 'move' && !r.done, d = sp.rest ? sp.d : frD(sp.v), need = this.need(sp), X = sp.rest ? 250 : 440, W = sp.rest ? 1100 : 1060;
+      const sp = r.spec, move = r.phase === 'move' && !r.done, d = sp.rest ? sp.d : frD(sp.v), need = this.need(sp), X = sp.rest ? 190 : 320, W = 1220;   // 切八份时，最小的手机（667×375）上每一份也有 56 像素宽
       const pre = sp.rest ? Array.from({ length: sp.k }, (_, i) => i) : r.on, hint = r.reveal && move && r.d === d ? Array.from({ length: d }, (_, i) => i).filter((i) => !pre.includes(i) && !r.on.includes(i)).slice(0, need - r.on.length) : [];
       let s = ground(700);
       // 左边的牌子：要做出来的分数。提示的时候，该看的那个数圈出来（份数不对圈下面的，涂得不对圈上面的）
-      if (!sp.rest) s += fracCard(250, 440, sp.v, 1.25) + (r.reveal && move ? `<circle cx="250" cy="${r.d !== d ? 506 : 386}" r="62" fill="none" stroke="#FF6BB5" stroke-width="9" stroke-dasharray="14 10"/>` : '');
+      if (!sp.rest) s += fracCard(172, 440, sp.v, 1.2) + (r.reveal && move ? `<circle cx="172" cy="${r.d !== d ? 506 : 386}" r="62" fill="none" stroke="#FF6BB5" stroke-width="9" stroke-dasharray="14 10"/>` : '');
       s += strip(X, 350, W, 190, r.d, pre, { second: sp.rest ? r.on : null, hint, act: move ? 'cell' : null, hi: r.done });
       s += `<rect x="${X + W / 2 - 190}" y="580" width="380" height="70" rx="35" fill="#fff" fill-opacity=".9"/>` + txt(X + W / 2, 632, r.d === 1 ? t('cutOne') : t('cutParts', { n: r.d }), 46);   // 垫一块白底，四套皮肤上都看得清
       el.world.innerHTML = s;
@@ -1998,7 +1999,7 @@ const K = {
   },
   /* 花钱：自己带的钱摆在右边，点一点要付出去的，付得正好再按付钱；付好了说还剩多少 */
   spend: {
-    intro: () => [['spendSet']],
+    intro: (sp) => [[sp.tags ? 'pay2Set' : 'spendSet']],
     start(r) { r.gone = []; r.phase = 'move'; say(this.intro(r.spec)); this.ui(r); },
     sum: (r) => r.gone.reduce((x, k) => x + r.spec.mine[k], 0),
     ui(r) {
@@ -2017,7 +2018,7 @@ const K = {
       const sp = r.spec, { set, unit, mine } = sp, sum = this.sum(r), move = r.phase === 'move' && !r.done, even = sum === sp.price, showSum = !sp.blind || r.reveal || !move;
       // 左边是售货机：东西、价钱牌，小屏幕上是已经付了多少
       let s = station(470) + `<g><rect x="150" y="196" width="420" height="274" rx="44" fill="${T.frame}" opacity=".4" transform="translate(0 10)"/><rect x="150" y="186" width="420" height="284" rx="44" fill="url(#gcard)" stroke="${T.frame}" stroke-width="8"/><rect x="186" y="366" width="348" height="80" rx="26" fill="${T.dark}"/><rect x="196" y="374" width="328" height="64" rx="20" fill="${T.sign}" stroke="${even ? '#3CCB7F' : T.led}" stroke-width="${even ? 8 : 4}"/><text x="360" y="425" text-anchor="middle" font-family="${NUM}" font-size="${labSize(fmt(sum, unit), 52, 290)}" font-weight="800" fill="#fff">${showSum ? fmt(sum, unit) : '?'}</text></g>`
-        + good(sp.good, 226, 272, 0.78) + tag(438, 278, fmt(sp.price, unit), 0.78);
+        + shelf(sp, fmt(sp.price, unit));
       // 右边的台子上是付出去的钱（点一下拿回来）；下面一排是自己还拿着的钱（点一下付出去）
       s += `<rect x="640" y="206" width="850" height="250" rx="50" fill="#fff" fill-opacity=".34" stroke="${T.frame}" stroke-width="6" stroke-dasharray="20 16"/>`;
       r.gone.forEach((k, q) => { const x = 720 + (q % 6) * 138, y = 276 + Math.floor(q / 6) * 112; s += `<g class="${move ? 'tap' : ''} ${q === r.pop ? 'pop' : ''}"${move ? ` data-act="back" data-k="${k}"` : ' opacity=".6"'}>${money(set, mine[k], x, y, 0.8)}${move ? hit(x - 66, y - 54, 132, 108) : ''}</g>`; });
@@ -2067,12 +2068,18 @@ function draw() { if (P && P.r) K[P.r.spec.kind].draw(P.r); }
 /* ───────── 一站 ───────── */
 // 玩过、能拿来回头看的站
 const played = () => STATIONS.map((st, i) => ({ i, rec: recOf(i) })).filter((x) => x.rec && x.rec.total && STATIONS[x.i].quick && !STATIONS[x.i].big);
-// 这一站开头回头看哪一站：这一册里到了日子的先来；没有到日子的，就看以前一次答对最少的那一站
+// 这一站开头回头看哪一站：这一册里到了日子的先来；没有到日子的，就看以前一次答对最少的那一站。今天开头抽过的先不抽，一样少的随便挑一个
 function lookBack(i) { const due = RV.queue(played().filter((x) => BK[x.i] === BK[i] && x.i !== i), today()); return due.length ? due[0].i : weakest(i); }
 function weakest(i) {
-  let best = -1, low = 2;
-  for (let j = FIRST[i]; j < i; j++) { if (!STATIONS[j].quick || STATIONS[j].big) continue; const rec = recOf(j); if (!rec || !rec.total) continue; const acc = rec.first / rec.total; if (acc < low) { low = acc; best = j; } }   // 没玩过的站不拿来复习
-  return best < 0 ? (STATIONS[i].quick ? i : 0) : best;
+  const j = RV.warmUp(played().filter((x) => BK[x.i] === BK[i] && x.i < i), today());   // 没玩过的站不拿来复习
+  return j < 0 ? (STATIONS[i].quick ? i : 0) : j;
+}
+// 回头看的一题。有一半的时候，换成那一站里要动手的一题；第 17、19 站的题要连着看，不拆开
+const ONE_TAP = ['tunnel', 'fish', 'pad', 'ask', 'fact'];
+function warmSpec(src) {
+  const st = STATIONS[src], lvl = (recOf(src) && recOf(src).lvl) || 1;
+  const own = Math.random() < 0.5 ? Array.from({ length: st.rounds }, (_, ri) => st.gen(lvl, ri, false)).filter((sp) => !ONE_TAP.includes(sp.kind) && !sp.direct) : [];
+  return own.length ? own[R(0, own.length - 1)] : st.quick(lvl);
 }
 function startStation(i) {
   A.initAudio(); A.setMusic(S.music);
@@ -2115,7 +2122,7 @@ function nextRound() {
   let spec;
   let src = null;
   if (P.review) { src = P.list[P.ri]; spec = specAt(P.ri); }
-  else if (P.warm && P.ri === 0) { src = lookBack(P.i); spec = STATIONS[src].quick((recOf(src) && recOf(src).lvl) || 1); spec.warm = true; if (src === P.i) src = null; }
+  else if (P.warm && P.ri === 0) { src = lookBack(P.i); spec = warmSpec(src); spec.warm = true; if (src === P.i) src = null; else recOf(src).wd = today(); }
   else spec = specAt(P.ri);
   P.next = null;
   const now = performance.now();
@@ -2164,7 +2171,7 @@ function drawResult() {
         <p class="small dim">${t('resStars', { a: first, b: n })}</p></div></div>
     <div class="rmsg">${review ? '' : `<svg class="light" data-tip="${green ? 'green' : 'yellow'}" viewBox="0 0 64 104"><rect x="8" y="4" width="48" height="96" rx="24" fill="#232A7A"/>${lamp(30, '#FFC233', !green)}${lamp(74, '#3BE08F', green)}</svg>`}<p>${resText()}</p><button class="ic" id="r-say" data-tip="say" aria-label="${t('pSay')}">${$('#b-say').innerHTML}</button></div>
     <div class="row">${last ? '' : btn('next', goPic, t('next'))}${review && !left ? '' : btn('again', I_REDO, t(review ? 'revAgain' : 'again'))}${btn('home', I_HOME, t('back'))}</div></div>`;
-  if (!last) $('#r-next').onclick = () => startRide(i + 1);
+  if (!last) $('#r-next').onclick = () => goOn(i + 1);
   if (!review) $('#r-again').onclick = () => startStation(i); else if (left) $('#r-again').onclick = startReview;
   $('#r-home').onclick = goHome; $('#r-pet').onclick = openHouse;
   $('#r-say').onclick = () => { A.initAudio(); resSay(); };
@@ -2186,7 +2193,7 @@ function express() {
   setTimeout(() => { el.stage.classList.remove('express'); el.fx.innerHTML = ''; el.night.innerHTML = ''; }, 3400);
 }
 
-/* ───────── 站和站之间：六种小游戏轮着来，走过一轮再来就难一点 ───────── */
+/* ───────── 站和站之间：隔一站玩一局小游戏。六种打乱了轮着来，同一种再出来就难一点 ───────── */
 let ride = null, rideCtl = null;
 // 画面铺满窗口：设计稿是 1600×1000，贴着窗口的下边居中放；窗口更宽，两边多看到一截，窗口更高，上面多看到一截天。
 // view() 说的是窗口里现在看得见画面的哪一块（用画面里的坐标）
@@ -2202,9 +2209,15 @@ function pt(e) {
   return { x: v.x0 + lx / v.u, y: v.y0 + ly / v.u };
 }
 function stopRide() { if (rideCtl) { rideCtl.stop(); rideCtl = null; } ride = null; }
-function startRide(nextI, force) {
+function goOn(nextI) {
+  if (!S.ride) S.ride = RD.newBag(STATIONS.filter((_, i) => recOf(i) && recOf(i).total).length);
+  const got = RD.nextRide(S.ride, shuffle); save();
+  if (got) startRide(nextI, got.kind, got.lvl); else startStation(nextI);
+}
+// force、round 不写（检查脚本用），就照站号算是哪一种、第几轮
+function startRide(nextI, force, round) {
   stopRide();
-  const kind = force || RD.ORDER[(nextI - 1) % RD.ORDER.length], lvl = 1 + Math.floor((nextI - 1) / RD.ORDER.length);
+  const kind = force || RD.ORDER[(nextI - 1) % RD.ORDER.length], lvl = round || 1 + Math.floor((nextI - 1) / RD.ORDER.length);
   if (kind === 'stars') return starRide(nextI, lvl);
   tok++; const my = tok; el.world.classList.remove('depart', 'arrive'); show('ride'); setBg(true); P = null; refreshTop(); el.dots.innerHTML = ''; el.steam.style.visibility = 'hidden'; el.fx.innerHTML = '';
   // 第二轮起、第七轮起各多一个小花样，开头多说一句
