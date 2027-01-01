@@ -502,8 +502,7 @@ test('同一种玩法，一站不超过一半', () => {
 });
 
 test('连着玩 12 分钟，同一种玩法不超过 10 道', () => {
-  const skip = { len: 1, clock: 9 };   // 量长度（第一段）、认钟表（第九段）能动手的玩法少，先放着
-  for (let i = 0; i < STATIONS.length; i++) for (const lvl of [2, 3]) { const s = session(i, lvl); if (!s) continue; for (const [k, n] of Object.entries(s.kinds)) assert.ok(n <= 10.5 || skip[k] === STATIONS[i].unit, `从 ${STATIONS[i].id} 起玩 12 分钟（第 ${lvl} 档），${Math.round(s.n)} 题里有 ${n.toFixed(1)} 题是 ${k}`); }
+  for (let i = 0; i < STATIONS.length; i++) for (const lvl of [1, 2, 3]) { const s = session(i, lvl); if (!s) continue; for (const [k, n] of Object.entries(s.kinds)) assert.ok(n <= 10.5, `从 ${STATIONS[i].id} 起玩 12 分钟（第 ${lvl} 档），${Math.round(s.n)} 题里有 ${n.toFixed(1)} 题是 ${k}`); }
 });
 
 test('不连着三站都用隧道或者点星星收尾', () => {

@@ -1282,8 +1282,8 @@ export const STATIONS = [
   // 第 10 章：长度。这八站是后来补在最前面的
   { id: '1B10-1', unit: 1, rounds: 6, gen: seqOf([lenPick, lenOrder, lenGap, lenPick, lenOrder, lenGap]), quick: lenPick },
   { id: '1B10-2', unit: 1, rounds: 6, gen: seqOf([rope, lenGap, rope, lenOrder, rope, () => lenPick(3)]), quick: rope },
-  { id: '1B10-3', unit: 1, rounds: 6, gen: seqOf([unitsS, (l) => tunnel(barQ(l)), unitsS, lenOrder, barDiff, unitsS]), quick: (l) => tunnel(barQ(l)) },
-  { id: '1B10-4', unit: 1, rounds: 10, big: true, gen: seqOf([lenPick, (l) => tunnel(barQ(l)), rope, lenOrder, unitsS, lenGap, unitsS, rope, barDiff, (l) => fp(barQ(l), l)]) },
+  { id: '1B10-3', unit: 1, rounds: 6, gen: seqOf([unitsS, (l) => tunnel(barQ(l)), unitsS, rope, barDiff, unitsS]), quick: (l) => tunnel(barQ(l)) },
+  { id: '1B10-4', unit: 1, rounds: 10, big: true, gen: seqOf([lenOrder, (l) => tunnel(barQ(l)), rope, unitsS, rope, unitsS, rope, unitsS, barDiff, (l) => fp(barQ(l), l)]) },
   // 第 11 章：比多少、看图表
   { id: '1B11-1', unit: 2, rounds: 6, gen: seqOf([matchS, barDiff, matchS, (l) => tunnel(model('more')(l)), lenOrder, matchQ]), quick: (l) => tunnel(model('more')(l)) },
   { id: '1B11-2', unit: 2, rounds: 6, gen: seqOf([fillS, barDiff, fillS, lenGap, fillQ, (l) => fp(model('mix')(l), l)]), quick: (l) => fish(model('few')(l)) },
@@ -1311,11 +1311,11 @@ export const STATIONS = [
   // 第 15 章：一半和四分之一
   { id: '1B15-1', unit: 6, rounds: 6, gen: seqOf([(l) => paintS(2, l, true), (l) => cutPick(2, l), (l) => paintS(2, l), (l) => shadePick(2, l), (l) => cutPick(2, l), () => joinS(2)]), quick: (l) => cutPick(2, l) },
   { id: '1B15-2', unit: 6, rounds: 6, gen: seqOf([(l) => paintS(4, l, true), (l) => cutPick(4, l), (l) => paintS(4, l), (l) => shadePick(4, l), shareS, () => joinS(4)]), quick: (l) => cutPick(4, l) },
-  { id: '1B15-3', unit: 6, rounds: 10, big: true, gen: seqOf([(l) => cutPick(2, l), (l) => shadePick(2, l), (l) => paintS(4, l), (l) => cutPick(4, l), (l) => tunnel(eqQ(l)), (l) => shadePick(4, l), (l) => shareS(l, 'ask'), (l) => paintS(2, Math.max(l, 3)), () => joinS(4), (l) => cutPick(4, l)]) },
+  { id: '1B15-3', unit: 6, rounds: 10, big: true, gen: seqOf([(l) => cutPick(2, l), (l) => shadePick(2, l), (l) => paintS(4, l), (l) => cutPick(4, l), (l) => tunnel(eqQ(l)), (l) => shadePick(4, l), (l) => shareS(l, 'ask'), (l) => paintS(2, Math.max(l, 3)), () => joinS(4), (l) => paintS(4, l)]) },
   // 第 16 章：100 以内的数
   { id: '1B16-1', unit: 7, rounds: 6, gen: seqOf([bldT, (l) => fix100(l, 'tens'), hopT, (l) => fish(qFindT(l)), bldT, (l) => fix100(l, 'tens')]), quick: (l) => fix100(l, 'tens') },
   { id: '1B16-2', unit: 7, rounds: 6, gen: seqOf([bld100, ticketT, bld100, (l) => fp(qTens100(l), l), bld100, ticketT]), quick: (l) => fish(qTens100(l)) },
-  { id: '1B16-3', unit: 7, rounds: 6, gen: seqOf([chartQ, (l) => fix100(l, 'ones'), chartQ, (l) => fix100(l, 'skip'), chartQ, (l) => fix100(l, l > 1 ? 'skip' : 'ones')]), quick: chartQ },
+  { id: '1B16-3', unit: 7, rounds: 6, gen: seqOf([chartQ, (l) => fix100(l, 'ones'), chartQ, hopT, chartQ, (l) => fix100(l, l > 1 ? 'skip' : 'ones')]), quick: chartQ },
   { id: '1B16-4', unit: 7, rounds: 6, gen: seqOf([cmp100, order100, cmp100, (l) => fish(qBig100(l)), order100, cmp100]), quick: cmp100 },
   { id: '1B16-5', unit: 7, rounds: 10, big: true, gen: seqOf([(l) => fix100(l, 'tens'), ticketT, chartQ, order100, (l) => fp(qTens100(l), l), (l) => fix100(l, 'skip'), cmp100, hopT, (l) => fish(qBig100(l)), chartQ]) },
   // 第 17 章：100 以内的加和减
@@ -1330,10 +1330,10 @@ export const STATIONS = [
   { id: '1B17-9', unit: 8, rounds: 6, gen: seqOf([adj(P.subTwo), adj(P.subTwo), ticketC('mix'), (l) => fish(calc(P.subTwo)(l)), adj(P.subTwo), off100(P.subCross)]), quick: (l) => fish(calc(P.subTwo)(l)) },
   { id: '1B17-10', unit: 8, rounds: 10, big: true, gen: seqOf([brd100, (l) => fp(calc(P.subOnes)(l), l), ticketC('mix'), hopT, off100(P.subFromTens), adj(P.addTwo), ticketG(P.addCross, '+'), off100(P.subCross), (l) => tunnel(calc(P.subTens)(l)), adj(P.subTwo)]) },
   // 第 18 章：认钟表
-  { id: '1B18-1', unit: 9, rounds: 6, gen: seqOf([clkSet('hour'), clkPick('hour'), clkSet('hour'), ticketC('mix'), clkSet('hour'), clkTun('hour')]), quick: clkTun('hour') },
-  { id: '1B18-2', unit: 9, rounds: 6, gen: seqOf([clkSet('half'), clkTun('half'), clkSet('half'), adj(P.addTwo), clkSet('half'), clkPick('half')]), quick: clkFish('half') },
-  { id: '1B18-3', unit: 9, rounds: 6, gen: seqOf([clkSet('five'), clkFish('five'), clkSet('five'), clkPick('five'), off100(P.subCross), clkSet('five')]), quick: clkTun('five') },
-  { id: '1B18-4', unit: 9, rounds: 10, big: true, gen: seqOf([clkTun('hour'), clkSet('half'), adj(P.subTwo), clkPick('five'), clkSet('five'), ticketC('mix'), clkFish('half'), clkSet('hour'), brdFill100, clkSet('mix')]) },
+  { id: '1B18-1', unit: 9, rounds: 6, gen: seqOf([clkSet('hour'), clkPick('hour'), clkSet('hour'), ticketC('mix'), order100, clkTun('hour')]), quick: clkTun('hour') },
+  { id: '1B18-2', unit: 9, rounds: 6, gen: seqOf([clkSet('half'), clkTun('half'), clkSet('half'), adj(P.addTwo), (l) => paintS(2, l), clkPick('half')]), quick: clkFish('half') },
+  { id: '1B18-3', unit: 9, rounds: 6, gen: seqOf([clkSet('five'), clkFish('five'), eqS, clkPick('five'), off100(P.subCross), clkSet('five')]), quick: clkTun('five') },
+  { id: '1B18-4', unit: 9, rounds: 10, big: true, gen: seqOf([clkTun('hour'), clkSet('half'), adj(P.subTwo), clkPick('five'), clkSet('five'), ticketC('mix'), clkFish('half'), hopT, brdFill100, clkSet('mix')]) },
   // 第 19 章：认钱。中文用人民币，英文用美元
   { id: '1B19-1', unit: 10, rounds: 6, gen: seqOf([coinPick, pay('coin'), clkSet('five'), pay('coin'), mTun(moneyQ('coin')), pay('coin')]), quick: coinVal('tunnel') },
   { id: '1B19-2', unit: 10, rounds: 6, gen: seqOf([pay('count'), mTun(moneyQ('count')), pileS('count'), clkSet('half'), pay('count'), mFp(moneyQ('count'))]), quick: mTun(moneyQ('count')) },
