@@ -7,7 +7,7 @@ import { STATIONS, V1_IDS, HEAR, numWord, setCur, fmt, breakup, SENSE, cardEq, f
 import { SH2, stOf, cvOf, nameOf, baseOf, ROLLS } from '../site/js/geo.js';
 
 const value = (label) => label.split(' ').reduce((acc, tok, i, all) => (i % 2 ? acc : acc + (i && all[i - 1] !== '+' ? -1 : 1) * +tok), 0);
-const KINDS = new Set(['gr2', 'sides', 'shp', 'nxt', 'count', 'build', 'hop', 'compare', 'board', 'alight', 'fact', 'three', 'ask', 'tunnel', 'fish', 'pad', 'fix', 'order', 'ticket', 'pair', 'eq', 'share', 'grp', 'figs', 'paint', 'join', 'adj', 'chart', 'clock', 'pay', 'len', 'rope', 'units', 'match', 'graph', 'ruler', 'sense', 'scale', 'bal', 'heavy', 'dial', 'split', 'cmp3', 'zoom', 'bond', 'bar', 'fam', 'arr', 'sent', 'col', 'colfix', 'regroup', 'near', 'sym', 'purses', 'spend', 'cutbar', 'fpick', 'hook', 'mend', 'span', 'tank', 'pour']);
+const KINDS = new Set(['parts', 'make', 'nth', 'gr2', 'sides', 'shp', 'nxt', 'count', 'build', 'hop', 'compare', 'board', 'alight', 'fact', 'three', 'ask', 'tunnel', 'fish', 'pad', 'fix', 'order', 'ticket', 'pair', 'eq', 'share', 'grp', 'figs', 'paint', 'join', 'adj', 'chart', 'clock', 'pay', 'len', 'rope', 'units', 'match', 'graph', 'ruler', 'sense', 'scale', 'bal', 'heavy', 'dial', 'split', 'cmp3', 'zoom', 'bond', 'bar', 'fam', 'arr', 'sent', 'col', 'colfix', 'regroup', 'near', 'sym', 'purses', 'spend', 'cutbar', 'fpick', 'hook', 'mend', 'span', 'tank', 'pour']);
 
 // 从这些牌子里挑 m 块，加起来正好是 n，有几种挑法
 const ways = (c, m, n) => (m === 0 ? +(n === 0) : c.reduce((a, v, i) => a + ways(c.slice(i + 1), m - 1, n - v), 0));
@@ -23,10 +23,14 @@ function check(sp, where, hi = 40, carry = false) {
   if (sp.kind === 'fact') assert.equal(sp.ans, sp.op === '+' ? sp.a + sp.b : sp.a - sp.b, where);
   if (sp.kind === 'board') assert.equal(sp.ans, sp.a + sp.b, where);
   if (sp.kind === 'alight') { assert.equal(sp.ans, sp.a - sp.b, where); assert.ok(sp.b >= 1 && sp.b <= sp.a, where); }
-  if (sp.kind === 'three') assert.equal(sp.ans, sp.g[0] + sp.g[1] + sp.g[2], where);
+  if (sp.kind === 'three') { assert.ok(sp.g.length === 2 || sp.g.length === 3, where); assert.equal(sp.ans, sp.g.reduce((x, y) => x + y, 0), where); }
   if (sp.kind === 'build') assert.ok(sp.n >= 10 && sp.n <= hi, where);
-  if (sp.kind === 'hop' && sp.far) { assert.ok(sp.b === 100 && sp.max === 100 && sp.a >= 10 && sp.a < 100, where); assert.equal(sp.ans, 100 - sp.a, where); assert.ok(sp.opts.includes(sp.ans) && !sp.opts.includes(sp.a), `${where}: 选项 ${sp.opts}`); assert.equal(sp.show, `${sp.a} + ? = 100`, where); }
-  if (sp.kind === 'hop' && !sp.far) { assert.ok(sp.b > sp.a && sp.b <= hi, where); assert.ok(sp.a <= 40, `${where}: 数轴上出发的站太靠后`); if (sp.tensOnly) assert.equal((sp.b - sp.a) % 10, 0, where); }
+  if (sp.kind === 'hop' && sp.far) { assert.ok((sp.b === 100 && sp.max === 100 && sp.a >= 10 && sp.a < 100) || (sp.b === 10 && sp.max === 10 && sp.onesOnly && sp.a >= 1 && sp.a < 10), where); assert.equal(sp.ans, sp.b - sp.a, where); assert.ok(sp.opts.includes(sp.ans) && (sp.b === 10 || !sp.opts.includes(sp.a)), `${where}: 选项 ${sp.opts}`); assert.equal(sp.show, `${sp.a} + ? = ${sp.b}`, where); }
+  // 接着数、往回数：从 a 号站开 k 站，停在 b 号站，都在 0 到 10 的线路上
+  if (sp.kind === 'hop' && sp.steps) { assert.ok((sp.max === 10 || sp.max === 20) && sp.onesOnly && sp.k >= 1 && sp.k <= 6 && sp.a >= 0 && sp.a <= sp.max && sp.b >= 0 && sp.b <= sp.max, where); assert.equal(sp.b, sp.op === '+' ? sp.a + sp.k : sp.a - sp.k, where); assert.equal(sp.ans, sp.b, where); }
+  // 数的分与合：n 位分坐两车，红车 a 位，蓝车就是 n − a 位；两车都有人
+  if (sp.kind === 'parts') { assert.ok(sp.n >= 5 && sp.n <= 10 && sp.a >= 1 && sp.a < sp.n, where); assert.equal(sp.ans, sp.n - sp.a, where); assert.ok(sp.opts.every((v) => v >= 0 && v <= 10), `${where}: 选项 ${sp.opts}`); }
+  if (sp.kind === 'hop' && !sp.far && !sp.steps) { assert.ok(sp.b > sp.a && sp.b <= hi, where); assert.ok(sp.a <= 40, `${where}: 数轴上出发的站太靠后`); if (sp.tensOnly) assert.equal((sp.b - sp.a) % 10, 0, where); }
   if (sp.kind === 'compare') assert.notEqual(sp.x, sp.y, where);
   if (sp.kind === 'fix') { assert.equal(sp.seq[sp.gap], sp.ans, where); for (const v of sp.seq) if (v !== sp.ans) assert.ok(!sp.opts.includes(v), `${where}: 选项里有画面上已经有的数`); }
   if (sp.kind === 'order') assert.equal(new Set(sp.nums).size, sp.nums.length, `${where}: 要排的数有重复`);
@@ -187,7 +191,7 @@ function check(sp, where, hi = 40, carry = false) {
   }
   if (sp.story && sp.kind === 'bar') {
     // 带着一件事的题：20 以内，要用到十；故事里的数就是算式里的两个数；挑图的时候另一张图算出来不是这个答案
-    assert.ok(sp.x <= 18 && sp.y >= 2 && sp.ans >= 2 && sp.ans <= 18, `${where}: ${sp.show} 出了范围`);
+    assert.ok(hi <= 10 ? sp.x <= 10 && sp.y >= 1 && sp.ans >= 1 && sp.ans <= 10 && !sp.models : sp.x <= 18 && sp.y >= 2 && sp.ans >= 2 && sp.ans <= 18, `${where}: ${sp.show} 出了范围`);   // 一年级上册的小故事：10 以内，不挑线段图
     assert.deepEqual(sp.story.map(([, v]) => v && v.n).filter((v) => v != null).sort(), [sp.x, sp.y].sort(), `${where}: 故事里的数和算式 ${sp.show} 对不上`);
     assert.ok(sp.story.length >= 3 && sp.story.length <= 4 && /^q/.test(sp.story[sp.story.length - 1][0]), `${where}: 故事要三四句，最后一句是问句`);
     if (sp.models) {
@@ -256,8 +260,8 @@ test('拆数：下面的牌子只有一种凑法', () => {
   for (let k = 0; k < 12000; k++) for (const lvl of [1, 2, 3]) { const sp = st.gen(lvl, 0, false); assert.equal(sp.kind, 'split'); check(sp, `拆数 第 ${lvl} 档`, 999); }
 });
 
-test('一共一百四十三站，每站六题，大站十题', () => {
-  assert.equal(STATIONS.length, 143);
+test('一共一百九十四站，每站六题，大站十题', () => {
+  assert.equal(STATIONS.length, 194);
   for (const st of STATIONS) assert.equal(st.rounds, st.big ? 10 : 6);
 });
 
@@ -285,14 +289,16 @@ test('答错两题降了档，原来先动手的题不会变成直接选答案',
   assert.ok(n >= 18, `先动手的题只找到 ${n} 处`);
 });
 
+// 一站在课本的哪一册哪一章：'1B16-3' 是 1516，'2A1-1' 是 2001。前面加了一册，站的位置会变，章不会变
+const chap = (st) => { const m = st.id.match(/^(\d)([AB])(\d+)-/); return +m[1] * 1000 + (m[2] === 'B' ? 500 : 0) + +m[3]; };
 STATIONS.forEach((st, si) => {
   test(`第 ${si + 1} 站：三档难度出的题都对`, () => {
     // 认钱的几站，中文出人民币，英文出美元，两种都查
-    for (const cur of si >= 47 ? ['zh', 'en'] : ['zh']) for (let rep = 0; rep < 400; rep++) for (const lvl of [1, 2, 3]) for (const scaf of [false, true]) {
+    for (const cur of chap(st) >= 1519 ? ['zh', 'en'] : ['zh']) for (let rep = 0; rep < 400; rep++) for (const lvl of [1, 2, 3]) for (const scaf of [false, true]) {
       setCur(cur);
-      const ri = rep % st.rounds, where = `第 ${si + 1} 站 第 ${lvl} 档 第 ${ri + 1} 题${cur === 'en' ? '（美元）' : ''}`, hi = st.unit >= 20 ? 1200 : si >= 52 ? 999 : si >= 28 ? 100 : 40;
-      check(st.gen(lvl, ri, scaf), where, hi, st.unit >= 13);
-      if (st.quick) check(st.quick(lvl), where + '（热身）', hi, st.unit >= 13);
+      const ri = rep % st.rounds, where = `第 ${si + 1} 站 第 ${lvl} 档 第 ${ri + 1} 题${cur === 'en' ? '（美元）' : ''}`, hi = st.unit >= 29 ? 1200 : chap(st) >= 2001 ? 999 : chap(st) >= 1516 ? 100 : chap(st) < 1005 ? 10 : chap(st) < 1010 ? 20 : 40;
+      check(st.gen(lvl, ri, scaf), where, hi, st.unit >= 22);
+      if (st.quick) check(st.quick(lvl), where + '（热身）', hi, st.unit >= 22);
     }
   });
 });
@@ -361,7 +367,7 @@ test('第 3 章：每一站的进位、退位和站名对得上', () => {
 
 test('第 4、5 章：尺子、估一估、秤、天平出的题都对，答案只有一个', () => {
   const perms = [[1, 2, 3], [1, 3, 2], [2, 1, 3], [2, 3, 1], [3, 1, 2], [3, 2, 1]], seen = new Set();
-  for (const st of STATIONS.filter((x) => x.unit === 14 || x.unit === 15)) for (let rep = 0; rep < 3000; rep++) for (const lvl of [1, 2, 3]) {
+  for (const st of STATIONS.filter((x) => x.unit === 23 || x.unit === 24)) for (let rep = 0; rep < 3000; rep++) for (const lvl of [1, 2, 3]) {
     const sp = st.gen(lvl, rep % st.rounds, false), where = `${st.id} 第 ${lvl} 档 ${sp.kind} ${sp.show}`, p = sp.pic; seen.add(sp.kind + (p ? ':' + p.t : ''));
     if (typeof sp.ans === 'number') assert.equal(!!sp.big, sp.ans > 109, `${where}: 大过 109 的答案才不念出来`);
     if (sp.kind === 'ruler') { assert.ok(sp.off !== 0 && sp.off >= -4 && sp.off <= 3, `${where}: 尺子一开始要歪着，也要挪得回来`); assert.ok(sp.len >= 1 && sp.len <= 13 && sp.ans === sp.len, where); }
@@ -420,7 +426,7 @@ test('二年级下册：一站里选隧道、点星星、按数字加起来不�
 test('认钱、分数、时间、容量、图表、图形：选一个答案就完的题，一站不超过一半', () => {
   // 图表里不动手、直接看图回答的，图形里拼圆、找摆错的那一个、只空着一个的，也都算选一个就完
   const one = (sp) => ['tunnel', 'ask', 'fish', 'sense', 'join'].includes(sp.kind) || (sp.kind === 'gr2' && sp.direct) || (sp.kind === 'nxt' && (sp.mode === 'spot' || sp.row.length - sp.shown === 1));
-  for (const st of STATIONS.filter((x) => x.unit >= 20 && x.unit <= 25)) for (const lvl of [1, 2, 3]) {
+  for (const st of STATIONS.filter((x) => x.unit >= 29 && x.unit <= 34)) for (const lvl of [1, 2, 3]) {
     const n = Array.from({ length: st.rounds }, (_, ri) => st.gen(lvl, ri, false)).filter(one).length;
     assert.ok(n <= st.rounds / 2, `${st.id} 第 ${lvl} 档有 ${n} 题`);
   }
@@ -429,7 +435,7 @@ test('认钱、分数、时间、容量、图表、图形：选一个答案就�
 // 认钱：中文数的是角，英文数的是美分
 test('二年级下册第 10 章：钱数对得上，要付的钱用台子上的钱付得出来，选项写出来没有重样的', () => {
   const sum = (a) => a.reduce((x, y) => x + y, 0);
-  for (const cur of ['zh', 'en']) for (const st of STATIONS.filter((x) => x.unit === 20)) for (let rep = 0; rep < 300; rep++) for (const lvl of [1, 2, 3]) for (let ri = 0; ri < st.rounds; ri++) {
+  for (const cur of ['zh', 'en']) for (const st of STATIONS.filter((x) => x.unit === 29)) for (let rep = 0; rep < 300; rep++) for (const lvl of [1, 2, 3]) for (let ri = 0; ri < st.rounds; ri++) {
     setCur(cur); const sp = st.gen(lvl, ri, false), where = `${st.id} ${cur} 第 ${lvl} 档 第 ${ri + 1} 题 ${sp.show}`, u = cur === 'zh' ? 'yj' : 'dc';
     if (sp.unit) assert.equal(sp.unit, u, `${where}: 钱的种类不对`);
     if (sp.opts && sp.unit) assert.equal(new Set(sp.opts.map((v) => fmt(v, sp.unit))).size, sp.opts.length, `${where}: 选项写出来有重样的`);
@@ -469,7 +475,7 @@ test('二年级下册第 10 章：钱数对得上，要付的钱用台子上的�
 
 test('二年级下册第 11 章：分数都是真分数，对的只有一个，和它一样大的不放在选项里', () => {
   const N = (v) => Math.floor(v / 100), D = (v) => v % 100, FD = [2, 3, 4, 5, 6, 8, 10, 12], okF = (v, where) => assert.ok(FD.includes(D(v)) && N(v) >= 1 && N(v) < D(v), `${where}: ${N(v)}/${D(v)} 不是这一章的分数`);
-  for (const st of STATIONS.filter((x) => x.unit === 21)) for (let rep = 0; rep < 400; rep++) for (const lvl of [1, 2, 3]) for (let ri = 0; ri < st.rounds; ri++) {
+  for (const st of STATIONS.filter((x) => x.unit === 30)) for (let rep = 0; rep < 400; rep++) for (const lvl of [1, 2, 3]) for (let ri = 0; ri < st.rounds; ri++) {
     const sp = st.gen(lvl, ri, false), where = `${st.id} 第 ${lvl} 档 第 ${ri + 1} 题 ${sp.show}`;
     if (sp.frac && sp.opts) { okF(sp.ans, where); assert.equal(sp.opts.length, 3, where); assert.ok(sp.opts.includes(sp.ans), where); for (const v of sp.opts) { okF(v, where); if (v !== sp.ans) assert.notEqual(N(v) * D(sp.ans), N(sp.ans) * D(v), `${where}: 选项 ${N(v)}/${D(v)} 和答案一样大`); } }
     if (sp.kind === 'ask' && sp.scene.type === 'frac') { okF(sp.scene.v, where); assert.equal(new Set(sp.scene.on).size, N(sp.scene.v), where); assert.equal(sp.ans, sp.prompt[0] === 'fracRest' ? (D(sp.scene.v) - N(sp.scene.v)) * 100 + D(sp.scene.v) : sp.scene.v, where); }
@@ -521,7 +527,7 @@ test('到了第三档，第一题是几组一样多、平分、分组、排队�
 // 时间：钟面上的时间是从 0 点起过了多少分钟（1:00 到 12:55）；带上午下午的是一天里的第几分钟
 test('二年级下册第 12、13 章：时间和容量的题都对，答案只有一个，按得出来', () => {
   const t12 = (m) => ((m - 60 + 7200) % 720) + 60, seen = new Set(), taps = (n, adds) => { let k = 0; for (const d of adds) { k += Math.floor(n / d); n %= d; } return n ? Infinity : k; };
-  for (const cur of ['zh', 'en']) for (const st of STATIONS.filter((x) => x.unit === 22 || x.unit === 23)) for (let rep = 0; rep < 200; rep++) for (const lvl of [1, 2, 3]) for (let ri = 0; ri < st.rounds; ri++) {
+  for (const cur of ['zh', 'en']) for (const st of STATIONS.filter((x) => x.unit === 31 || x.unit === 32)) for (let rep = 0; rep < 200; rep++) for (const lvl of [1, 2, 3]) for (let ri = 0; ri < st.rounds; ri++) {
     setCur(cur); const sp = st.gen(lvl, ri, false), pic = sp.pic || (sp.scene && sp.scene.pic), where = `${st.id} ${cur} 第 ${lvl} 档 第 ${ri + 1} 题 ${sp.show}`;
     seen.add(sp.kind + (pic ? ':' + pic.t : '') + (sp.mode ? ':' + sp.mode : ''));
     if (sp.opts) { assert.equal(new Set(sp.opts).size, sp.opts.length, `${where}: 选项有重样的`); assert.ok(sp.opts.includes(sp.ans), `${where}: 选项里没有答案`); assert.ok(sp.opts.length >= 3, where); }
@@ -578,7 +584,7 @@ test('二年级下册第 12、13 章：时间和容量的题都对，答案只�
 test('二年级下册第 14、15 章：图表和图形的题都对，答案只有一个，点得出来', () => {
   const sum = (a) => a.reduce((x, y) => x + y, 0), seen = new Set(), look = (e) => [e.sh, e.ci, e.z || 1, e.rot || 0].join('|');
   const RULE = { straight: (k) => !cvOf(k), curved: (k) => cvOf(k) > 0, tri: (k) => nameOf(k) === 'tri', quad: (k) => nameOf(k) === 'quad', pent: (k) => nameOf(k) === 'pent', hex: (k) => nameOf(k) === 'hex', semi: (k) => k === 'semi', quart: (k) => k === 'quart' };
-  for (const cur of ['zh', 'en']) for (const st of STATIONS.filter((x) => x.unit === 24 || x.unit === 25)) for (let rep = 0; rep < 200; rep++) for (const lvl of [1, 2, 3]) for (let ri = 0; ri < st.rounds; ri++) {
+  for (const cur of ['zh', 'en']) for (const st of STATIONS.filter((x) => x.unit === 33 || x.unit === 34)) for (let rep = 0; rep < 200; rep++) for (const lvl of [1, 2, 3]) for (let ri = 0; ri < st.rounds; ri++) {
     setCur(cur); const sp = st.gen(lvl, ri, false), pic = sp.pic || (sp.scene && sp.scene.pic), where = `${st.id} ${cur} 第 ${lvl} 档 第 ${ri + 1} 题 ${sp.show}`;
     seen.add(sp.kind + (pic ? ':' + pic.t : '') + (sp.mode ? ':' + sp.mode : '') + (sp.kind === 'gr2' ? ':' + sp.style + (sp.build ? ':build' : sp.fix ? ':fix' : '') : '') + (sp.rule ? ':' + sp.rule : ''));
     if (sp.opts) { assert.equal(new Set(sp.opts).size, sp.opts.length, `${where}: 选项有重样的`); assert.ok(sp.opts.includes(sp.ans), `${where}: 选项里没有答案`); assert.ok(sp.opts.length >= 3, where); assert.ok(sp.opts.every((v) => Number.isInteger(v) && v >= 0), `${where}: 选项 ${sp.opts}`); }
@@ -639,4 +645,67 @@ test('二年级下册第 14、15 章：图表和图形的题都对，答案只�
     } else assert.fail(`${where}: 没查到的题型 ${sp.kind}`);
   }
   for (const k of ['gr2:pic:build', 'gr2:pic:fix', 'gr2:pic', 'gr2:bar:build', 'gr2:bar:fix', 'gr2:bar', 'tunnel:gr2', 'fish:gr2', 'sides:st', 'sides:all', 'sides:co', 'tunnel:sh', 'fish:sh', 'ask:sh', 'shp:straight', 'shp:curved', 'shp:tri', 'shp:quad', 'shp:pent', 'shp:hex', 'shp:semi', 'shp:quart', 'shp:roll', 'shp:flat', 'shp:like', 'tunnel:shs', 'join', 'nxt:fill', 'nxt:spot', 'ask:so', 'fish:sos', 'eq', 'grp', 'bar', 'fam', 'fix', 'hook', 'hop']) assert.ok([...seen].some((x) => x === k || x.startsWith(k + ':')), `没出过 ${k}（出过的：${[...seen].join(' ')}）`);
+});
+
+test('一年级上册第 1 到 4 章：数都在 10 以内，每一章有自己的动手动作', () => {
+  // 每一章能用的玩法：前面几章的都能用，后面的不能提前用
+  const OK = [['count', 'ask', 'fix', 'fish', 'order', 'compare', 'hop'], ['parts', 'pair'], ['three', 'board', 'fact', 'ticket', 'tunnel', 'pad'], ['alight', 'fam', 'bar']];
+  const in10 = (v) => Number.isInteger(v) && v >= 0 && v <= 10, seen = new Set();
+  for (const st of STATIONS.filter((x) => chap(x) < 1005)) {
+    const ch = chap(st) - 1000, ok = new Set(OK.slice(0, ch).flat()), own = new Set();
+    for (let rep = 0; rep < 300; rep++) for (const lvl of [1, 2, 3]) for (let ri = 0; ri < st.rounds; ri++) {
+      const sp = st.gen(lvl, ri, false), where = `${st.id} 第 ${lvl} 档 第 ${ri + 1} 题`;
+      assert.ok(ok.has(sp.kind), `${where}: 第 ${ch} 章还不能用 ${sp.kind}`);
+      const nums = [sp.ans, sp.n, sp.a, sp.b, sp.x, sp.y, sp.sum, ...(sp.opts || []), ...(sp.nums || []), ...(sp.seq || []), ...(sp.g || []), ...(sp.tix || []).flatMap((t) => t.label.match(/\d+/g).map(Number)), ...(sp.card ? sp.card.match(/\d+/g).map(Number) : [])].filter((v) => v != null);
+      assert.ok(nums.every(in10), `${where}: ${sp.kind} ${sp.show} 里有 10 以外的数 ${nums}`);
+      if (sp.kind === 'count') assert.ok(sp.loose && sp.n >= 1, `${where}: 这一册数乘客是一位一位上车`);
+      if (sp.kind === 'board') assert.ok(sp.a >= 1 && sp.b >= 1 && sp.a + sp.b <= 10 && !sp.fillAsk, where);
+      if (sp.kind === 'hop') assert.ok(sp.max === 10 && sp.onesOnly && !sp.direct, `${where}: 这一册的线路是 0 到 10，一站一站开`);
+      if (sp.kind === 'bar') assert.ok(sp.story && !sp.models, `${where}: 这一册的小故事不挑线段图`);
+      if (sp.kind === 'pair') assert.ok(sp.nums.length >= 4 && sp.nums.length % 2 === 0 && sp.sum >= 6, where);
+      if (sp.kind === 'ticket') for (const x of sp.tix) { const [p, q] = x.label.match(/\d+/g).map(Number), v = x.label.includes('+') ? p + q : p - q; assert.equal(x.ok, v === sp.n, `${where}: 票 ${x.label} 和 ${sp.n} 号站`); }
+      if (sp.ans === 0 || sp.n === 0 || sp.x === 0 || sp.y === 0 || sp.b === 0 || (sp.seq || []).includes(0)) seen.add(st.id + ':0');
+      // 这一章自己的动手动作
+      if (ch === 1 && ['count', 'order'].includes(sp.kind)) own.add(ri);
+      if (ch === 2 && sp.kind === 'parts') own.add(ri);
+      if (ch === 3 && (['three', 'board'].includes(sp.kind) || (sp.kind === 'hop' && sp.steps && sp.op === '+'))) own.add(ri);
+      if (ch === 4 && (['alight', 'fam'].includes(sp.kind) || (sp.kind === 'hop' && sp.steps && sp.op === '-'))) own.add(ri);
+    }
+    assert.ok(own.size >= 2, `${st.id}: 这一章自己的动手动作只有 ${own.size} 题`);
+  }
+  for (const id of ['1A1-2', '1A3-3', '1A4-4']) assert.ok(seen.has(id + ':0'), `${id} 要出到 0`);
+});
+
+test('一年级上册第 5 到 9 章：数都在 20 以内，每一章有自己的动手动作', () => {
+  const OK = [['count', 'build', 'fix', 'fish', 'order', 'compare', 'hop', 'fact', 'ticket', 'board', 'alight', 'tunnel', 'pad', 'ask', 'parts', 'pair', 'three'], ['bond'], ['bar'], ['shp', 'sides', 'make'], ['nth']];
+  const in20 = (v) => Number.isInteger(v) && v >= 0 && v <= 20;
+  for (const st of STATIONS.filter((x) => chap(x) >= 1005 && chap(x) < 1010)) {
+    const ch = chap(st) - 1000, ok = new Set(OK.slice(0, ch - 4).flat()), own = new Set();
+    for (let rep = 0; rep < 300; rep++) for (const lvl of [1, 2, 3]) for (let ri = 0; ri < st.rounds; ri++) {
+      const sp = st.gen(lvl, ri, false), where = `${st.id} 第 ${lvl} 档 第 ${ri + 1} 题`;
+      assert.ok(ok.has(sp.kind), `${where}: 第 ${ch} 章还不能用 ${sp.kind}`);
+      const nums = [sp.ans, sp.n, sp.a, sp.b, sp.x, sp.y, sp.sum, ...(sp.kind === 'shp' || sp.kind === 'make' ? [] : sp.opts || []), ...(sp.nums || []), ...(sp.seq || []), ...(sp.g || []), ...(sp.tix || []).flatMap((t) => t.label.match(/\d+/g).map(Number))].filter((v) => v != null);
+      assert.ok(nums.every(in20), `${where}: ${sp.kind} ${sp.show} 里有 20 以外的数 ${nums}`);
+      if (sp.kind === 'hop') assert.ok((sp.max === 20 || sp.max === 10) && sp.onesOnly, `${where}: 这一册的线路最长到 20，一站一站开`);
+      if (sp.kind === 'build' || (sp.kind === 'count' && !sp.loose)) assert.ok(sp.n >= 11 && sp.n <= 20, where);
+      if (sp.kind === 'board' && sp.fillAsk) assert.ok(sp.a >= 6 && sp.a <= 9 && sp.b >= 11 - sp.a && sp.b <= 9, `${where}: 凑十再加 ${sp.show}`);
+      if (sp.kind === 'board' && !sp.fillAsk) assert.ok(sp.a >= 11 && (sp.a % 10) + sp.b <= 9, `${where}: 不用凑十的加法 ${sp.show}`);
+      if (sp.kind === 'alight' && sp.fromTen) assert.ok(sp.a >= 11 && sp.a <= 18 && sp.b > sp.a - 10 && sp.b <= 9, `${where}: 从十里减 ${sp.show}`);
+      if (sp.kind === 'bar') assert.ok(sp.story && !sp.models, `${where}: 这一册的小故事不挑线段图`);
+      if (sp.kind === 'make') {   // 四块里正好有一对能拼成上面的图形
+        assert.equal(sp.pcs.length, 4, where); let pairs = 0; const want = sp.want.slice().sort().join();
+        for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) if ([sp.pcs[i].sh, sp.pcs[j].sh].sort().join() === want) pairs++;
+        assert.equal(pairs, 1, `${where}: ${sp.show} 能拼成的有 ${pairs} 对`);
+      }
+      if (sp.kind === 'nth') assert.ok(sp.n >= 5 && sp.n <= 8 && sp.k >= 1 && sp.k <= sp.n && ['f', 'b'].includes(sp.from), `${where}: ${sp.show}`);
+      if (sp.kind === 'ask' && sp.scene.type === 'queue') { const { n, k } = sp.scene; assert.ok(n >= 5 && n <= 10 && k >= 2 && k < n, where); assert.equal(sp.ans, { nthPos: k, nthBefore: k - 1, nthAfter: n - k }[sp.prompt[0]], where); }
+      // 这一章自己的动手动作
+      if (ch === 5 && (['build', 'order', 'compare'].includes(sp.kind) || (sp.kind === 'count' && !sp.loose) || (sp.kind === 'board' && !sp.fillAsk) || (sp.kind === 'alight' && !sp.fromTen) || (sp.kind === 'hop' && sp.max === 20))) own.add(ri);
+      if (ch === 6 && ((sp.kind === 'board' && sp.fillAsk) || (sp.kind === 'bond' && sp.op === '+') || (sp.kind === 'three' && sp.g.length === 3))) own.add(ri);
+      if (ch === 7 && (sp.kind === 'alight' || (sp.kind === 'bond' && sp.op === '-') || (sp.kind === 'hop' && sp.steps && sp.op === '-'))) own.add(ri);
+      if (ch === 8 && ['shp', 'sides', 'make'].includes(sp.kind)) own.add(ri);
+      if (ch === 9 && (sp.kind === 'nth' || (sp.kind === 'ask' && sp.scene.type === 'queue'))) own.add(ri);
+    }
+    assert.ok(own.size >= 2, `${st.id}: 这一章自己的动手动作只有 ${own.size} 题`);
+  }
 });

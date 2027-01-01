@@ -46,7 +46,7 @@ console.log(lang, '查了', n, '样，不对的', bad.length, [...new Set(bad)].
 
 // 真的把鼠标停上去
 const res = [], check = (name, ok, more = '') => res.push(`${ok ? '对' : '不对'} ${name}${more}`);
-const starts = () => page.evaluate(() => window.__starts), at = async (sel) => { const b = await (await page.$(sel)).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+const starts = () => page.evaluate(() => window.__starts), at = async (sel) => { const h = await page.$(sel); if (!h) throw new Error('画面上没有 ' + sel); const b = await h.boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
 const hover = async (sel) => { const [x, y] = await at(sel); await page.mouse.move(x - 3, y - 3); await page.mouse.move(x, y); };
 const quiet = async () => { for (let k = 0; k < 80 && await page.evaluate(() => window.__game.talking()); k++) await page.waitForTimeout(150); };
 await open({ stars: 30 }); await page.mouse.click(640, 780); 
@@ -55,7 +55,7 @@ const dwell = async (sel) => { const a = await starts(); await hover(sel); for (
 for (const sel of ['#h-garage', '#h-parents', '#b-lang', '.stn[data-i="3"]', '#starcount', '#h-map']) { const a = await starts(); await hover(sel); for (let k = 0; k < 10 && await starts() === a; k++) await page.waitForTimeout(200);   /* 停 0.35 秒才念，第一段录音还要去取、再解码：最多等两秒 */ check('停在 ' + sel, await starts() > a); await quiet(); }
 await page.evaluate(() => document.querySelector('#h-map').click()); await page.waitForTimeout(200); await dwell('.mc.cur'); await dwell('.mc.lock'); await page.evaluate(() => document.querySelector('#m-close').click());   // 线路图上的大站
 { const a = await starts(); await hover('#h-parents'); await page.waitForTimeout(120); await page.mouse.move(640, 790); await page.waitForTimeout(700); check('一晃而过不念', await starts() === a); }
-{ await page.evaluate(() => { window.__game.startStation(9); const { P } = window.__game.state(); P.warm = false; P.ri = 0; window.__game.nextRound(); }); await page.waitForTimeout(400); const a = await starts(); await hover('.act.ten'); await page.waitForTimeout(900);
+{ await page.evaluate((i) => { window.__game.startStation(i); const { P } = window.__game.state(); P.warm = false; P.ri = 0; window.__game.nextRound(); }, STATIONS.findIndex((x) => x.id === '1B12-2')); /* “十个和一个”：有大步、小步两个按钮。按 id 找，前面再加站也不用改 */ await page.waitForTimeout(400); const a = await starts(); await hover('.act.ten'); await page.waitForTimeout(900);
   const mid = await starts(); check('题目还在念就先等着', mid - a <= 1 && await page.evaluate(() => window.__game.talking()), ` 多了 ${mid - a} 段`); await quiet(); await page.waitForTimeout(700); check('题目念完接着念提示', await starts() > mid); await quiet();
   const b = await starts(); await hover('.act.one'); await page.waitForTimeout(500); await quiet(); check('换一个按钮就念另一句', await starts() > b);
   const c = await starts(); await page.mouse.move(640, 300); await page.waitForTimeout(100); await hover('.act.one'); await page.waitForTimeout(700); check('同一句 6 秒里不重复', await starts() === c); }
