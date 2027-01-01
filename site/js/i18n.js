@@ -92,6 +92,8 @@ export const STR = {
     nearBigL: '大步', nearBackL: '退一步', nearFwdL: '补一步',
     // 第 9 章：3 和 4 的乘除。知道一道推出旁边一道；圆圈里填符号
     nextMore: '再多一个 {k}，是多少？', nextLess: '少一个 {k}，是多少？', symAsk: '圆圈里填哪个符号，算式才对？点一点它。', symNo: '填这个符号，算出来不是右边的数。再试试。',
+    // 加挂一节车：下面一列车挂上、摘下，挂成牌子上的几个几
+    hookSet: '你来安排，好了就按发车。', hookNo: '和牌子上的数还不一样。再看看牌子。', hookAdd: '挂一节', hookOff: '摘一节',
     // 二年级下册第 10 章：认钱。说到“十元”“一美元”的句子，跟着这一题用的钱走（_yj 是元和角，_dc 是美元和美分），玩到一半换语言也对得上
     pairMAsk_yj: '点两笔钱，凑成正好十元。', pairMAsk_dc: '点两笔钱，凑成正好一美元。', pairMNo_yj: '这两笔凑不成十元，再试试。', pairMNo_dc: '这两笔凑不成一美元，再试试。',
     topSet_yj: '台子上已经有一些钱了。再放一些，凑成正好十元，再按好了。', topSet_dc: '台子上已经有一些钱了。再放一些，凑成正好一美元，再按好了。', topAsk: '后来又放了多少钱？',
@@ -100,7 +102,7 @@ export const STR = {
     purseMost: '哪一堆钱最多？点一点它。', purseLeast: '哪一堆钱最少？点一点它。', purseCount: '每一堆是多少，写在下面了。再比一比。',
     cmpSignAsk: '圆圈里填大于号、小于号，还是等于号？点一点它。', cmpSignNo: '再比一比两边，哪一边大？',
     // 二年级下册第 11 章：分数
-    cutSet: '做出牌子上的分数。下面的数是切成几份，上面的数是涂几份。', cutNoParts: '牌子下面的数是几，就要切成几份。', cutNoPaint: '牌子上面的数是几，就涂几份。', cutHelp: '我来帮你切好、涂好。',
+    cutSet: '做出牌子上的分数。下面的数是切成几份，上面的数是涂几份。', cutNoParts: '牌子下面的数是几，就要切成几份。', cutNoPaint: '牌子上面的数是几，就涂几份。', cutHelp: '我来帮你切好、涂好。', mendSet: '这几块不一样大。做出牌子上的分数。',
     cutAskN: '数一数，涂了颜色的有几份？', cutAskD: '数一数，一共切成了几份？', cutMore: '多切一份', cutLess: '少切一份', cutOne: '一整条', cutParts: '分成 {n} 份',
     restSet: '这条纸已经涂了一些。把剩下的都涂上，凑成一整条，再按好了。', restNo: '还有没涂的。都涂上，才是一整条。', restHelp: '我来帮你涂好。', restAsk: '后来涂的这几份，是这条纸的几分之几？',
     fracName: '涂了颜色的，是这一个的几分之几？', fracRest: '没涂颜色的，是这条纸的几分之几？', fracMiss: '问号那里是几分之几，合起来才是一整个？',
@@ -260,13 +262,15 @@ export const STR = {
     nearBigL: 'Big hop', nearBackL: 'Back one', nearFwdL: 'On one',
     // Chapter 9: times 3 and 4. A fact you know gives the next one; pick the sign
     nextMore: 'One more group of {k}. What is the answer?', nextLess: 'One group of {k} fewer. What is the answer?', symAsk: 'Which sign makes this true? Tap it.', symNo: 'With that sign the answer is not the number on the right. Try again.',
+    // Hook on one more car: make the lower train match the sign
+    hookSet: 'Set it up, then press Go.', hookNo: 'That is not what the sign says yet. Look at the sign again.', hookAdd: 'Add a car', hookOff: 'Take one off',
     pairMAsk_yj: 'Tap two amounts that make exactly ten yuan.', pairMAsk_dc: 'Tap two amounts that make exactly one dollar.', pairMNo_yj: 'Those two do not make ten yuan. Try again.', pairMNo_dc: 'Those two do not make one dollar. Try again.',
     topSet_yj: 'There is some money on the tray already. Put in more to make exactly ten yuan, then press Done.', topSet_dc: 'There is some money on the tray already. Put in more to make exactly one dollar, then press Done.', topAsk: 'How much more did we put in?',
     chgSet: 'The passenger pays with this money for this one thing. Put the change on the tray, then press Done.', chgAsk: 'How much change is that?', pay2Set: 'Buy both. Work out the total, put in the exact amount, then press Pay.',
     missMAsk: 'How much money goes where the question mark is?', convAsk: 'Say it another way. How much is it?', affordAsk: 'Is this enough money to buy it?', ynYes: 'Enough', ynNo: 'Not enough',
     purseMost: 'Which pile has the most money? Tap it.', purseLeast: 'Which pile has the least money? Tap it.', purseCount: 'The amounts are written underneath now. Compare again.',
     cmpSignAsk: 'Greater than, less than, or equal? Tap the sign that goes in the circle.', cmpSignNo: 'Compare the two sides again. Which one is bigger?',
-    cutSet: 'Make the fraction on the sign. The bottom number is how many equal parts to cut. The top number is how many to color.', cutNoParts: 'The bottom number tells how many equal parts to cut.', cutNoPaint: 'The top number tells how many parts to color.', cutHelp: 'Let me cut it and color it for you.',
+    cutSet: 'Make the fraction on the sign. The bottom number is how many equal parts to cut. The top number is how many to color.', cutNoParts: 'The bottom number tells how many equal parts to cut.', cutNoPaint: 'The top number tells how many parts to color.', cutHelp: 'Let me cut it and color it for you.', mendSet: 'These parts are not equal. Make the fraction on the sign.',
     cutAskN: 'Count. How many parts are colored?', cutAskD: 'Count. How many equal parts are there in all?', cutMore: 'One more part', cutLess: 'One part fewer', cutOne: 'One whole strip', cutParts: '{n} equal parts',
     restSet: 'Some parts are colored already. Color all the rest to make one whole, then press Done.', restNo: 'Some parts are still white. Color them all to make one whole.', restHelp: 'Let me color it for you.', restAsk: 'What fraction of the strip did we color just now?',
     fracName: 'What fraction is colored?', fracRest: 'What fraction is not colored?', fracMiss: 'Which fraction goes where the question mark is, to make one whole?',

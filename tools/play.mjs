@@ -211,6 +211,21 @@ async function solve(page, wrongFirst) {
         await last(); await page.waitForTimeout(470);
       }
       if (wrongFirst) { await choose(sp.opts.find((x) => x !== sp.ans)); await page.waitForTimeout(100); } await choose(sp.ans);
+    } else if (info.kind === 'hook') {   // 下面一列挂成牌子上那么多节，发车，再说一共多少位
+      const press = (k) => page.evaluate((k) => { const b = document.querySelectorAll('#acts .act'); const e = b[k < 0 ? b.length + k : k]; if (e && !e.disabled) e.click(); }, k);
+      if (info.phase === 'move') {
+        if (wrongFirst) { await press(-1); await page.waitForTimeout(470); }
+        const n = await page.evaluate(() => window.__game.state().P.r.n); for (let k = 0; k < Math.abs(sp.to - n); k++) { await press(sp.to > n ? 0 : 1); await page.waitForTimeout(30); }
+        await press(-1); await page.waitForTimeout(470);
+      } else { if (wrongFirst) { await choose(sp.opts.find((x) => x !== sp.ans)); await page.waitForTimeout(100); } await choose(sp.ans); }
+    } else if (info.kind === 'mend') {   // 从左到右把切线一格一格挪到对的地方，按好了；再涂，再按好了
+      const press = () => page.evaluate(() => { const e = document.querySelector('#acts .act'); if (e && !e.disabled) e.click(); }), at = () => page.evaluate(() => window.__game.state().P.r.at);
+      if (info.phase === 'move') {
+        if (wrongFirst) { await press(); await page.waitForTimeout(470); }
+        for (let b = 0; b < sp.at.length; b++) for (let g = 0; g < 4; g++) { const v = (await at())[b], to = (b + 1) * sp.m; if (v === to) break; await tap('mcell', to > v ? v : v - 1); await page.waitForTimeout(30); }
+        await press(); await page.waitForTimeout(470);
+      } else if (info.phase === 'ask') await choose(sp.ans);
+      else { const on = await page.evaluate(() => window.__game.state().P.r.on); for (const k of on) await tap('cell', k); for (let k = 0; k < Math.floor(sp.v / 100); k++) { await tap('cell', k); await page.waitForTimeout(30); } await press(); }
     } else if (info.kind === 'cutbar') {   // 切成分母那么多份，涂上分子那么多份，按好了；“把剩下的涂满”再答后来涂的是几分之几
       const press = (k) => page.evaluate((k) => { const b = document.querySelectorAll('#acts .act'); const e = b[k < 0 ? b.length + k : k]; if (e && !e.disabled) e.click(); }, k);
       if (info.phase === 'move') {
@@ -348,6 +363,8 @@ if (mode === 'kids') {   // 两种孩子：每题都先错好几次的，和每�
         else if (s.kind === 'purses') { for (let k = 0; k < sp.piles.length; k++) if (k !== sp.ans) { await tapW('purse', k); wrong.push(fmt(sp.vals[k], sp.unit)); await page.waitForTimeout(60); } }
         else if (s.kind === 'fpick') { for (let k = 0; k < sp.items.length; k++) if (k !== sp.ans) { await tapW('fp', k); wrong.push(frT(sp.items[k].v) + (sp.items[k].uneven ? '≠' : '')); await page.waitForTimeout(60); } }
         else if (s.kind === 'spend' && s.phase === 'move') { for (let q = 0; q < 3; q++) { await btn(await last()); wrong.push(fmt(0, sp.unit)); await page.waitForTimeout(470); } }   // 一个钱都没递就按付钱
+        else if (s.kind === 'hook' && s.phase === 'move') { for (let q = 0; q < 3; q++) { await btn(await last()); wrong.push(sp.g + ' × ' + sp.k); await page.waitForTimeout(470); } }   // 一节没挂就发车
+        else if (s.kind === 'mend' && (s.phase === 'move' || s.phase === 'paint')) { await page.waitForTimeout(470); for (let q = 0; q < 3; q++) { await btn(0); wrong.push(s.phase === 'move' ? frT(sp.v) + '≠' : '0/' + (sp.v % 100)); await page.waitForTimeout(470); } }   // 切线没挪、没涂就按好了
         else if (s.kind === 'cutbar' && s.phase === 'move') { for (let q = 0; q < 3; q++) { await btn(await last()); wrong.push('0/' + s.d); await page.waitForTimeout(470); } }   // 没切没涂就按好了
         else if (s.kind === 'alight' && s.phase === 'bell') { for (let q = 0; q < 3; q++) { await btn(2); wrong.push(null); await page.waitForTimeout(470); } logs = false; }
         else if (s.kind === 'len') { const Ls = sp.L, want = sp.mode === 'gap' ? Ls.indexOf(sp.G) : sp.mode === 'order' ? Ls.indexOf((sp.desc ? Math.max : Math.min)(...Ls)) : Ls.indexOf((sp.ask === 'long' ? Math.max : Math.min)(...Ls)); for (let k = 0; k < Ls.length; k++) if (k !== want) { await tapW('rib', k); wrong.push(null); await page.waitForTimeout(60); } logs = false; }
@@ -384,7 +401,8 @@ if (mode === 'kids') {   // 两种孩子：每题都先错好几次的，和每�
           if (s.kind === 'adj' && s.phase === 'move') note('adj 错三次以后替孩子安排', s2 && s2.phase === 'ask' && s2.total === sp.ans, where + ' 错三次以后没有替孩子安排好');
           if (s.kind === 'clock' && s.phase === 'move') note('clock 错三次以后替孩子拨好', s2 && s2.phase === 'ask' && s2.clk === sp.ans, where + ' 错三次以后没有替孩子拨好');
           if (s.kind === 'pay' && s.phase === 'move') note('pay 错三次以后替孩子放好', s2 && s2.phase === 'ask', where + ' 错三次以后没有替孩子放好');
-          if (['spend', 'cutbar', 'span', 'tank'].includes(s.kind) && s.phase === 'move') note(s.kind + ' 错三次以后替孩子弄好', s2 && s2.phase === 'ask', where + ' 错三次以后没有替孩子弄好');
+          if (s.kind === 'mend' && s.phase !== 'ask') note('mend 错三次以后替孩子弄好', s2 && s2.phase === (s.phase === 'move' ? 'paint' : 'ask'), where + ' 错三次以后没有替孩子弄好');
+          if (['spend', 'cutbar', 'hook', 'span', 'tank'].includes(s.kind) && s.phase === 'move') note(s.kind + ' 错三次以后替孩子弄好', s2 && s2.phase === 'ask', where + ' 错三次以后没有替孩子弄好');
           if (s.kind === 'col') note('col 错三次以后替孩子写上这一位', s2 && (s2.done || s2.c < s.c), where + ' 错三次以后没有替孩子写上');
           if (s.kind === 'dial') note('dial 错三次以后替孩子拨好', s2 && s2.d && s2.d[0] * 100 + s2.d[1] * 10 + s2.d[2] === sp.n, where + ' 错三次以后没有替孩子拨好');
           if (['units', 'match', 'ruler', 'scale', 'bal'].includes(s.kind) && s.phase === 'move') note(s.kind + ' 错三次以后替孩子弄好', s2 && s2.phase === 'ask', where + ' 错三次以后没有替孩子弄好');
