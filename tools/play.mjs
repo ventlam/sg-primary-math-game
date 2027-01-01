@@ -66,7 +66,13 @@ async function solve(page, wrongFirst) {
     }
   }
   else if (info.kind === 'hop') {
-    if (info.phase !== 'ask') { let d = sp.b - sp.a; const bs = (await page.$$('#acts .act')).map((h) => ({ click: () => h.evaluate((b) => { if (!b.disabled) b.click(); }) })); while (d % 10) { await bs[1].click(); await page.waitForTimeout(60); d--; } while (d > 0) { await bs[0].click(); await page.waitForTimeout(60); d -= 10; } if (sp.far) await page.waitForTimeout(950); }
+    if (info.phase !== 'ask' && sp.onesOnly) {   // 0 到 10 的线路：只有小步。接着数、往回数：开 k 站再按好了
+      const bs = (await page.$$('#acts .act')).map((h) => ({ click: () => h.evaluate((b) => { if (!b.disabled) b.click(); }) }));
+      if (sp.steps && wrongFirst) { await bs[bs.length - 1].click(); await page.waitForTimeout(1200); }
+      for (let d = Math.abs(sp.b - sp.a); d > 0; d--) { await bs[0].click(); await page.waitForTimeout(60); }
+      if (sp.steps) await bs[bs.length - 1].click(); else if (sp.far) await page.waitForTimeout(950);
+    }
+    else if (info.phase !== 'ask') { let d = sp.b - sp.a; const bs = (await page.$$('#acts .act')).map((h) => ({ click: () => h.evaluate((b) => { if (!b.disabled) b.click(); }) })); while (d % 10) { await bs[1].click(); await page.waitForTimeout(60); d--; } while (d > 0) { await bs[0].click(); await page.waitForTimeout(60); d -= 10; } if (sp.far) await page.waitForTimeout(950); }
     if (sp.far) { if (wrongFirst) { await choose(sp.opts.find((x) => x !== sp.ans)); await page.waitForTimeout(100); } await choose(sp.ans); }   // 凑成一百：到站以后再答一共开了多少站
   }
   else if (info.kind === 'near') {   // 先走一大步（100），再一小步一小步退回来，按好了，再答到了几号站
@@ -92,6 +98,9 @@ async function solve(page, wrongFirst) {
       if (info.phase === 'deal') { if (wrongFirst) { for (let k = 0; k < sp.n; k++) await tap('car', k < sp.n - 1 ? k % sp.g : (k + 1) % sp.g); await page.waitForTimeout(150); const st = await page.evaluate(() => window.__game.state().P.r.cars); const hi = st.indexOf(Math.max(...st)), lo = st.indexOf(Math.min(...st)); await tap('car', hi); await tap('car', lo); } else for (let k = 0; k < sp.n; k++) { await tap('car', k % sp.g); } } else { if (wrongFirst) { await choose(sp.opts.find((x) => x !== sp.ans)); await page.waitForTimeout(100); } await choose(sp.ans); }
     } else if (info.kind === 'grp') {
       if (info.phase === 'call') { for (let k = 0; k < sp.ans; k++) { await page.evaluate(() => { const b = document.querySelector('#b-call'); if (b) b.click(); }); await page.waitForTimeout(60); } } else { if (wrongFirst) { await choose(sp.opts.find((x) => x !== sp.ans)); await page.waitForTimeout(100); } await choose(sp.ans); }
+    } else if (info.kind === 'parts') {   // 分坐红车蓝车：点第 a 位，按好了，再答蓝车坐了几位
+      if (info.phase === 'split') { if (wrongFirst) { await tap('psg', sp.a % sp.n); await page.evaluate(() => document.querySelector('#acts .act').click()); await page.waitForTimeout(500); } await tap('psg', sp.a - 1); await page.evaluate(() => document.querySelector('#acts .act').click()); await page.waitForTimeout(200); }
+      if (wrongFirst) { await choose(sp.opts.find((x) => x !== sp.ans)); await page.waitForTimeout(100); } await choose(sp.ans);
     } else if (info.kind === 'figs') {
       if (wrongFirst) { await tap('fig', sp.items.findIndex((x) => !x.ok)); await page.waitForTimeout(120); }
       await tap('fig', sp.items.findIndex((x) => x.ok));
@@ -377,6 +386,8 @@ if (mode === 'kids') {   // 两种孩子：每题都先错好几次的，和每�
         else if (s.kind === 'ticket') { for (let k = 0; k < sp.tix.length; k++) if (!sp.tix[k].ok) { await tapW('tick', k); wrong.push(null); await page.waitForTimeout(60); } logs = false; }
         else if (s.kind === 'order') { const ov = sp.nums.map((x) => (sp.frac ? frV(x) : x)), far = sp.nums[ov.indexOf(sp.desc ? Math.min(...ov) : Math.max(...ov))]; for (let q = 0; q < 3; q++) { await tapW('ord', sp.nums.indexOf(far)); wrong.push(null); await page.waitForTimeout(60); } logs = false; }
         else if (s.kind === 'build') { for (let q = 0; q < 3; q++) { await btn(await last()); wrong.push(0); await page.waitForTimeout(470); } }
+        else if (s.kind === 'parts' && s.phase === 'split') { for (let q = 0; q < 3; q++) { await btn(0); wrong.push(0); await page.waitForTimeout(470); } }   // 一位没点就按好了
+        else if (s.kind === 'hop' && sp.steps) { for (let q = 0; q < 3; q++) { await btn(await last()); wrong.push(sp.a); await page.waitForTimeout(1200); } }   // 一站没开就按好了
         else if (s.kind === 'adj' && s.phase === 'move') { for (let q = 0; q < 3; q++) { await btn(await last()); wrong.push(sp.a); await page.waitForTimeout(470); } }
         else if (s.kind === 'near' && s.phase === 'move') { for (let q = 0; q < 3; q++) { await btn(await last()); wrong.push((sp.op === '+' ? '+' : '−') + 0); await page.waitForTimeout(470); } }   // 一步没走就按好了
         else if (s.kind === 'sym') { const S = sp.cmp ? ['>', '<', '='] : ['+', '−', '×', '÷']; for (let k = 0; k < S.length; k++) if (k !== sp.ans) { await tapW('sym', k); wrong.push(S[k]); await page.waitForTimeout(60); } }
@@ -422,6 +433,7 @@ if (mode === 'kids') {   // 两种孩子：每题都先错好几次的，和每�
           const fresh = s2 ? s2.mist.filter((m) => m.d >= s.now) : [];
           const okLog = !logs || (fresh.length === wrong.length && fresh.every((m) => m.s === STATIONS[s.src].id && m.q === sp.show) && String(fresh[0].a) === String(wrong[wrong.length - 1]));
           note(s.kind + (s.phase ? '/' + s.phase : ''), s2 && (!s2.done || s.kind === 'col') && okLog, where + (s2 && s2.done ? ' 选错了却算过了' : ` 错题本记了 ${fresh.length} 条，应当 ${wrong.length} 条：${JSON.stringify(fresh.slice(0, 2))}`));
+          if (s.kind === 'parts' && s.phase === 'split') note('parts 错三次以后替孩子分好', s2 && s2.phase === 'ask', where + ' 错三次以后没有替孩子分好');
           if (s.kind === 'near' && s.phase === 'move') note('near 错三次以后替孩子走好', s2 && s2.phase === 'ask', where + ' 错三次以后没有替孩子走好');
           if (s.kind === 'adj' && s.phase === 'move') note('adj 错三次以后替孩子安排', s2 && s2.phase === 'ask' && s2.total === sp.ans, where + ' 错三次以后没有替孩子安排好');
           if (s.kind === 'clock' && s.phase === 'move') note('clock 错三次以后替孩子拨好', s2 && s2.phase === 'ask' && s2.clk === sp.ans, where + ' 错三次以后没有替孩子拨好');

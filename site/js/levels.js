@@ -1510,177 +1510,305 @@ const soCount = (lvl) => {
 };
 
 export const V1_IDS = [[12, 5], [13, 8], [14, 4], [15, 3], [16, 5], [17, 10], [18, 4], [19, 5]].flatMap(([c, n]) => Array.from({ length: n }, (_, k) => `1B${c}-${k + 1}`));
-export const BOOKS = [1, 11, 18];   // 每一册的第一段是第几段：一年级下册从第 1 段起，二年级上册从第 11 段起，二年级下册从第 18 段起
+export const BOOKS = [1, 5, 15, 22];   // 每一册的第一段是第几段：一年级上册从第 1 段起，一年级下册从第 5 段起，二年级上册从第 15 段起，二年级下册从第 22 段起
 export const partNo = (unit) => unit - BOOKS[bookOf(unit)] + 1;   // 这一册里的第几段
 export const bookOf = (unit) => { let k = 0; BOOKS.forEach((first, i) => { if (unit >= first) k = i; }); return k; };
+/* ───────── 一年级上册 第 1 到 4 章：10 以内的数、数的分与合、加法、减法 ─────────
+   出版社公开的是这一册每课的标题，和第 5、6、7 章的十页样章。这四章的题型是自己定的，数都在 10 以内。
+   这一册排在最前面：数乘客、上车、下车这几种玩法，孩子是在这里第一次见到的。 */
+const N10 = (lvl) => [0, R(1, 5), R(4, 8), R(6, 10)][lvl];
+const opts10 = (ans, extra = [], n = 3, skip = []) => { const set = [ans]; for (const x of [...extra, ...shuffle([ans + 1, ans - 1]), ans + 2, ans - 2, ans + 3, ans - 3, ...shuffle([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10])]) if (set.length < n && x >= 0 && x <= 10 && !set.includes(x) && !skip.includes(x)) set.push(x); return shuffle(set); };
+// 数一数：一位一位点上车，再说车上有几位
+const cnt10 = (lvl) => { const n = N10(lvl); return { kind: 'count', n, loose: true, tiny: true, badge: false, labels: false, ans: n, opts: opts10(n), show: String(n) }; };
+// 看一眼车上有几位。zero：常常一位也没有
+const see10 = (zero) => (lvl) => { const n = zero ? pick([0, 0, R(1, 3)]) : N10(lvl); return { kind: 'ask', tiny: true, scene: { type: 'train', n }, prompt: ['countAsk'], ans: n, opts: opts10(n), show: String(n) }; };
+// 这节车厢有 10 个座位，还空着几个
+const seat10 = (lvl) => { const n = [0, R(6, 9), R(3, 8), R(1, 6)][lvl]; return { kind: 'ask', soft: true, scene: { type: 'train', n }, prompt: ['seatAsk'], ans: 10 - n, opts: opts10(10 - n, [n]), show: n + ' + ? = 10' }; };
+// 修铁轨：0 到 10 里连着的五个数，缺一个。第三档有时候倒着数
+const fix10 = (zero) => (lvl) => {
+  const up = lvl < 3 || Math.random() < 0.4, s = zero ? 0 : R(lvl === 1 ? 1 : 0, 6), seq = Array.from({ length: 5 }, (_, i) => (up ? s + i : s + 4 - i));
+  const gap = zero && Math.random() < 0.5 ? seq.indexOf(0) : lvl === 1 ? R(1, 3) : R(0, 4), ans = seq[gap];
+  return { kind: 'fix', seq, gap, ans, opts: opts10(ans, [], 3, seq.filter((v) => v !== ans)), show: seq.map((v, k) => (k === gap ? '?' : v)).join(' ') };
+};
+const some10 = (k, zero) => { const a = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]).slice(0, zero ? k - 1 : k); return shuffle(zero ? [0, ...a] : a); };
+// 排大小：第一档三个数，后面四个
+const order10 = (zero) => (lvl) => { const nums = some10(lvl === 1 ? 3 : 4, zero); return { kind: 'order', nums, desc: lvl === 3 && Math.random() < 0.5, show: nums.join(',') }; };
+// 哪列车上的乘客多（少）。第一档差得多，第二档只差一两位，第三档车盖起来只看数
+const cmp10 = (zero) => (lvl) => {
+  let x, y; do { x = zero ? 0 : R(1, 10); y = R(zero ? 1 : 0, 10); } while (x === y || (!zero && (lvl === 1 ? Math.abs(x - y) < 3 : lvl === 2 ? Math.abs(x - y) > 2 : false)));
+  if (Math.random() < 0.5) [x, y] = [y, x];
+  return { kind: 'compare', tiny: true, x, y, ask: lvl === 1 && !zero ? 'more' : pick(['more', 'less']), hidden: lvl === 3, show: x + ' ? ' + y };
+};
+// 点星星：找到这个数；第二档起问比它多 1、少 1 的数
+const find10 = (lvl) => {
+  if (lvl === 1) { const n = R(0, 10); return fish({ sayk: ['findN', { n }], card: null, ans: n, show: String(n), opts: opts10(n, [], 4) }); }
+  const up = Math.random() < 0.5, n = up ? R(0, 9) : R(1, 10), ans = up ? n + 1 : n - 1;
+  return fish({ sayk: [up ? 'more1' : 'less1', { n }], card: null, ans, show: n + (up ? '+1' : '−1'), opts: opts10(ans, [n, up ? n - 1 : n + 1], 4) });
+};
+const big10 = (lvl) => { const nums = some10(4, lvl === 3), most = lvl === 1 || Math.random() < 0.5; return fish({ sayk: [most ? 'fishMost' : 'fishLeast'], card: null, ans: most ? Math.max(...nums) : Math.min(...nums), opts: nums, show: nums.join(',') }); };
+// 0 到 10 的线路上一站一站往前开
+const hop10 = (lvl) => { const b = [0, R(3, 6), R(5, 9), R(7, 10)][lvl], a = b - [0, R(2, 3), R(2, 5), R(3, 6)][lvl]; return { kind: 'hop', a, b, fuel: null, tensOnly: false, onesOnly: true, max: 10, show: a + '→' + b }; };
+// 开到 10 号站，到了再问一共开了几站（凑成十）
+const hopTen = (lvl) => { const a = [0, R(6, 8), R(3, 7), R(1, 5)][lvl], ans = 10 - a; return { kind: 'hop', a, b: 10, far: true, max: 10, onesOnly: true, fuel: null, tensOnly: false, ans, soon: true, opts: opts10(ans, [a]), show: `${a} + ? = 10`, lines: [['hop', { a, b: 10 }], ['hopFarAsk'], ['hopOver'], ['think'], ['isN', { n: ans }]] }; };
+
+/* 数的分与合：n 位乘客分坐红车和蓝车。牌子上写着红车坐几位，孩子点一位乘客，从头到这一位坐红车，后面的坐蓝车；分好了再说蓝车坐几位。
+   第一档两节车上坐了几位一直写着；第二、三档不写，自己数。 */
+const partsS = (ns) => (lvl) => {
+  const n = Array.isArray(ns) ? pick(ns) : ns, a = R(1, n - 1), ans = n - a;
+  return { kind: 'parts', tiny: true, n, a, live: lvl === 1, ans, opts: opts10(ans, [a]), show: `${n} → ${a} , ?`, soon: true, lines: [['partsTell', { n }], ['partsSet', { a }], ['partsTap'], ['partsNo', { a }], ['adjHelp'], ['partsAsk'], ['think'], ['isN', { n: ans }]] };
+};
+// 凑成 n：几对数，两个两个凑。凑成十的用原来的 pairQ
+const pairN = (ns) => (lvl) => {
+  const sum = Array.isArray(ns) ? pick(ns) : ns, firsts = shuffle(Array.from({ length: Math.floor(sum / 2) }, (_, i) => i + 1)).slice(0, lvl === 1 ? 3 : 4);
+  return { kind: 'pair', nums: shuffle(firsts.flatMap((a) => [a, sum - a])), sum, show: '→' + sum + ' ' + firsts.join(',') };
+};
+// 点星星：3 和几凑成 7
+const bondQ = (ns) => (lvl) => { const n = Array.isArray(ns) ? pick(ns) : ns, a = R(1, n - 1), ans = n - a; return fish({ sayk: ['bondN', { a, n }], card: null, ans, show: `${a} , ? → ${n}`, opts: opts10(ans, [a, n], 4) }); };
+
+// 合起来：两队乘客都上车，一共几位
+const sum10 = (lvl, zero) => { const hi = [0, 5, 8, 10][lvl], a = R(zero ? 0 : 1, hi - 1), b = R(zero && a ? 0 : 1, hi - a); return zero && a && b && Math.random() < 0.7 ? (Math.random() < 0.5 ? { a: 0, b: a } : { a, b: 0 }) : { a, b }; };
+const tog2 = (lvl) => { const { a, b } = sum10(lvl); return { kind: 'three', tiny: true, g: [a, b], ans: a + b, opts: opts10(a + b, [a, b]), show: a + '+' + b }; };
+// 又上来几位
+const brd10 = (lvl) => { const { a, b } = sum10(lvl); return { kind: 'board', tiny: true, a, b, twins: false, fillAsk: false, ans: a + b, opts: opts10(a + b, [a, b]), show: a + '+' + b }; };
+// 下车。all：有时候全下车
+const diff10 = (lvl, zero) => { const a = [0, R(2, 5), R(4, 8), R(6, 10)][lvl], b = zero ? pick([0, a, a, R(1, a)]) : R(1, a - 1); return { a, b }; };
+const off10 = (all) => (lvl) => { const a = [0, R(2, 5), R(4, 8), R(6, 10)][lvl], b = all && a < 10 && Math.random() < 0.5 ? a : R(1, a - 1); return { kind: 'alight', tiny: true, a, b, ans: a - b, opts: opts10(a - b, [b]), show: a + '−' + b }; };
+// 算式卡：车上坐着 a 位，牌子上写 a + b = ?。zero：加 0、减 0、减光
+const fact10 = (op, zero) => (lvl) => { const o = op === 'mix' ? pick(['+', '-']) : op, { a, b } = o === '+' ? sum10(lvl, zero) : diff10(lvl, zero), ans = o === '+' ? a + b : a - b; return { kind: 'fact', tiny: true, a, b, op: o, tip: false, ans, opts: opts10(ans, o === '+' ? [Math.abs(a - b)] : [a + b > 10 ? b : a + b]), show: a + (o === '+' ? '+' : '−') + b }; };
+// 接着数、往回数：在 a 号站，往前（往回）开 k 站，到几号站
+const hopK = (op) => (lvl) => { const k = [0, R(1, 2), R(2, 3), R(2, 4)][lvl], a = op === '+' ? R(lvl === 1 ? 2 : 3, 10 - k) : R(k + 1, 10), b = op === '+' ? a + k : a - k; return { kind: 'hop', a, b, k, steps: true, op, fuel: null, tensOnly: false, onesOnly: true, max: 10, ans: b, show: a + (op === '+' ? '+' : '−') + k, soon: true, lines: [[op === '+' ? 'hopFwd' : 'hopBack', { a, k }], ['hopStepsNo']] }; };
+// 检票：车要开到 n 号站，票上算出来是 n 的乘客才上车
+const ticket10 = (mode) => (lvl) => {
+  for (;;) {
+    const n = [0, R(3, 5), R(4, 8), R(5, 10)][lvl], good = [], bad = [], seen = new Set(), add = (list, a, b, op) => { const label = `${a} ${SIGN(op)} ${b}`; if (a >= 0 && b >= 0 && a <= 10 && !seen.has(label)) { seen.add(label); list.push({ label, ok: list === good }); } };
+    for (const b of shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9])) {
+      const plus = mode === '+' || (mode === 'mix' && b % 2 === 0);
+      if (plus ? b < n : n + b <= 10) { if (good.length < 3) add(good, plus ? n - b : n + b, b, plus ? '+' : '-'); }
+      const d = pick([1, -1]), x = plus ? n - b + d : n + b + d;
+      if (x >= 1 && x <= 10 && (plus ? x + b : x - b) !== n && (plus ? x + b <= 10 : x - b >= 0)) add(bad, x, b, plus ? '+' : '-');
+    }
+    const ng = Math.min(good.length, lvl === 1 ? 2 : R(2, 3)), total = lvl === 1 ? 4 : 5;
+    if (ng < 2 || bad.length < total - ng) continue;
+    return { kind: 'ticket', n, tix: shuffle([...good.slice(0, ng), ...bad.slice(0, total - ng)]), show: '→' + n };
+  }
+};
+// 牌子上的算式（选隧道、点星星用）。miss：少一个数
+const calc10 = (op, zero) => (lvl) => { const o = op === 'mix' ? pick(['+', '-']) : op, { a, b } = o === '+' ? sum10(lvl, zero) : diff10(lvl, zero), ans = o === '+' ? a + b : a - b, card = `${a} ${SIGN(o)} ${b}`; return { sayk: ['calc'], card, ans, show: card, hi: 10, mk: (k) => opts10(ans, [o === '+' ? Math.abs(a - b) : a + b], k) }; };
+const miss10 = (op) => (lvl) => { const o = op === 'mix' ? pick(['+', '-']) : op; let a, b; do ({ a, b } = o === '+' ? sum10(lvl) : diff10(lvl)); while (o === '-' && a - b === b); const res = o === '+' ? a + b : a - b, card = `${a} ${SIGN(o)} ? = ${res}`; return { sayk: ['missAsk'], card, ans: b, show: card, hi: 10, mk: (k) => opts10(b, [res, a], k) }; };
+const tun10 = (g) => (lvl) => { const { mk, ...q } = g(lvl); return tunnel({ ...q, opts: mk(3) }); };
+const fish10 = (g) => (lvl) => { const { mk, ...q } = g(lvl); return fish({ ...q, opts: mk(4) }); };
+const fp10 = (g) => (lvl) => { const { mk, ...q } = g(lvl); return lvl >= 3 ? pad(q) : fish({ ...q, opts: mk(4) }); };
+// 一张图能写出哪几道算式：两部分合起来不超过 10
+const fam10 = (lvl) => {
+  let a, b; do { a = R(1, 8); b = R(1, [0, 6, 8, 10][lvl] - a > 0 ? Math.min(9, [0, 6, 8, 10][lvl] - a) : 1); } while (a === b || a + b > 10);
+  const w = a + b, good = shuffle([`${a} + ${b} = ${w}`, `${b} + ${a} = ${w}`, `${w} − ${a} = ${b}`, `${w} − ${b} = ${a}`]).slice(0, 3), bad = shuffle([`${w} + ${a} = ${b}`, `${a} − ${b} = ${w}`, `${w} − ${a} = ${a}`, `${b} + ${w} = ${a}`]).slice(0, lvl === 1 ? 1 : 2);
+  return { kind: 'fam', pic: { t: 'pw', a, b, w }, nums: [a, b, w], tix: shuffle([...good.map((label) => ({ label, ok: true })), ...bad.map((label) => ({ label, ok: false }))]), soon: true, show: `${a} , ${b} , ${w}`, lines: FAM_LINES };
+};
+// 小故事：红队蓝队、上车下车，数都在 10 以内。先选用加法还是减法，再算
+const story10 = (lvl) => {
+  let a, b; do { a = R(1, 8); b = R(1, 9); } while (a === b || a + b > 10);
+  const kind = pick(STORY_KINDS.pw[lvl - 1]), q = STORY[kind](a, b), ans = q.op === '+' ? q.x + q.y : q.x - q.y;   // 这一册还没学过挑线段图：图一直摆着，第三档才收起来
+  return { kind: 'bar', ...q, tale: kind, ans, models: null, good: -1, blind: lvl >= 3, soon: true, show: `${q.x} ${SIGN(q.op)} ${q.y}`, opts: opts10(ans, [q.op === '+' ? Math.abs(q.x - q.y) : q.x + q.y > 10 ? q.y : q.x + q.y]), lines: [...q.story, ...STORY_LINES] };
+};
+
 export const STATIONS = [
+  // 一年级上册第 1 章：认识 10 以内的数
+  { id: '1A1-1', unit: 1, rounds: 6, gen: seqOf([cnt10, see10(false), cnt10, fix10(false), cnt10, find10]), quick: see10(false) },
+  { id: '1A1-2', unit: 1, rounds: 6, gen: seqOf([cnt10, see10(true), order10(true), fix10(true), cmp10(true), cnt10]), quick: see10(true) },
+  { id: '1A1-3', unit: 1, rounds: 6, gen: seqOf([order10(false), fix10(false), hop10, order10(false), find10, hop10]), quick: fix10(false) },
+  { id: '1A1-4', unit: 1, rounds: 6, gen: seqOf([cmp10(false), cnt10, cmp10(false), order10(false), hop10, cmp10(false)]), quick: big10 },
+  { id: '1A1-5', unit: 1, rounds: 10, big: true, gen: seqOf([cnt10, order10(false), cmp10(false), see10(true), hop10, fix10(false), cnt10, find10, order10(true), cmp10(false)]) },
+  // 第 2 章：数的分与合
+  { id: '1A2-1', unit: 2, rounds: 6, gen: seqOf([partsS([6, 7]), pairN([6, 7]), partsS([6, 7]), cnt10, bondQ([6, 7]), partsS([6, 7])]), quick: bondQ([6, 7]) },
+  { id: '1A2-2', unit: 2, rounds: 6, gen: seqOf([partsS([8, 9]), order10(false), pairN([8, 9]), bondQ([8, 9]), cmp10(false), partsS([8, 9])]), quick: bondQ([8, 9]) },
+  { id: '1A2-3', unit: 2, rounds: 6, gen: seqOf([partsS(10), pairQ, hopTen, partsS(10), pairQ, bondQ(10)]), quick: bondQ(10) },
+  { id: '1A2-4', unit: 2, rounds: 6, gen: seqOf([pairQ, seat10, partsS(10), hopTen, seat10, partsS(10)]), quick: seat10 },
+  { id: '1A2-5', unit: 2, rounds: 10, big: true, gen: seqOf([partsS([6, 7, 8, 9]), pairN([6, 7, 8, 9]), cnt10, seat10, bondQ([6, 7, 8, 9, 10]), order10(false), pairQ, cmp10(false), partsS(10), hopTen]) },
+  // 第 3 章：10 以内的加法
+  { id: '1A3-1', unit: 3, rounds: 6, gen: seqOf([tog2, cnt10, tog2, fish10(calc10('+')), partsS([5, 6, 7, 8]), tog2]), quick: tun10(calc10('+')) },
+  { id: '1A3-2', unit: 3, rounds: 6, gen: seqOf([brd10, fact10('+'), brd10, ticket10('+'), tog2, brd10]), quick: tun10(calc10('+')) },
+  { id: '1A3-3', unit: 3, rounds: 6, gen: seqOf([brd10, fact10('+', true), partsS([6, 7, 8, 9]), tun10(calc10('+', true)), fact10('+', true), tog2]), quick: tun10(calc10('+', true)) },
+  { id: '1A3-4', unit: 3, rounds: 6, gen: seqOf([hopK('+'), brd10, hopK('+'), fix10(false), hopK('+'), fish10(calc10('+'))]), quick: tun10(calc10('+')) },
+  { id: '1A3-5', unit: 3, rounds: 6, gen: seqOf([brd10, ticket10('+'), tog2, hopK('+'), ticket10('+'), brd10]), quick: tun10(miss10('+')) },
+  { id: '1A3-6', unit: 3, rounds: 6, gen: seqOf([ticket10('+'), fact10('+'), brd10, fact10('+', true), hopK('+'), fp10(calc10('+'))]), quick: tun10(calc10('+')) },
+  { id: '1A3-7', unit: 3, rounds: 10, big: true, gen: seqOf([brd10, tog2, fact10('+'), hopK('+'), ticket10('+'), partsS([7, 8, 9, 10]), tun10(miss10('+')), brd10, fact10('+', true), fp10(calc10('+'))]) },
+  // 第 4 章：10 以内的减法
+  { id: '1A4-1', unit: 4, rounds: 6, gen: seqOf([off10(false), fact10('-'), off10(false), fish10(calc10('-')), brd10, off10(false)]), quick: tun10(calc10('-')) },
+  { id: '1A4-2', unit: 4, rounds: 6, gen: seqOf([partsS([6, 7, 8, 9, 10]), off10(false), partsS([6, 7, 8, 9, 10]), ticket10('-'), tun10(miss10('-')), off10(false)]), quick: tun10(miss10('-')) },
+  { id: '1A4-3', unit: 4, rounds: 6, gen: seqOf([hopK('-'), off10(false), hopK('-'), fix10(false), hopK('-'), fact10('-')]), quick: tun10(calc10('-')) },
+  { id: '1A4-4', unit: 4, rounds: 6, gen: seqOf([off10(true), fact10('-', true), tog2, fact10('-', true), off10(true), fish10(calc10('-', true))]), quick: tun10(calc10('-', true)) },
+  { id: '1A4-5', unit: 4, rounds: 6, gen: seqOf([partsS([7, 8, 9, 10]), off10(false), tun10(miss10('-')), partsS([7, 8, 9, 10]), fact10('-'), off10(false)]), quick: tun10(miss10('-')) },
+  { id: '1A4-6', unit: 4, rounds: 6, gen: seqOf([fam10, brd10, fam10, off10(false), fish10(calc10('mix')), fam10]), quick: tun10(calc10('mix')) },
+  { id: '1A4-7', unit: 4, rounds: 6, gen: seqOf([story10, off10(false), story10, hopK('-'), story10, fp10(calc10('mix'))]), quick: tun10(calc10('mix')) },
+  { id: '1A4-8', unit: 4, rounds: 6, gen: seqOf([ticket10('-'), fact10('-'), fam10, fp10(calc10('-')), fact10('-', true), hopK('-')]), quick: tun10(calc10('-')) },
+  { id: '1A4-9', unit: 4, rounds: 10, big: true, gen: seqOf([off10(false), fam10, fact10('-'), hopK('-'), ticket10('mix'), partsS([7, 8, 9, 10]), tun10(miss10('mix')), story10, brd10, fp10(calc10('mix'))]) },
   // 第 10 章：长度。这八站是后来补在最前面的
-  { id: '1B10-1', unit: 1, rounds: 6, gen: seqOf([lenPick, lenOrder, lenGap, lenPick, lenOrder, lenGap]), quick: lenPick },
-  { id: '1B10-2', unit: 1, rounds: 6, gen: seqOf([rope, lenGap, rope, lenOrder, rope, () => lenPick(3)]), quick: rope },
-  { id: '1B10-3', unit: 1, rounds: 6, gen: seqOf([unitsS, (l) => tunnel(barQ(l)), unitsS, rope, barDiff, unitsS]), quick: (l) => tunnel(barQ(l)) },
-  { id: '1B10-4', unit: 1, rounds: 10, big: true, gen: seqOf([lenOrder, (l) => tunnel(barQ(l)), rope, unitsS, rope, unitsS, rope, unitsS, barDiff, (l) => fp(barQ(l), l)]) },
+  { id: '1B10-1', unit: 5, rounds: 6, gen: seqOf([lenPick, lenOrder, lenGap, lenPick, lenOrder, lenGap]), quick: lenPick },
+  { id: '1B10-2', unit: 5, rounds: 6, gen: seqOf([rope, lenGap, rope, lenOrder, rope, () => lenPick(3)]), quick: rope },
+  { id: '1B10-3', unit: 5, rounds: 6, gen: seqOf([unitsS, (l) => tunnel(barQ(l)), unitsS, rope, barDiff, unitsS]), quick: (l) => tunnel(barQ(l)) },
+  { id: '1B10-4', unit: 5, rounds: 10, big: true, gen: seqOf([lenOrder, (l) => tunnel(barQ(l)), rope, unitsS, rope, unitsS, rope, unitsS, barDiff, (l) => fp(barQ(l), l)]) },
   // 第 11 章：比多少、看图表
-  { id: '1B11-1', unit: 2, rounds: 6, gen: seqOf([matchS, barDiff, matchS, (l) => tunnel(model('more')(l)), lenOrder, matchQ]), quick: (l) => tunnel(model('more')(l)) },
-  { id: '1B11-2', unit: 2, rounds: 6, gen: seqOf([fillS, barDiff, fillS, lenGap, fillQ, (l) => fp(model('mix')(l), l)]), quick: (l) => fish(model('few')(l)) },
-  { id: '1B11-3', unit: 2, rounds: 6, gen: seqOf([graphS('n', true), (l) => graphS(pick(['most', 'least']))(l), matchS, graphS('more', true), barDiff, lenOrder]), quick: graphS('n') },
-  { id: '1B11-4', unit: 2, rounds: 10, big: true, gen: seqOf([matchS, (l) => tunnel(model('more')(l)), graphS('most'), fillS, rope, graphS('more', true), lenPick, (l) => fp(model('mix')(l), l), unitsS, graphS('least')]) },
+  { id: '1B11-1', unit: 6, rounds: 6, gen: seqOf([matchS, barDiff, matchS, (l) => tunnel(model('more')(l)), lenOrder, matchQ]), quick: (l) => tunnel(model('more')(l)) },
+  { id: '1B11-2', unit: 6, rounds: 6, gen: seqOf([fillS, barDiff, fillS, lenGap, fillQ, (l) => fp(model('mix')(l), l)]), quick: (l) => fish(model('few')(l)) },
+  { id: '1B11-3', unit: 6, rounds: 6, gen: seqOf([graphS('n', true), (l) => graphS(pick(['most', 'least']))(l), matchS, graphS('more', true), barDiff, lenOrder]), quick: graphS('n') },
+  { id: '1B11-4', unit: 6, rounds: 10, big: true, gen: seqOf([matchS, (l) => tunnel(model('more')(l)), graphS('most'), fillS, rope, graphS('more', true), lenPick, (l) => fp(model('mix')(l), l), unitsS, graphS('least')]) },
   // 第 12 章：40 以内的数
-  { id: '1B12-1', unit: 3, rounds: 6, gen: seqOf([cnt, cnt, (l) => fix(l, false), (l) => fish(qFindUp(l)), cnt, (l) => fix(l, false)]), quick: (l) => fish(qFindUp(l)) },
-  { id: '1B12-2', unit: 3, rounds: 6, gen: seqOf([bld, (l) => ticket('tens', l), bld, (l) => fp(qTensQ(l), l), bld, (l) => ticket('tens', l)]), quick: (l) => fish(qTensQ(l)) },
-  { id: '1B12-3', unit: 3, rounds: 6, gen: seqOf([hopQ, hopQ, (l) => fix(l, true), bld, hopQ, (l) => (l > 1 ? fish(qNear(l)) : fix(l, true))]), quick: (l) => tunnel(qHopQ(l)) },
-  { id: '1B12-4', unit: 3, rounds: 6, gen: seqOf([cmp, order, cmp, (l) => fish(qBig(l)), order, cmp]), quick: cmp },
-  { id: '1B12-5', unit: 3, rounds: 10, big: true, gen: seqOf([(l) => fix(l, false), (l) => ticket('tens', l), hopQ, order, (l) => fp(qTensQ(l), l), (l) => fix(l, true), bld, cmp, (l) => ticket('tens', l), (l) => fish(qBig(l))]) },
-  { id: '1B13-1', unit: 4, rounds: 6, gen: seqOf([brd, brd, ticketG(addNo, '+'), brd, hopQ, (l) => fp(fAdd(addNo)(l), l)]), quick: (l) => tunnel(fAdd(addNo)(l)) },
-  { id: '1B13-2', unit: 4, rounds: 6, gen: seqOf([off, off, (l) => fish(fSub(subNo)(l)), off, (l) => fix(l, false), (l) => ticket('sub', l)]), quick: (l) => fish(fSub(subNo)(l)) },
-  { id: '1B13-3', unit: 4, rounds: 6, gen: seqOf([pairQ, brdFill, brdFill, (l) => ticket('add', l), brdFill, (l) => fp(fAdd(addCross)(l), l)]), quick: (l) => tunnel(fAdd(addCross)(l)) },
-  { id: '1B13-4', unit: 4, rounds: 6, gen: seqOf([chainFact('+'), chainFact('+'), chainFact('+'), (l) => ticket('add', l), brdFill, (l) => fp(fAdd(chainAdd)(l), l)]), quick: (l) => fish(fAdd(addCross)(l)) },
-  { id: '1B13-5', unit: 4, rounds: 6, gen: seqOf([pairQ, offTen, offTen, (l) => tunnel(fSub(subTen)(l)), offTen, (l) => ticket('sub', l)]), quick: (l) => fish(fSub(subTen)(l)) },
-  { id: '1B13-6', unit: 4, rounds: 6, gen: seqOf([chainFact('-'), chainFact('-'), chainFact('-'), (l) => ticket('mix', l), offTen, (l) => fp(fSub(chainSub)(l), l)]), quick: (l) => tunnel(fSub(subTen)(l)) },
-  { id: '1B13-7', unit: 4, rounds: 6, gen: seqOf([thr, thr, pairQ, (l) => tunnel(q3t(l)), thr, (l) => ticket('add', l)]), quick: q3 },
-  { id: '1B13-8', unit: 4, rounds: 10, big: true, gen: seqOf([brd, (l) => ticket('mix', l), offTen, pairQ, (l) => tunnel(fAdd(addCross)(l)), off, (l) => ticket('add', l), thr, brdFill, (l) => fp(fSub(chainSub)(l), l)]) },
+  { id: '1B12-1', unit: 7, rounds: 6, gen: seqOf([cnt, cnt, (l) => fix(l, false), (l) => fish(qFindUp(l)), cnt, (l) => fix(l, false)]), quick: (l) => fish(qFindUp(l)) },
+  { id: '1B12-2', unit: 7, rounds: 6, gen: seqOf([bld, (l) => ticket('tens', l), bld, (l) => fp(qTensQ(l), l), bld, (l) => ticket('tens', l)]), quick: (l) => fish(qTensQ(l)) },
+  { id: '1B12-3', unit: 7, rounds: 6, gen: seqOf([hopQ, hopQ, (l) => fix(l, true), bld, hopQ, (l) => (l > 1 ? fish(qNear(l)) : fix(l, true))]), quick: (l) => tunnel(qHopQ(l)) },
+  { id: '1B12-4', unit: 7, rounds: 6, gen: seqOf([cmp, order, cmp, (l) => fish(qBig(l)), order, cmp]), quick: cmp },
+  { id: '1B12-5', unit: 7, rounds: 10, big: true, gen: seqOf([(l) => fix(l, false), (l) => ticket('tens', l), hopQ, order, (l) => fp(qTensQ(l), l), (l) => fix(l, true), bld, cmp, (l) => ticket('tens', l), (l) => fish(qBig(l))]) },
+  { id: '1B13-1', unit: 8, rounds: 6, gen: seqOf([brd, brd, ticketG(addNo, '+'), brd, hopQ, (l) => fp(fAdd(addNo)(l), l)]), quick: (l) => tunnel(fAdd(addNo)(l)) },
+  { id: '1B13-2', unit: 8, rounds: 6, gen: seqOf([off, off, (l) => fish(fSub(subNo)(l)), off, (l) => fix(l, false), (l) => ticket('sub', l)]), quick: (l) => fish(fSub(subNo)(l)) },
+  { id: '1B13-3', unit: 8, rounds: 6, gen: seqOf([pairQ, brdFill, brdFill, (l) => ticket('add', l), brdFill, (l) => fp(fAdd(addCross)(l), l)]), quick: (l) => tunnel(fAdd(addCross)(l)) },
+  { id: '1B13-4', unit: 8, rounds: 6, gen: seqOf([chainFact('+'), chainFact('+'), chainFact('+'), (l) => ticket('add', l), brdFill, (l) => fp(fAdd(chainAdd)(l), l)]), quick: (l) => fish(fAdd(addCross)(l)) },
+  { id: '1B13-5', unit: 8, rounds: 6, gen: seqOf([pairQ, offTen, offTen, (l) => tunnel(fSub(subTen)(l)), offTen, (l) => ticket('sub', l)]), quick: (l) => fish(fSub(subTen)(l)) },
+  { id: '1B13-6', unit: 8, rounds: 6, gen: seqOf([chainFact('-'), chainFact('-'), chainFact('-'), (l) => ticket('mix', l), offTen, (l) => fp(fSub(chainSub)(l), l)]), quick: (l) => tunnel(fSub(subTen)(l)) },
+  { id: '1B13-7', unit: 8, rounds: 6, gen: seqOf([thr, thr, pairQ, (l) => tunnel(q3t(l)), thr, (l) => ticket('add', l)]), quick: q3 },
+  { id: '1B13-8', unit: 8, rounds: 10, big: true, gen: seqOf([brd, (l) => ticket('mix', l), offTen, pairQ, (l) => tunnel(fAdd(addCross)(l)), off, (l) => ticket('add', l), thr, brdFill, (l) => fp(fSub(chainSub)(l), l)]) },
   // 第 14 章：分组和平分
-  { id: '1B14-1', unit: 5, rounds: 6, gen: seqOf([eqS, eqS, (l) => tunnel(eqQ(l)), eqS, ticketEq, thr]), quick: (l) => tunnel(eqQ(l)) },
-  { id: '1B14-2', unit: 5, rounds: 6, gen: seqOf([shareS, shareS, ticketEq, (l) => shareS(l, 'ask'), eqS, (l) => tunnel(eqQ(l))]), quick: (l) => shareS(l, 'ask') },
-  { id: '1B14-3', unit: 5, rounds: 6, gen: seqOf([grpS, grpS, shareS, (l) => grpS(l, 'ask'), ticketEq, eqS]), quick: (l) => grpS(l, 'ask') },
-  { id: '1B14-4', unit: 5, rounds: 10, big: true, gen: seqOf([eqS, (l) => shareS(l, 'ask'), grpS, ticketEq, (l) => tunnel(eqQ(l)), shareS, (l) => grpS(l, 'ask'), ticketEq, (l) => eqS(l, 'ask'), (l) => fp(eqQ(l), l)]) },
+  { id: '1B14-1', unit: 9, rounds: 6, gen: seqOf([eqS, eqS, (l) => tunnel(eqQ(l)), eqS, ticketEq, thr]), quick: (l) => tunnel(eqQ(l)) },
+  { id: '1B14-2', unit: 9, rounds: 6, gen: seqOf([shareS, shareS, ticketEq, (l) => shareS(l, 'ask'), eqS, (l) => tunnel(eqQ(l))]), quick: (l) => shareS(l, 'ask') },
+  { id: '1B14-3', unit: 9, rounds: 6, gen: seqOf([grpS, grpS, shareS, (l) => grpS(l, 'ask'), ticketEq, eqS]), quick: (l) => grpS(l, 'ask') },
+  { id: '1B14-4', unit: 9, rounds: 10, big: true, gen: seqOf([eqS, (l) => shareS(l, 'ask'), grpS, ticketEq, (l) => tunnel(eqQ(l)), shareS, (l) => grpS(l, 'ask'), ticketEq, (l) => eqS(l, 'ask'), (l) => fp(eqQ(l), l)]) },
   // 第 15 章：一半和四分之一
-  { id: '1B15-1', unit: 6, rounds: 6, gen: seqOf([(l) => paintS(2, l, true), (l) => cutPick(2, l), (l) => paintS(2, l), (l) => shadePick(2, l), (l) => cutPick(2, l), () => joinS(2)]), quick: (l) => cutPick(2, l) },
-  { id: '1B15-2', unit: 6, rounds: 6, gen: seqOf([(l) => paintS(4, l, true), (l) => cutPick(4, l), (l) => paintS(4, l), (l) => shadePick(4, l), shareS, () => joinS(4)]), quick: (l) => cutPick(4, l) },
-  { id: '1B15-3', unit: 6, rounds: 10, big: true, gen: seqOf([(l) => cutPick(2, l), (l) => shadePick(2, l), (l) => paintS(4, l), (l) => cutPick(4, l), (l) => tunnel(eqQ(l)), (l) => shadePick(4, l), (l) => shareS(l, 'ask'), (l) => paintS(2, Math.max(l, 3)), () => joinS(4), (l) => paintS(4, l)]) },
+  { id: '1B15-1', unit: 10, rounds: 6, gen: seqOf([(l) => paintS(2, l, true), (l) => cutPick(2, l), (l) => paintS(2, l), (l) => shadePick(2, l), (l) => cutPick(2, l), () => joinS(2)]), quick: (l) => cutPick(2, l) },
+  { id: '1B15-2', unit: 10, rounds: 6, gen: seqOf([(l) => paintS(4, l, true), (l) => cutPick(4, l), (l) => paintS(4, l), (l) => shadePick(4, l), shareS, () => joinS(4)]), quick: (l) => cutPick(4, l) },
+  { id: '1B15-3', unit: 10, rounds: 10, big: true, gen: seqOf([(l) => cutPick(2, l), (l) => shadePick(2, l), (l) => paintS(4, l), (l) => cutPick(4, l), (l) => tunnel(eqQ(l)), (l) => shadePick(4, l), (l) => shareS(l, 'ask'), (l) => paintS(2, Math.max(l, 3)), () => joinS(4), (l) => paintS(4, l)]) },
   // 第 16 章：100 以内的数
-  { id: '1B16-1', unit: 7, rounds: 6, gen: seqOf([bldT, (l) => fix100(l, 'tens'), hopT, (l) => fish(qFindT(l)), bldT, (l) => fix100(l, 'tens')]), quick: (l) => fix100(l, 'tens') },
-  { id: '1B16-2', unit: 7, rounds: 6, gen: seqOf([bld100, ticketT, bld100, (l) => fp(qTens100(l), l), bld100, ticketT]), quick: (l) => fish(qTens100(l)) },
-  { id: '1B16-3', unit: 7, rounds: 6, gen: seqOf([chartQ, (l) => fix100(l, 'ones'), chartQ, hopT, chartQ, (l) => fix100(l, l > 1 ? 'skip' : 'ones')]), quick: chartQ },
-  { id: '1B16-4', unit: 7, rounds: 6, gen: seqOf([cmp100, order100, cmp100, (l) => fish(qBig100(l)), order100, cmp100]), quick: cmp100 },
-  { id: '1B16-5', unit: 7, rounds: 10, big: true, gen: seqOf([(l) => fix100(l, 'tens'), ticketT, chartQ, order100, (l) => fp(qTens100(l), l), (l) => fix100(l, 'skip'), cmp100, hopT, (l) => fish(qBig100(l)), chartQ]) },
+  { id: '1B16-1', unit: 11, rounds: 6, gen: seqOf([bldT, (l) => fix100(l, 'tens'), hopT, (l) => fish(qFindT(l)), bldT, (l) => fix100(l, 'tens')]), quick: (l) => fix100(l, 'tens') },
+  { id: '1B16-2', unit: 11, rounds: 6, gen: seqOf([bld100, ticketT, bld100, (l) => fp(qTens100(l), l), bld100, ticketT]), quick: (l) => fish(qTens100(l)) },
+  { id: '1B16-3', unit: 11, rounds: 6, gen: seqOf([chartQ, (l) => fix100(l, 'ones'), chartQ, hopT, chartQ, (l) => fix100(l, l > 1 ? 'skip' : 'ones')]), quick: chartQ },
+  { id: '1B16-4', unit: 11, rounds: 6, gen: seqOf([cmp100, order100, cmp100, (l) => fish(qBig100(l)), order100, cmp100]), quick: cmp100 },
+  { id: '1B16-5', unit: 11, rounds: 10, big: true, gen: seqOf([(l) => fix100(l, 'tens'), ticketT, chartQ, order100, (l) => fp(qTens100(l), l), (l) => fix100(l, 'skip'), cmp100, hopT, (l) => fish(qBig100(l)), chartQ]) },
   // 第 17 章：100 以内的加和减
-  { id: '1B17-1', unit: 8, rounds: 6, gen: seqOf([brd100, brd100, (l) => tunnel(calc(P.addOnes)(l)), brd100, (l) => pad(calc(P.addOnes)(l)), ticketG(P.addOnes, '+')]), quick: (l) => tunnel(calc(P.addOnes)(l)) },
-  { id: '1B17-2', unit: 8, rounds: 6, gen: seqOf([adj(P.addTens), hopT, adj(P.addTens), ticketG(P.addTens, '+'), adj(P.addTens), (l) => fp(calc(P.addTens)(l), l)]), quick: (l) => fish(calc(P.addTens)(l)) },
-  { id: '1B17-3', unit: 8, rounds: 6, gen: seqOf([pairQ, brdFill100, brdFill100, ticketC('+'), brdFill100, (l) => fp(calc(P.addCross)(l), l)]), quick: (l) => tunnel(calc(P.addCross)(l)) },
-  { id: '1B17-4', unit: 8, rounds: 6, gen: seqOf([adj(P.addTwo), adj(P.addTwo), ticketC('+'), (l) => tunnel(calc(P.addTwo)(l)), adj(P.addTwo), brdFill100]), quick: (l) => tunnel(calc(P.addTwo)(l)) },
-  { id: '1B17-5', unit: 8, rounds: 6, gen: seqOf([off100(P.subOnes), off100(P.subOnes), order100, off100(P.subOnes), () => fix100(3, 'ones'), (l) => fp(calc(P.subOnes)(l), l)]), quick: (l) => fish(calc(P.subOnes)(l)) },
-  { id: '1B17-6', unit: 8, rounds: 6, gen: seqOf([pairQ, off100(P.subFromTens), off100(P.subFromTens), (l) => tunnel(calc(P.subFromTens)(l)), off100(P.subFromTens), hopT]), quick: (l) => tunnel(calc(P.subFromTens)(l)) },
-  { id: '1B17-7', unit: 8, rounds: 6, gen: seqOf([off100(P.subCross), off100(P.subCross), (l) => fish(calc(P.subCross)(l)), off100(P.subCross), (l) => pad(calc(P.subCross)(l)), ticketG(P.subCross, '-')]), quick: (l) => fish(calc(P.subCross)(l)) },
-  { id: '1B17-8', unit: 8, rounds: 6, gen: seqOf([adj(P.subTens), adj(P.subTens), () => fix100(3, 'skip'), ticketG(P.subTens, '-'), adj(P.subTens), (l) => fp(calc(P.subTens)(l), l)]), quick: (l) => tunnel(calc(P.subTens)(l)) },
-  { id: '1B17-9', unit: 8, rounds: 6, gen: seqOf([adj(P.subTwo), adj(P.subTwo), ticketC('mix'), (l) => fish(calc(P.subTwo)(l)), adj(P.subTwo), off100(P.subCross)]), quick: (l) => fish(calc(P.subTwo)(l)) },
-  { id: '1B17-10', unit: 8, rounds: 10, big: true, gen: seqOf([brd100, (l) => fp(calc(P.subOnes)(l), l), ticketC('mix'), hopT, off100(P.subFromTens), adj(P.addTwo), ticketG(P.addCross, '+'), off100(P.subCross), (l) => tunnel(calc(P.subTens)(l)), adj(P.subTwo)]) },
+  { id: '1B17-1', unit: 12, rounds: 6, gen: seqOf([brd100, brd100, (l) => tunnel(calc(P.addOnes)(l)), brd100, (l) => pad(calc(P.addOnes)(l)), ticketG(P.addOnes, '+')]), quick: (l) => tunnel(calc(P.addOnes)(l)) },
+  { id: '1B17-2', unit: 12, rounds: 6, gen: seqOf([adj(P.addTens), hopT, adj(P.addTens), ticketG(P.addTens, '+'), adj(P.addTens), (l) => fp(calc(P.addTens)(l), l)]), quick: (l) => fish(calc(P.addTens)(l)) },
+  { id: '1B17-3', unit: 12, rounds: 6, gen: seqOf([pairQ, brdFill100, brdFill100, ticketC('+'), brdFill100, (l) => fp(calc(P.addCross)(l), l)]), quick: (l) => tunnel(calc(P.addCross)(l)) },
+  { id: '1B17-4', unit: 12, rounds: 6, gen: seqOf([adj(P.addTwo), adj(P.addTwo), ticketC('+'), (l) => tunnel(calc(P.addTwo)(l)), adj(P.addTwo), brdFill100]), quick: (l) => tunnel(calc(P.addTwo)(l)) },
+  { id: '1B17-5', unit: 12, rounds: 6, gen: seqOf([off100(P.subOnes), off100(P.subOnes), order100, off100(P.subOnes), () => fix100(3, 'ones'), (l) => fp(calc(P.subOnes)(l), l)]), quick: (l) => fish(calc(P.subOnes)(l)) },
+  { id: '1B17-6', unit: 12, rounds: 6, gen: seqOf([pairQ, off100(P.subFromTens), off100(P.subFromTens), (l) => tunnel(calc(P.subFromTens)(l)), off100(P.subFromTens), hopT]), quick: (l) => tunnel(calc(P.subFromTens)(l)) },
+  { id: '1B17-7', unit: 12, rounds: 6, gen: seqOf([off100(P.subCross), off100(P.subCross), (l) => fish(calc(P.subCross)(l)), off100(P.subCross), (l) => pad(calc(P.subCross)(l)), ticketG(P.subCross, '-')]), quick: (l) => fish(calc(P.subCross)(l)) },
+  { id: '1B17-8', unit: 12, rounds: 6, gen: seqOf([adj(P.subTens), adj(P.subTens), () => fix100(3, 'skip'), ticketG(P.subTens, '-'), adj(P.subTens), (l) => fp(calc(P.subTens)(l), l)]), quick: (l) => tunnel(calc(P.subTens)(l)) },
+  { id: '1B17-9', unit: 12, rounds: 6, gen: seqOf([adj(P.subTwo), adj(P.subTwo), ticketC('mix'), (l) => fish(calc(P.subTwo)(l)), adj(P.subTwo), off100(P.subCross)]), quick: (l) => fish(calc(P.subTwo)(l)) },
+  { id: '1B17-10', unit: 12, rounds: 10, big: true, gen: seqOf([brd100, (l) => fp(calc(P.subOnes)(l), l), ticketC('mix'), hopT, off100(P.subFromTens), adj(P.addTwo), ticketG(P.addCross, '+'), off100(P.subCross), (l) => tunnel(calc(P.subTens)(l)), adj(P.subTwo)]) },
   // 第 18 章：认钟表
-  { id: '1B18-1', unit: 9, rounds: 6, gen: seqOf([clkSet('hour'), clkPick('hour'), clkSet('hour'), ticketC('mix'), order100, clkTun('hour')]), quick: clkTun('hour') },
-  { id: '1B18-2', unit: 9, rounds: 6, gen: seqOf([clkSet('half'), clkTun('half'), clkSet('half'), adj(P.addTwo), (l) => paintS(2, l), clkPick('half')]), quick: clkFish('half') },
-  { id: '1B18-3', unit: 9, rounds: 6, gen: seqOf([clkSet('five'), clkFish('five'), eqS, clkPick('five'), off100(P.subCross), clkSet('five')]), quick: clkTun('five') },
-  { id: '1B18-4', unit: 9, rounds: 10, big: true, gen: seqOf([clkTun('hour'), clkSet('half'), adj(P.subTwo), clkPick('five'), clkSet('five'), ticketC('mix'), clkFish('half'), hopT, brdFill100, clkSet('mix')]) },
+  { id: '1B18-1', unit: 13, rounds: 6, gen: seqOf([clkSet('hour'), clkPick('hour'), clkSet('hour'), ticketC('mix'), order100, clkTun('hour')]), quick: clkTun('hour') },
+  { id: '1B18-2', unit: 13, rounds: 6, gen: seqOf([clkSet('half'), clkTun('half'), clkSet('half'), adj(P.addTwo), (l) => paintS(2, l), clkPick('half')]), quick: clkFish('half') },
+  { id: '1B18-3', unit: 13, rounds: 6, gen: seqOf([clkSet('five'), clkFish('five'), eqS, clkPick('five'), off100(P.subCross), clkSet('five')]), quick: clkTun('five') },
+  { id: '1B18-4', unit: 13, rounds: 10, big: true, gen: seqOf([clkTun('hour'), clkSet('half'), adj(P.subTwo), clkPick('five'), clkSet('five'), ticketC('mix'), clkFish('half'), hopT, brdFill100, clkSet('mix')]) },
   // 第 19 章：认钱。中文用人民币，英文用美元
-  { id: '1B19-1', unit: 10, rounds: 6, gen: seqOf([coinPick, pay('coin'), clkSet('five'), pay('coin'), mTun(moneyQ('coin')), pay('coin')]), quick: coinVal('tunnel') },
-  { id: '1B19-2', unit: 10, rounds: 6, gen: seqOf([pay('count'), mTun(moneyQ('count')), pileS('count'), clkSet('half'), pay('count'), mFp(moneyQ('count'))]), quick: mTun(moneyQ('count')) },
-  { id: '1B19-3', unit: 10, rounds: 6, gen: seqOf([pay('bill'), mFish(moneyQ('bill')), pileS('bill'), ticketC('mix'), mFp(moneyQ('bill')), pay('bill')]), quick: mFish(moneyQ('bill')) },
-  { id: '1B19-4', unit: 10, rounds: 6, gen: seqOf([pay('shop'), mTun(sum2), pay('shop'), adj(P.addTwo), pileS('bill'), mTun(change)]), quick: mTun(sum2) },
-  { id: '1B19-5', unit: 10, rounds: 10, big: true, gen: seqOf([clkTun('five'), pay('count'), clkSet('half'), mTun(sum2), pileS('bill'), ticketC('mix'), clkSet('five'), cost, adj(P.subTwo), pay('shop')]) },
+  { id: '1B19-1', unit: 14, rounds: 6, gen: seqOf([coinPick, pay('coin'), clkSet('five'), pay('coin'), mTun(moneyQ('coin')), pay('coin')]), quick: coinVal('tunnel') },
+  { id: '1B19-2', unit: 14, rounds: 6, gen: seqOf([pay('count'), mTun(moneyQ('count')), pileS('count'), clkSet('half'), pay('count'), mFp(moneyQ('count'))]), quick: mTun(moneyQ('count')) },
+  { id: '1B19-3', unit: 14, rounds: 6, gen: seqOf([pay('bill'), mFish(moneyQ('bill')), pileS('bill'), ticketC('mix'), mFp(moneyQ('bill')), pay('bill')]), quick: mFish(moneyQ('bill')) },
+  { id: '1B19-4', unit: 14, rounds: 6, gen: seqOf([pay('shop'), mTun(sum2), pay('shop'), adj(P.addTwo), pileS('bill'), mTun(change)]), quick: mTun(sum2) },
+  { id: '1B19-5', unit: 14, rounds: 10, big: true, gen: seqOf([clkTun('five'), pay('count'), clkSet('half'), mTun(sum2), pileS('bill'), ticketC('mix'), clkSet('five'), cost, adj(P.subTwo), pay('shop')]) },
   // ── 二年级上册 ──
   // 第 1 章：1000 以内的数
-  { id: '2A1-1', unit: 11, rounds: 6, gen: seqOf([dialS('blocks'), (l) => tun3(htoQ(l)), fix3('hundreds'), dialS('blocks'), ticketC('mix'), dialS('blocks')]), quick: (l) => tun3(htoQ(l)) },
-  { id: '2A1-2', unit: 11, rounds: 6, gen: seqOf([dialS('expand'), dialS('hear'), fix3('hundreds'), dialS('words'), hopT, (l) => fp3(htoQ(l), l)]), quick: (l) => fish3(htoQ(l)) },
-  { id: '2A1-3', unit: 11, rounds: 6, gen: seqOf([splitS, (l) => tun3(digitQ(l)), splitS, ticketC('+'), dialS('words'), splitS]), quick: (l) => tun3(digitQ(l)) },
-  { id: '2A1-4', unit: 11, rounds: 6, gen: seqOf([cmpS, order3, cmpS, (l) => fish(big3Q(l)), cmpS, order3]), quick: (l) => fish(big3Q(l)) },
-  { id: '2A1-5', unit: 11, rounds: 6, gen: seqOf([zoomS, fix3('tens'), zoomS, (l) => tun3(nearQ(l)), zoomS, fix3('ones')]), quick: (l) => tun3(nearQ(l)) },
-  { id: '2A1-6', unit: 11, rounds: 10, big: true, gen: seqOf([dialS('blocks'), splitS, cmpS, zoomS, dialS('hear'), (l) => fish3(digitQ(l)), order3, fix3('tens'), dialS('words'), (l) => fp3(nearQ(l), l)]) },
+  { id: '2A1-1', unit: 15, rounds: 6, gen: seqOf([dialS('blocks'), (l) => tun3(htoQ(l)), fix3('hundreds'), dialS('blocks'), ticketC('mix'), dialS('blocks')]), quick: (l) => tun3(htoQ(l)) },
+  { id: '2A1-2', unit: 15, rounds: 6, gen: seqOf([dialS('expand'), dialS('hear'), fix3('hundreds'), dialS('words'), hopT, (l) => fp3(htoQ(l), l)]), quick: (l) => fish3(htoQ(l)) },
+  { id: '2A1-3', unit: 15, rounds: 6, gen: seqOf([splitS, (l) => tun3(digitQ(l)), splitS, ticketC('+'), dialS('words'), splitS]), quick: (l) => tun3(digitQ(l)) },
+  { id: '2A1-4', unit: 15, rounds: 6, gen: seqOf([cmpS, order3, cmpS, (l) => fish(big3Q(l)), cmpS, order3]), quick: (l) => fish(big3Q(l)) },
+  { id: '2A1-5', unit: 15, rounds: 6, gen: seqOf([zoomS, fix3('tens'), zoomS, (l) => tun3(nearQ(l)), zoomS, fix3('ones')]), quick: (l) => tun3(nearQ(l)) },
+  { id: '2A1-6', unit: 15, rounds: 10, big: true, gen: seqOf([dialS('blocks'), splitS, cmpS, zoomS, dialS('hear'), (l) => fish3(digitQ(l)), order3, fix3('tens'), dialS('words'), (l) => fp3(nearQ(l), l)]) },
   // 第 2 章：加法和减法（一）：凑整十的算法，线段图
-  { id: '2A2-1', unit: 12, rounds: 6, gen: seqOf([bond2('+'), ticket20('+'), bond2('+'), pairQ, bond2('+'), fp20(calc20('+'))]), quick: fish20(calc20('+')) },
-  { id: '2A2-2', unit: 12, rounds: 6, gen: seqOf([bond2('-'), ticket20('-'), bond2('-'), tun20(calc20('-')), bond2('-'), ticket20('mix')]), quick: tun20(calc20('-')) },
-  { id: '2A2-3', unit: 12, rounds: 6, gen: seqOf([story('pw'), story('pw'), fam('pw'), bond2('-'), tun20(miss20), story('pw')]), quick: tun20(miss20) },
-  { id: '2A2-4', unit: 12, rounds: 6, gen: seqOf([story('cmp'), story('cmp'), fam('cmp'), bond2('+'), fish20(calc20('mix')), story('cmp')]), quick: fish20(calc20('-')) },
-  { id: '2A2-5', unit: 12, rounds: 10, big: true, gen: seqOf([bond2('+'), story('pw'), ticket20('mix'), bond2('-'), story('cmp'), fam('pw'), tun20(calc20('-')), pairQ, fam('cmp'), fp20(calc20('mix'))]) },
+  { id: '2A2-1', unit: 16, rounds: 6, gen: seqOf([bond2('+'), ticket20('+'), bond2('+'), pairQ, bond2('+'), fp20(calc20('+'))]), quick: fish20(calc20('+')) },
+  { id: '2A2-2', unit: 16, rounds: 6, gen: seqOf([bond2('-'), ticket20('-'), bond2('-'), tun20(calc20('-')), bond2('-'), ticket20('mix')]), quick: tun20(calc20('-')) },
+  { id: '2A2-3', unit: 16, rounds: 6, gen: seqOf([story('pw'), story('pw'), fam('pw'), bond2('-'), tun20(miss20), story('pw')]), quick: tun20(miss20) },
+  { id: '2A2-4', unit: 16, rounds: 6, gen: seqOf([story('cmp'), story('cmp'), fam('cmp'), bond2('+'), fish20(calc20('mix')), story('cmp')]), quick: fish20(calc20('-')) },
+  { id: '2A2-5', unit: 16, rounds: 10, big: true, gen: seqOf([bond2('+'), story('pw'), ticket20('mix'), bond2('-'), story('cmp'), fam('pw'), tun20(calc20('-')), pairQ, fam('cmp'), fp20(calc20('mix'))]) },
   // 第 3 章：加法和减法（二）：三位数的竖式，进位和退位
-  { id: '2A3-1', unit: 13, rounds: 6, gen: seqOf([colS('+', 'n'), colS('-', 'n'), barS('pw', carry0), colS('+', 'n'), barS('cmp', carry0), cP('-', 'n')]), quick: cT('+', 'n') },
-  { id: '2A3-2', unit: 13, rounds: 6, gen: seqOf([rgS('+', 'o'), colS('+', 'o'), cT('+', 'o'), rgS('+', 'o'), colS('+', 'o'), cfS('+', 'o')]), quick: cT('+', 'o') },
-  { id: '2A3-3', unit: 13, rounds: 6, gen: seqOf([rgS('+', 't'), colS('+', 't'), cF('+', 't'), cfS('+', 't'), colS('+', 't'), rgS('+', 't')]), quick: cF('+', 't') },
-  { id: '2A3-4', unit: 13, rounds: 6, gen: seqOf([rgS('+', 'ot'), colS('+', 'ot'), cfS('+', 'ot'), rgS('+', 'ot'), colS('+', 'ot'), cP('+', 'ot')]), quick: cT('+', 'ot') },
-  { id: '2A3-5', unit: 13, rounds: 6, gen: seqOf([rgS('-', 'o'), colS('-', 'o'), cT('-', 'o'), rgS('-', 'o'), colS('-', 'o'), cfS('-', 'o')]), quick: cT('-', 'o') },
-  { id: '2A3-6', unit: 13, rounds: 6, gen: seqOf([rgS('-', 't'), colS('-', 't'), cfS('-', 't'), rgS('-', 't'), colS('-', 't'), cP('-', 't')]), quick: cF('-', 't') },
-  { id: '2A3-7', unit: 13, rounds: 6, gen: seqOf([rgS('-', 'ot'), colS('-', 'ot'), cfS('-', 'ot'), cT('-', 'ot'), colS('-', 'ot'), rgS('-', 'ot')]), quick: cT('-', 'ot') },
-  { id: '2A3-8', unit: 13, rounds: 6, gen: seqOf([rgS('-', 'z'), colS('-', 'z'), cfS('-', 'z'), colS('-', 'z'), rgS('-', 'z'), cP('-', 'z')]), quick: cF('-', 'z') },
-  { id: '2A3-9', unit: 13, rounds: 10, big: true, gen: seqOf([colS('+', 'ot'), rgS('-', 'o'), barS('pw', carry2), cfS('+', 't'), colS('-', 'ot'), cT('+', 'o'), barS('cmp', carry2), colS('-', 'z'), rgS('-', 't'), cP('+', 'ot')]) },
+  { id: '2A3-1', unit: 17, rounds: 6, gen: seqOf([colS('+', 'n'), colS('-', 'n'), barS('pw', carry0), colS('+', 'n'), barS('cmp', carry0), cP('-', 'n')]), quick: cT('+', 'n') },
+  { id: '2A3-2', unit: 17, rounds: 6, gen: seqOf([rgS('+', 'o'), colS('+', 'o'), cT('+', 'o'), rgS('+', 'o'), colS('+', 'o'), cfS('+', 'o')]), quick: cT('+', 'o') },
+  { id: '2A3-3', unit: 17, rounds: 6, gen: seqOf([rgS('+', 't'), colS('+', 't'), cF('+', 't'), cfS('+', 't'), colS('+', 't'), rgS('+', 't')]), quick: cF('+', 't') },
+  { id: '2A3-4', unit: 17, rounds: 6, gen: seqOf([rgS('+', 'ot'), colS('+', 'ot'), cfS('+', 'ot'), rgS('+', 'ot'), colS('+', 'ot'), cP('+', 'ot')]), quick: cT('+', 'ot') },
+  { id: '2A3-5', unit: 17, rounds: 6, gen: seqOf([rgS('-', 'o'), colS('-', 'o'), cT('-', 'o'), rgS('-', 'o'), colS('-', 'o'), cfS('-', 'o')]), quick: cT('-', 'o') },
+  { id: '2A3-6', unit: 17, rounds: 6, gen: seqOf([rgS('-', 't'), colS('-', 't'), cfS('-', 't'), rgS('-', 't'), colS('-', 't'), cP('-', 't')]), quick: cF('-', 't') },
+  { id: '2A3-7', unit: 17, rounds: 6, gen: seqOf([rgS('-', 'ot'), colS('-', 'ot'), cfS('-', 'ot'), cT('-', 'ot'), colS('-', 'ot'), rgS('-', 'ot')]), quick: cT('-', 'ot') },
+  { id: '2A3-8', unit: 17, rounds: 6, gen: seqOf([rgS('-', 'z'), colS('-', 'z'), cfS('-', 'z'), colS('-', 'z'), rgS('-', 'z'), cP('-', 'z')]), quick: cF('-', 'z') },
+  { id: '2A3-9', unit: 17, rounds: 10, big: true, gen: seqOf([colS('+', 'ot'), rgS('-', 'o'), barS('pw', carry2), cfS('+', 't'), colS('-', 'ot'), cT('+', 'o'), barS('cmp', carry2), colS('-', 'z'), rgS('-', 't'), cP('+', 'ot')]) },
   // 二年级上册第 4 章：长度（厘米和米）
-  { id: '2A4-1', unit: 14, rounds: 6, gen: seqOf([rulerS, (l) => tun3(rulerQ(l)), rulerS, lenGap, rulerS, lenOrder]), quick: (l) => tun3(rulerQ(l)) },
-  { id: '2A4-2', unit: 14, rounds: 6, gen: seqOf([estT('cm'), rulerS, lenOrder, estF('cm'), rulerS, unitsS]), quick: estT('cm') },
-  { id: '2A4-3', unit: 14, rounds: 6, gen: seqOf([unitsM, estT('m'), unitsM, senseS('len'), unitsM, rulerS]), quick: estT('m') },
-  { id: '2A4-4', unit: 14, rounds: 6, gen: seqOf([senseS('len'), unitsM, senseS('len'), rulerS, senseS('len'), (l) => fpm(twoQ('m', '-')(l), l)]), quick: (l) => tun3(twoQ('m', '-')(l)) },
-  { id: '2A4-5', unit: 14, rounds: 10, big: true, gen: seqOf([rulerS, senseS('len'), unitsM, (l) => fish3(rcmpQ(l)), lenGap, senseS('len'), unitsM, lenOrder, rulerS, (l) => fpm(pick([rulerQ, twoQ('m', '+')])(l), l)]) },
+  { id: '2A4-1', unit: 18, rounds: 6, gen: seqOf([rulerS, (l) => tun3(rulerQ(l)), rulerS, lenGap, rulerS, lenOrder]), quick: (l) => tun3(rulerQ(l)) },
+  { id: '2A4-2', unit: 18, rounds: 6, gen: seqOf([estT('cm'), rulerS, lenOrder, estF('cm'), rulerS, unitsS]), quick: estT('cm') },
+  { id: '2A4-3', unit: 18, rounds: 6, gen: seqOf([unitsM, estT('m'), unitsM, senseS('len'), unitsM, rulerS]), quick: estT('m') },
+  { id: '2A4-4', unit: 18, rounds: 6, gen: seqOf([senseS('len'), unitsM, senseS('len'), rulerS, senseS('len'), (l) => fpm(twoQ('m', '-')(l), l)]), quick: (l) => tun3(twoQ('m', '-')(l)) },
+  { id: '2A4-5', unit: 18, rounds: 10, big: true, gen: seqOf([rulerS, senseS('len'), unitsM, (l) => fish3(rcmpQ(l)), lenGap, senseS('len'), unitsM, lenOrder, rulerS, (l) => fpm(pick([rulerQ, twoQ('m', '+')])(l), l)]) },
   // 第 5 章：重量（克和千克）
-  { id: '2A5-1', unit: 15, rounds: 6, gen: seqOf([balS('g'), scT('g'), scaleS('g'), balS('g'), rulerS, scaleS('g')]), quick: scT('g') },
-  { id: '2A5-2', unit: 15, rounds: 6, gen: seqOf([balS('kg'), scaleS('kg'), senseS('wt'), balS('kg'), scaleS('kg'), scF('kg')]), quick: scT('kg') },
-  { id: '2A5-3', unit: 15, rounds: 6, gen: seqOf([heavyS, (l) => tun3(twoQ('kg', '-')(l)), senseS('wt'), heavyS, scaleS('g'), balS('kg')]), quick: (l) => tun3(twoQ('kg', '-')(l)) },
-  { id: '2A5-4', unit: 15, rounds: 10, big: true, gen: seqOf([balS('g'), heavyS, (l) => tun3(twoQ('g', pick(['+', '-']))(l)), senseS('wt'), scaleS('g'), heavyS, balS('kg'), senseS('wt'), scaleS('kg'), (l) => fpm(twoQ('kg', pick(['+', '-']))(l), l)]) },
+  { id: '2A5-1', unit: 19, rounds: 6, gen: seqOf([balS('g'), scT('g'), scaleS('g'), balS('g'), rulerS, scaleS('g')]), quick: scT('g') },
+  { id: '2A5-2', unit: 19, rounds: 6, gen: seqOf([balS('kg'), scaleS('kg'), senseS('wt'), balS('kg'), scaleS('kg'), scF('kg')]), quick: scT('kg') },
+  { id: '2A5-3', unit: 19, rounds: 6, gen: seqOf([heavyS, (l) => tun3(twoQ('kg', '-')(l)), senseS('wt'), heavyS, scaleS('g'), balS('kg')]), quick: (l) => tun3(twoQ('kg', '-')(l)) },
+  { id: '2A5-4', unit: 19, rounds: 10, big: true, gen: seqOf([balS('g'), heavyS, (l) => tun3(twoQ('g', pick(['+', '-']))(l)), senseS('wt'), scaleS('g'), heavyS, balS('kg'), senseS('wt'), scaleS('kg'), (l) => fpm(twoQ('kg', pick(['+', '-']))(l), l)]) },
   // 第 6 章：乘法和除法。几个几写成乘法，排成几行几列，平均分和几个一份写成除法
-  { id: '2A6-1', unit: 16, rounds: 6, gen: seqOf([eqM(), sentS(null, ['mul']), eqM(), tunM(calcM(null, ['mul'])), eqM(), ticketEq]), quick: tunM(calcM(null, ['mul'])) },
-  { id: '2A6-2', unit: 16, rounds: 6, gen: seqOf([arrS(), arrS(null, 'col'), famM(null, 'mul'), sentS(null, ['mul']), tunM(calcM(null, ['mul'])), arrS(null, 'col')]), quick: fishM(calcM(null, ['mul'])) },
-  { id: '2A6-3', unit: 16, rounds: 6, gen: seqOf([shareD(), shareD(), sentS(null, ['share']), (l) => shareD()(l, 'ask'), tunM(calcM(null, ['miss'])), arrS()]), quick: (l) => shareD()(l, 'ask') },
-  { id: '2A6-4', unit: 16, rounds: 6, gen: seqOf([grpD(), grpD(), sentS(null, ['grp']), (l) => grpD()(l, 'ask'), fishM(calcM(null, ['miss'])), shareD()]), quick: (l) => grpD()(l, 'ask') },
-  { id: '2A6-5', unit: 16, rounds: 6, gen: seqOf([famM(null, 'both'), sentS(null, ['mul', 'share', 'grp']), famM(null, 'both'), tunM(calcM(null, ['mul', 'div'])), sentS(null, ['mul', 'share', 'grp', 'row']), arrS()]), quick: tunM(calcM(null, ['mul', 'div'])) },
-  { id: '2A6-6', unit: 16, rounds: 10, big: true, gen: seqOf([eqM(), arrS(null, 'col'), shareD(), sentS(null, ['mul', 'share', 'grp']), famM(null, 'both'), grpD(), tunM(calcM(null, ['mul', 'miss'])), sentS(null, ['share', 'grp', 'row']), arrS(), fpM(calcM(null, ['mul', 'div']))]) },
+  { id: '2A6-1', unit: 20, rounds: 6, gen: seqOf([eqM(), sentS(null, ['mul']), eqM(), tunM(calcM(null, ['mul'])), eqM(), ticketEq]), quick: tunM(calcM(null, ['mul'])) },
+  { id: '2A6-2', unit: 20, rounds: 6, gen: seqOf([arrS(), arrS(null, 'col'), famM(null, 'mul'), sentS(null, ['mul']), tunM(calcM(null, ['mul'])), arrS(null, 'col')]), quick: fishM(calcM(null, ['mul'])) },
+  { id: '2A6-3', unit: 20, rounds: 6, gen: seqOf([shareD(), shareD(), sentS(null, ['share']), (l) => shareD()(l, 'ask'), tunM(calcM(null, ['miss'])), arrS()]), quick: (l) => shareD()(l, 'ask') },
+  { id: '2A6-4', unit: 20, rounds: 6, gen: seqOf([grpD(), grpD(), sentS(null, ['grp']), (l) => grpD()(l, 'ask'), fishM(calcM(null, ['miss'])), shareD()]), quick: (l) => grpD()(l, 'ask') },
+  { id: '2A6-5', unit: 20, rounds: 6, gen: seqOf([famM(null, 'both'), sentS(null, ['mul', 'share', 'grp']), famM(null, 'both'), tunM(calcM(null, ['mul', 'div'])), sentS(null, ['mul', 'share', 'grp', 'row']), arrS()]), quick: tunM(calcM(null, ['mul', 'div'])) },
+  { id: '2A6-6', unit: 20, rounds: 10, big: true, gen: seqOf([eqM(), arrS(null, 'col'), shareD(), sentS(null, ['mul', 'share', 'grp']), famM(null, 'both'), grpD(), tunM(calcM(null, ['mul', 'miss'])), sentS(null, ['share', 'grp', 'row']), arrS(), fpM(calcM(null, ['mul', 'div']))]) },
   // 第 7 章：2、5、10 的乘法表和除法。先几个几个地数，再背得出来，再反过来除
-  { id: '2A7-1', unit: 17, rounds: 6, gen: seqOf([eqM(5), skipS(5), eqM(5), ticketEq, skipS(5), fpM(calcM(5, ['mul']))]), quick: fishM(calcM(5, ['mul'])) },
-  { id: '2A7-2', unit: 17, rounds: 6, gen: seqOf([arrS(5), arrS(5, 'col'), famM(5, 'mul'), tunM(calcM(5, ['miss', 'mul'])), sentS(5, ['mul', 'row']), eqM(5)]), quick: tunM(calcM(5, ['mul'])) },
-  { id: '2A7-3', unit: 17, rounds: 6, gen: seqOf([eqM(2), skipS(2), eqM(2), famM(5, 'mul'), skipS(2), fpM(calcM(2, ['mul']))]), quick: tunM(calcM(2, ['mul'])) },
-  { id: '2A7-4', unit: 17, rounds: 6, gen: seqOf([arrS(2), arrS(2, 'col'), famM(2, 'mul'), fishM(calcM([2, 5], ['miss', 'mul'])), sentS(2, ['mul', 'row']), eqM([2, 5])]), quick: fishM(calcM([2, 5], ['mul'])) },
-  { id: '2A7-5', unit: 17, rounds: 6, gen: seqOf([eqM(10), skipS(10), arrS(10), famM(10, 'mul'), sentS(10, ['mul']), fpM(calcM([2, 5, 10], ['mul']))]), quick: tunM(calcM([2, 5, 10], ['mul'])) },
-  { id: '2A7-6', unit: 17, rounds: 6, gen: seqOf([shareD(2), grpD(2), sentS(2, ['share', 'grp']), fishM(calcM(2, ['div', 'miss'])), famM(2, 'both'), shareD(2)]), quick: fishM(calcM(2, ['div'])) },
-  { id: '2A7-7', unit: 17, rounds: 6, gen: seqOf([grpD(5), grpD(10), sentS([5, 10], ['share', 'grp']), arrS([5, 10]), famM([5, 10], 'both'), fpM(calcM([5, 10], ['div', 'miss']))]), quick: tunM(calcM([5, 10], ['div'])) },
-  { id: '2A7-8', unit: 17, rounds: 6, gen: seqOf([sentS([2, 5, 10], ['mul']), sentS([2, 5, 10], ['share']), famM([2, 5], 'both'), grpD([2, 5, 10]), fpM(calcM([2, 5, 10], ['mul', 'div', 'miss'])), sentS([2, 5, 10], ['mul', 'share', 'grp', 'row'])]), quick: fishM(calcM([2, 5, 10], ['mul', 'div'])) },
-  { id: '2A7-9', unit: 17, rounds: 10, big: true, gen: seqOf([eqM([2, 5, 10]), skipS([2, 5, 10]), sentS([2, 5, 10], ['mul', 'share', 'grp']), arrS([2, 5], 'col'), grpD([2, 5, 10]), famM([2, 5, 10], 'both'), tunM(calcM([2, 5, 10], ['mul', 'div'])), sentS([2, 5, 10], ['share', 'grp', 'row']), shareD(2), fpM(calcM([2, 5, 10], ['mul', 'div', 'miss']))]) },
+  { id: '2A7-1', unit: 21, rounds: 6, gen: seqOf([eqM(5), skipS(5), eqM(5), ticketEq, skipS(5), fpM(calcM(5, ['mul']))]), quick: fishM(calcM(5, ['mul'])) },
+  { id: '2A7-2', unit: 21, rounds: 6, gen: seqOf([arrS(5), arrS(5, 'col'), famM(5, 'mul'), tunM(calcM(5, ['miss', 'mul'])), sentS(5, ['mul', 'row']), eqM(5)]), quick: tunM(calcM(5, ['mul'])) },
+  { id: '2A7-3', unit: 21, rounds: 6, gen: seqOf([eqM(2), skipS(2), eqM(2), famM(5, 'mul'), skipS(2), fpM(calcM(2, ['mul']))]), quick: tunM(calcM(2, ['mul'])) },
+  { id: '2A7-4', unit: 21, rounds: 6, gen: seqOf([arrS(2), arrS(2, 'col'), famM(2, 'mul'), fishM(calcM([2, 5], ['miss', 'mul'])), sentS(2, ['mul', 'row']), eqM([2, 5])]), quick: fishM(calcM([2, 5], ['mul'])) },
+  { id: '2A7-5', unit: 21, rounds: 6, gen: seqOf([eqM(10), skipS(10), arrS(10), famM(10, 'mul'), sentS(10, ['mul']), fpM(calcM([2, 5, 10], ['mul']))]), quick: tunM(calcM([2, 5, 10], ['mul'])) },
+  { id: '2A7-6', unit: 21, rounds: 6, gen: seqOf([shareD(2), grpD(2), sentS(2, ['share', 'grp']), fishM(calcM(2, ['div', 'miss'])), famM(2, 'both'), shareD(2)]), quick: fishM(calcM(2, ['div'])) },
+  { id: '2A7-7', unit: 21, rounds: 6, gen: seqOf([grpD(5), grpD(10), sentS([5, 10], ['share', 'grp']), arrS([5, 10]), famM([5, 10], 'both'), fpM(calcM([5, 10], ['div', 'miss']))]), quick: tunM(calcM([5, 10], ['div'])) },
+  { id: '2A7-8', unit: 21, rounds: 6, gen: seqOf([sentS([2, 5, 10], ['mul']), sentS([2, 5, 10], ['share']), famM([2, 5], 'both'), grpD([2, 5, 10]), fpM(calcM([2, 5, 10], ['mul', 'div', 'miss'])), sentS([2, 5, 10], ['mul', 'share', 'grp', 'row'])]), quick: fishM(calcM([2, 5, 10], ['mul', 'div'])) },
+  { id: '2A7-9', unit: 21, rounds: 10, big: true, gen: seqOf([eqM([2, 5, 10]), skipS([2, 5, 10]), sentS([2, 5, 10], ['mul', 'share', 'grp']), arrS([2, 5], 'col'), grpD([2, 5, 10]), famM([2, 5, 10], 'both'), tunM(calcM([2, 5, 10], ['mul', 'div'])), sentS([2, 5, 10], ['share', 'grp', 'row']), shareD(2), fpM(calcM([2, 5, 10], ['mul', 'div', 'miss']))]) },
   // 二年级下册 第 8 章：心算。一站里选隧道、点星星、按数字加起来不超过两题
-  { id: '2B8-1', unit: 18, rounds: 6, gen: seqOf([bondM('+', 1), fix3('tens'), bondM('+', 1), ticketMen(['o+']), bondM('+', 1), fpC(calcMen(['o+e', 'o+']))]), quick: tunC(calcMen(['o+'])) },
-  { id: '2B8-2', unit: 18, rounds: 6, gen: seqOf([bondM('+', 10), fixT(false), bondM('+', 10), fishC(calcMen(['t+e', 't+'])), ticketMen(['t+']), bondM('+', 10)]), quick: fishC(calcMen(['t+'])) },
-  { id: '2B8-3', unit: 18, rounds: 6, gen: seqOf([pair100, hopFar, pair100, tunC(miss100), ticket100, hopFar]), quick: tunC(miss100) },
-  { id: '2B8-4', unit: 18, rounds: 6, gen: seqOf([nearS('+'), nearS('+'), pair100, nearS('+'), ticketMen(['n+']), fpC(calcMen(['n+']))]), quick: tunC(calcMen(['n+'])) },
-  { id: '2B8-5', unit: 18, rounds: 6, gen: seqOf([bondM('-', 1), bondM('-', 1), ticketMen(['o-']), fishC(calcMen(['o-e', 'o-'])), bondM('-', 1), hopFar]), quick: fishC(calcMen(['o-'])) },
-  { id: '2B8-6', unit: 18, rounds: 6, gen: seqOf([bondM('-', 10), fixT(true), bondM('-', 10), pair100, ticketMen(['t-']), fpC(calcMen(['t-e', 't-']))]), quick: tunC(calcMen(['t-'])) },
-  { id: '2B8-7', unit: 18, rounds: 6, gen: seqOf([nearS('-'), nearS('-'), fishC(calcMen(['n-'])), nearS('-'), fixT(true), ticketMen(['n-'])]), quick: fishC(calcMen(['n-'])) },
-  { id: '2B8-8', unit: 18, rounds: 10, big: true, gen: seqOf([bondM('+', 1), nearS('+'), pair100, bondM('-', 10), ticketMen(['o+', 'o-']), hopFar, nearS('-'), bondM('+', 10), tunC(calcMen(['o-', 't-', 't+'])), fpC(calcMen(['o+', 't+', 'n+', 'o-', 't-', 'n-']))]) },
+  { id: '2B8-1', unit: 22, rounds: 6, gen: seqOf([bondM('+', 1), fix3('tens'), bondM('+', 1), ticketMen(['o+']), bondM('+', 1), fpC(calcMen(['o+e', 'o+']))]), quick: tunC(calcMen(['o+'])) },
+  { id: '2B8-2', unit: 22, rounds: 6, gen: seqOf([bondM('+', 10), fixT(false), bondM('+', 10), fishC(calcMen(['t+e', 't+'])), ticketMen(['t+']), bondM('+', 10)]), quick: fishC(calcMen(['t+'])) },
+  { id: '2B8-3', unit: 22, rounds: 6, gen: seqOf([pair100, hopFar, pair100, tunC(miss100), ticket100, hopFar]), quick: tunC(miss100) },
+  { id: '2B8-4', unit: 22, rounds: 6, gen: seqOf([nearS('+'), nearS('+'), pair100, nearS('+'), ticketMen(['n+']), fpC(calcMen(['n+']))]), quick: tunC(calcMen(['n+'])) },
+  { id: '2B8-5', unit: 22, rounds: 6, gen: seqOf([bondM('-', 1), bondM('-', 1), ticketMen(['o-']), fishC(calcMen(['o-e', 'o-'])), bondM('-', 1), hopFar]), quick: fishC(calcMen(['o-'])) },
+  { id: '2B8-6', unit: 22, rounds: 6, gen: seqOf([bondM('-', 10), fixT(true), bondM('-', 10), pair100, ticketMen(['t-']), fpC(calcMen(['t-e', 't-']))]), quick: tunC(calcMen(['t-'])) },
+  { id: '2B8-7', unit: 22, rounds: 6, gen: seqOf([nearS('-'), nearS('-'), fishC(calcMen(['n-'])), nearS('-'), fixT(true), ticketMen(['n-'])]), quick: fishC(calcMen(['n-'])) },
+  { id: '2B8-8', unit: 22, rounds: 10, big: true, gen: seqOf([bondM('+', 1), nearS('+'), pair100, bondM('-', 10), ticketMen(['o+', 'o-']), hopFar, nearS('-'), bondM('+', 10), tunC(calcMen(['o-', 't-', 't+'])), fpC(calcMen(['o+', 't+', 'n+', 'o-', 't-', 'n-']))]) },
   // 第 9 章：3 和 4 的乘法、除法
-  { id: '2B9-1', unit: 19, rounds: 6, gen: seqOf([eqM(3), skipS(3), hookS(3), skipS(3), nextM(3), famM([2, 5], 'mul')]), quick: tunM(calcM(3, ['mul'])) },
-  { id: '2B9-2', unit: 19, rounds: 6, gen: seqOf([arrS(3), arrS(3, 'col'), famM(3, 'mul'), tunM(swapM(3)), sentS(3, ['mul', 'row']), eqM(3)]), quick: fishM(calcM(3, ['mul'])) },
-  { id: '2B9-3', unit: 19, rounds: 6, gen: seqOf([shareD(3), grpD(3), sentS(3, ['share', 'grp']), symS(3), famM(3, 'both'), fpM(calcM(3, ['div', 'miss']))]), quick: tunM(calcM(3, ['div'])) },
-  { id: '2B9-4', unit: 19, rounds: 6, gen: seqOf([eqM(4), skipS(4), hookS(4), skipS(4), nextM(4), famM(3, 'both')]), quick: fishM(calcM(4, ['mul'])) },
-  { id: '2B9-5', unit: 19, rounds: 6, gen: seqOf([arrS(4), arrS(4, 'col'), famM(4, 'mul'), fishM(swapM(4)), sentS(4, ['mul', 'row']), eqM([3, 4])]), quick: tunM(calcM([3, 4], ['mul'])) },
-  { id: '2B9-6', unit: 19, rounds: 6, gen: seqOf([shareD(4), grpD(4), sentS(4, ['share', 'grp']), symS(4), famM(4, 'both'), fpM(calcM(4, ['div', 'miss']))]), quick: fishM(calcM(4, ['div'])) },
-  { id: '2B9-7', unit: 19, rounds: 10, big: true, gen: seqOf([eqM([3, 4]), hookS([3, 4]), sentS([3, 4], ['mul', 'share', 'grp']), arrS([3, 4], 'col'), grpD([3, 4]), symS([2, 3, 4, 5]), famM([3, 4], 'both'), sentS([2, 3, 4, 5, 10], ['share', 'grp', 'row']), shareD([3, 4]), fpM(calcM([2, 3, 4, 5, 10], ['mul', 'div', 'miss']))]) },
+  { id: '2B9-1', unit: 23, rounds: 6, gen: seqOf([eqM(3), skipS(3), hookS(3), skipS(3), nextM(3), famM([2, 5], 'mul')]), quick: tunM(calcM(3, ['mul'])) },
+  { id: '2B9-2', unit: 23, rounds: 6, gen: seqOf([arrS(3), arrS(3, 'col'), famM(3, 'mul'), tunM(swapM(3)), sentS(3, ['mul', 'row']), eqM(3)]), quick: fishM(calcM(3, ['mul'])) },
+  { id: '2B9-3', unit: 23, rounds: 6, gen: seqOf([shareD(3), grpD(3), sentS(3, ['share', 'grp']), symS(3), famM(3, 'both'), fpM(calcM(3, ['div', 'miss']))]), quick: tunM(calcM(3, ['div'])) },
+  { id: '2B9-4', unit: 23, rounds: 6, gen: seqOf([eqM(4), skipS(4), hookS(4), skipS(4), nextM(4), famM(3, 'both')]), quick: fishM(calcM(4, ['mul'])) },
+  { id: '2B9-5', unit: 23, rounds: 6, gen: seqOf([arrS(4), arrS(4, 'col'), famM(4, 'mul'), fishM(swapM(4)), sentS(4, ['mul', 'row']), eqM([3, 4])]), quick: tunM(calcM([3, 4], ['mul'])) },
+  { id: '2B9-6', unit: 23, rounds: 6, gen: seqOf([shareD(4), grpD(4), sentS(4, ['share', 'grp']), symS(4), famM(4, 'both'), fpM(calcM(4, ['div', 'miss']))]), quick: fishM(calcM(4, ['div'])) },
+  { id: '2B9-7', unit: 23, rounds: 10, big: true, gen: seqOf([eqM([3, 4]), hookS([3, 4]), sentS([3, 4], ['mul', 'share', 'grp']), arrS([3, 4], 'col'), grpD([3, 4]), symS([2, 3, 4, 5]), famM([3, 4], 'both'), sentS([2, 3, 4, 5, 10], ['share', 'grp', 'row']), shareD([3, 4]), fpM(calcM([2, 3, 4, 5, 10], ['mul', 'div', 'miss']))]) },
   // 二年级下册第 10 章：认钱。中文用元和角，英文用美元和美分；选隧道每站最多一道，点一下就完的一站不超过一半，别的都要动手
-  { id: '2B10-1', unit: 20, rounds: 6, gen: seqOf([pairM, topUp, mTunW(missM), topUp, pairM, topUp]), quick: mTunW(missM) },
-  { id: '2B10-2', unit: 20, rounds: 6, gen: seqOf([payX, pileQ, spendS, convQ, paySm, (l) => tunnel(convBack(l))]), quick: pileQ },
-  { id: '2B10-3', unit: 20, rounds: 6, gen: seqOf([chgPay, leftQ, pairM, chgPay, mTunW(missM), chgPay]), quick: leftQ },
-  { id: '2B10-4', unit: 20, rounds: 6, gen: seqOf([purseS, orderM, afford, cmpM, purseS, orderM]), quick: afford },
-  { id: '2B10-5', unit: 20, rounds: 6, gen: seqOf([pay2, sumQ, spend2, mTunW((l) => pick([sumCard, sumMiss])(l)), pay2, spend2]), quick: sumQ },
-  { id: '2B10-6', unit: 20, rounds: 6, gen: seqOf([spendS, diffQ, chgPay, spendS, mTunW(subCard), chgPay]), quick: diffQ },
-  { id: '2B10-7', unit: 20, rounds: 10, big: true, gen: seqOf([pairM, pileQ, chgPay, purseS, spend2, orderM, pay2, (l) => tunnel(convBack(l)), paySm, cmpM]) },
+  { id: '2B10-1', unit: 24, rounds: 6, gen: seqOf([pairM, topUp, mTunW(missM), topUp, pairM, topUp]), quick: mTunW(missM) },
+  { id: '2B10-2', unit: 24, rounds: 6, gen: seqOf([payX, pileQ, spendS, convQ, paySm, (l) => tunnel(convBack(l))]), quick: pileQ },
+  { id: '2B10-3', unit: 24, rounds: 6, gen: seqOf([chgPay, leftQ, pairM, chgPay, mTunW(missM), chgPay]), quick: leftQ },
+  { id: '2B10-4', unit: 24, rounds: 6, gen: seqOf([purseS, orderM, afford, cmpM, purseS, orderM]), quick: afford },
+  { id: '2B10-5', unit: 24, rounds: 6, gen: seqOf([pay2, sumQ, spend2, mTunW((l) => pick([sumCard, sumMiss])(l)), pay2, spend2]), quick: sumQ },
+  { id: '2B10-6', unit: 24, rounds: 6, gen: seqOf([spendS, diffQ, chgPay, spendS, mTunW(subCard), chgPay]), quick: diffQ },
+  { id: '2B10-7', unit: 24, rounds: 10, big: true, gen: seqOf([pairM, pileQ, chgPay, purseS, spend2, orderM, pay2, (l) => tunnel(convBack(l)), paySm, cmpM]) },
   // 二年级下册第 11 章：分数
-  { id: '2B11-1', unit: 21, rounds: 6, gen: seqOf([(l) => paintS(2, Math.max(l, 2)), nameQ(true, [2, 4]), cutS(true, [2, 4]), (l) => shadePick(4, Math.max(l, 2)), readP(true, [2, 4]), () => joinS(4)]), quick: nameQ(true, [2, 4]) },
-  { id: '2B11-2', unit: 21, rounds: 6, gen: seqOf([cutK(true, 0), nameQ(true), (l) => paintS(4, Math.max(l, 2)), cutK(true, 1), readP(true), mendS(true)]), quick: nameQ(true) },
-  { id: '2B11-3', unit: 21, rounds: 6, gen: seqOf([cutK(false, 0), nameQ(false), mendS(false), readP(false), cutK(false, 2), nameQ(false)]), quick: nameQ(false) },
-  { id: '2B11-4', unit: 21, rounds: 6, gen: seqOf([restS, pairF, wholeQ, restS, pairF, wholeQ]), quick: wholeQ },
-  { id: '2B11-5', unit: 21, rounds: 6, gen: seqOf([cmpP('big'), orderF, cmpP('small'), cmpF, orderF, cmpP('eat')]), quick: cmpP('any') },
-  { id: '2B11-6', unit: 21, rounds: 10, big: true, gen: seqOf([cutS(false), nameQ(false), pairF, readP(false), restS, orderF, (l) => cmpP(pick(['any', 'eat']))(l), mendS(false), wholeQ, cmpF]) },
+  { id: '2B11-1', unit: 25, rounds: 6, gen: seqOf([(l) => paintS(2, Math.max(l, 2)), nameQ(true, [2, 4]), cutS(true, [2, 4]), (l) => shadePick(4, Math.max(l, 2)), readP(true, [2, 4]), () => joinS(4)]), quick: nameQ(true, [2, 4]) },
+  { id: '2B11-2', unit: 25, rounds: 6, gen: seqOf([cutK(true, 0), nameQ(true), (l) => paintS(4, Math.max(l, 2)), cutK(true, 1), readP(true), mendS(true)]), quick: nameQ(true) },
+  { id: '2B11-3', unit: 25, rounds: 6, gen: seqOf([cutK(false, 0), nameQ(false), mendS(false), readP(false), cutK(false, 2), nameQ(false)]), quick: nameQ(false) },
+  { id: '2B11-4', unit: 25, rounds: 6, gen: seqOf([restS, pairF, wholeQ, restS, pairF, wholeQ]), quick: wholeQ },
+  { id: '2B11-5', unit: 25, rounds: 6, gen: seqOf([cmpP('big'), orderF, cmpP('small'), cmpF, orderF, cmpP('eat')]), quick: cmpP('any') },
+  { id: '2B11-6', unit: 25, rounds: 10, big: true, gen: seqOf([cutS(false), nameQ(false), pairF, readP(false), restS, orderF, (l) => cmpP(pick(['any', 'eat']))(l), mendS(false), wholeQ, cmpF]) },
   // 二年级下册第 12 章：时间。看钟接着一年级的五分五分地看，多了“差几分几点”；过了多久、过一会儿是几点都是自己拨钟；上午和下午
   // 同一种玩法一站最多一半：拨钟、拨一圈每站最多三道，空出来的位置配前面几章动手的玩法（五个五个数、加减几个十、修分数纸条、比多少的线段图、看秤）
-  { id: '2B12-1', unit: 22, rounds: 6, gen: seqOf([clkSet('five'), eqM(5), clkTo, toHourQ, clkSet('five'), clkPick('five')]), quick: clkTun('five') },
-  { id: '2B12-2', unit: 22, rounds: 6, gen: seqOf([spanS('dur', 'min'), asAsk(clk2Q('min')), spanS('dur', 'hour'), bondM('-', 10), (l) => tunnel(clk2Q('mix')(l)), spanS('dur', 'mix')]), quick: (l) => tunnel(clk2Q('min')(l)) },
-  { id: '2B12-3', unit: 22, rounds: 6, gen: seqOf([spanS('end', 'min'), asAsk(endQ), bondM('+', 10), spanBack, (l) => tunnel(endQ(l)), spanS('end', 'mix')]), quick: (l) => tunnel(endQ(l)) },
-  { id: '2B12-4', unit: 22, rounds: 6, gen: seqOf([orderAP, senseS('ap'), spanAP, (l) => tunnel(apHrsQ(l)), senseS('ap'), orderAP]), quick: (l) => tunnel(apHrsQ(l)) },
-  { id: '2B12-5', unit: 22, rounds: 10, big: true, gen: seqOf([clkTo, (l) => tunnel(clk2Q('mix')(l)), spanS('dur', 'mix'), orderAP, spanS('end', 'mix'), senseS('ap'), mendS(false), asAsk(endQ), spanBack, clkPick('five')]) },
+  { id: '2B12-1', unit: 26, rounds: 6, gen: seqOf([clkSet('five'), eqM(5), clkTo, toHourQ, clkSet('five'), clkPick('five')]), quick: clkTun('five') },
+  { id: '2B12-2', unit: 26, rounds: 6, gen: seqOf([spanS('dur', 'min'), asAsk(clk2Q('min')), spanS('dur', 'hour'), bondM('-', 10), (l) => tunnel(clk2Q('mix')(l)), spanS('dur', 'mix')]), quick: (l) => tunnel(clk2Q('min')(l)) },
+  { id: '2B12-3', unit: 26, rounds: 6, gen: seqOf([spanS('end', 'min'), asAsk(endQ), bondM('+', 10), spanBack, (l) => tunnel(endQ(l)), spanS('end', 'mix')]), quick: (l) => tunnel(endQ(l)) },
+  { id: '2B12-4', unit: 26, rounds: 6, gen: seqOf([orderAP, senseS('ap'), spanAP, (l) => tunnel(apHrsQ(l)), senseS('ap'), orderAP]), quick: (l) => tunnel(apHrsQ(l)) },
+  { id: '2B12-5', unit: 26, rounds: 10, big: true, gen: seqOf([clkTo, (l) => tunnel(clk2Q('mix')(l)), spanS('dur', 'mix'), orderAP, spanS('end', 'mix'), senseS('ap'), mendS(false), asAsk(endQ), spanBack, clkPick('five')]) },
   // 二年级下册第 13 章：容量。先一杯一杯倒出来比，再认识升，再往水箱里加水、放水
-  { id: '2B13-1', unit: 23, rounds: 6, gen: seqOf([pourPick(2), asAsk(cupsQ), pourDiff, barS('cmp', cupNums), (l) => tunnel(cupsQ(l)), pourPick(2)]), quick: (l) => tunnel(cupsQ(l)) },
-  { id: '2B13-2', unit: 23, rounds: 6, gen: seqOf([pourL, senseS('cap'), tankS('to'), (l) => tun3(tankQ(l)), senseS('cap'), tankS('to')]), quick: (l) => tun3(tankQ(l)) },
-  { id: '2B13-3', unit: 23, rounds: 6, gen: seqOf([tankS('add'), twoAsk('+'), tankS('out'), (l) => tun3(twoL('-')(l)), scaleS('kg'), (l) => tankS(pick(['add', 'out']))(l)]), quick: (l) => tun3(twoL('+')(l)) },
-  { id: '2B13-4', unit: 23, rounds: 10, big: true, gen: seqOf([pourPick(2), tankS('to'), senseS('cap'), pourDiff, tankS('add'), (l) => tun3(twoL('-')(l)), pourL, tankS('out'), asAsk(cupsQ), (l) => fish3(tankQ(l))]) },
+  { id: '2B13-1', unit: 27, rounds: 6, gen: seqOf([pourPick(2), asAsk(cupsQ), pourDiff, barS('cmp', cupNums), (l) => tunnel(cupsQ(l)), pourPick(2)]), quick: (l) => tunnel(cupsQ(l)) },
+  { id: '2B13-2', unit: 27, rounds: 6, gen: seqOf([pourL, senseS('cap'), tankS('to'), (l) => tun3(tankQ(l)), senseS('cap'), tankS('to')]), quick: (l) => tun3(tankQ(l)) },
+  { id: '2B13-3', unit: 27, rounds: 6, gen: seqOf([tankS('add'), twoAsk('+'), tankS('out'), (l) => tun3(twoL('-')(l)), scaleS('kg'), (l) => tankS(pick(['add', 'out']))(l)]), quick: (l) => tun3(twoL('+')(l)) },
+  { id: '2B13-4', unit: 27, rounds: 10, big: true, gen: seqOf([pourPick(2), tankS('to'), senseS('cap'), pourDiff, tankS('add'), (l) => tun3(twoL('-')(l)), pourL, tankS('out'), asAsk(cupsQ), (l) => fish3(tankQ(l))]) },
   // 二年级下册第 14 章：图表。先照着表自己贴象形图、画条形图，再看图回答；每站有一题是把画错的一列改对
-  { id: '2B14-1', unit: 24, rounds: 6, gen: seqOf([gr2('pic', 'n', { build: true }), eqM([2, 5, 10]), (l) => gr2('pic', pick(['more', 'sum']))(l), grpD([2, 5, 10]), gr2('pic', 'fix'), barS('cmp', grNums)]), quick: gr2('pic', 'n') },
-  { id: '2B14-2', unit: 24, rounds: 6, gen: seqOf([gr2('bar', 'n', { build: true }), barS('cmp', grNums), (l) => fish3(gr2Q('n')(l)), eqM([2, 5, 10]), gr2('bar', 'fix'), barS('pw', grNums)]), quick: (l) => tun3(gr2Q('n')(l)) },
-  { id: '2B14-3', unit: 24, rounds: 6, gen: seqOf([gr2('bar', 'sum', { build: true, src: 'pic', per: [[2], [2, 5], [5]] }), grpD([2, 5, 10]), (l) => tun3(gr2Q('more')(l)), famM([2, 5, 10], 'mul'), gr2('pic', 'all', { per: [[2], [5], [5]] }), eqM([2, 5, 10])]), quick: (l) => tun3(gr2Q('more')(l)) },
-  { id: '2B14-4', unit: 24, rounds: 10, big: true, gen: seqOf([gr2('pic', 'more', { build: true }), eqM([2, 5, 10]), barS('cmp', grNums), (l) => tun3(gr2Q('more')(l)), gr2('bar', 'fix'), grpD([2, 5, 10]), barS('pw', grNums), gr2('bar', null, { build: true, src: 'pic', per: [[2], [2, 5], [5]] }), famM([2, 5, 10], 'both'), (l) => fish3(gr2Q('n')(l))]) },
+  { id: '2B14-1', unit: 28, rounds: 6, gen: seqOf([gr2('pic', 'n', { build: true }), eqM([2, 5, 10]), (l) => gr2('pic', pick(['more', 'sum']))(l), grpD([2, 5, 10]), gr2('pic', 'fix'), barS('cmp', grNums)]), quick: gr2('pic', 'n') },
+  { id: '2B14-2', unit: 28, rounds: 6, gen: seqOf([gr2('bar', 'n', { build: true }), barS('cmp', grNums), (l) => fish3(gr2Q('n')(l)), eqM([2, 5, 10]), gr2('bar', 'fix'), barS('pw', grNums)]), quick: (l) => tun3(gr2Q('n')(l)) },
+  { id: '2B14-3', unit: 28, rounds: 6, gen: seqOf([gr2('bar', 'sum', { build: true, src: 'pic', per: [[2], [2, 5], [5]] }), grpD([2, 5, 10]), (l) => tun3(gr2Q('more')(l)), famM([2, 5, 10], 'mul'), gr2('pic', 'all', { per: [[2], [5], [5]] }), eqM([2, 5, 10])]), quick: (l) => tun3(gr2Q('more')(l)) },
+  { id: '2B14-4', unit: 28, rounds: 10, big: true, gen: seqOf([gr2('pic', 'more', { build: true }), eqM([2, 5, 10]), barS('cmp', grNums), (l) => tun3(gr2Q('more')(l)), gr2('bar', 'fix'), grpD([2, 5, 10]), barS('pw', grNums), gr2('bar', null, { build: true, src: 'pic', per: [[2], [2, 5], [5]] }), famM([2, 5, 10], 'both'), (l) => fish3(gr2Q('n')(l))]) },
   // 第 15 章：图形。直边和弯边、多边形、半圆和四分之一圆、规律、立体图形
-  { id: '2B15-1', unit: 25, rounds: 6, gen: seqOf([sidesS('st'), shpS('straight'), sidesS('st'), (l) => tun3(shQ('st')(l)), shpS('curved'), sidesS('st')]), quick: (l) => tun3(shQ('st')(l)) },
-  { id: '2B15-2', unit: 25, rounds: 6, gen: seqOf([sidesS('all'), shpS('quad'), sidesS('co'), (l) => fish3(shQ('all')(l)), shpS(['tri', 'pent', 'hex']), (l) => { const { mk, sayk, pic, ...q } = shQ('co')(l); return { kind: 'ask', soft: true, prompt: sayk, scene: { type: 'pic', pic }, ...q, opts: mk(3) }; }]), quick: (l) => tun3(shQ('all')(l)) },
-  { id: '2B15-3', unit: 25, rounds: 6, gen: seqOf([shpS('semi'), joinC(2), shpS('quart'), joinC(4), shpS(['semi', 'quart']), (l) => tun3(shCount(l))]), quick: joinC(2) },
-  { id: '2B15-4', unit: 25, rounds: 6, gen: seqOf([nxtS('fill', 'shape'), skipS([2, 3, 4, 5, 10]), (l) => nxtS('spot', pick(['color', 'shape']))(l), hookS([3, 4]), (l) => nxtS('fill', pick(['size', 'turn', 'both']))(l), hopFar]), quick: nxtS('fill', 'shape', 1) },
-  { id: '2B15-5', unit: 25, rounds: 6, gen: seqOf([solS('roll'), soName(false), solS('like'), soName(true), solS('flat'), (l) => fish3(soCount(l))]), quick: soName(false) },
-  { id: '2B15-6', unit: 25, rounds: 10, big: true, gen: seqOf([sidesS('st'), shpS('quad'), nxtS('fill', 'both'), solS('like'), (l) => tun3(shQ('all')(l)), shpS(['semi', 'quart']), nxtS('spot', 'turn'), soName(true), sidesS('co'), solS(['roll', 'flat'])]) },
+  { id: '2B15-1', unit: 29, rounds: 6, gen: seqOf([sidesS('st'), shpS('straight'), sidesS('st'), (l) => tun3(shQ('st')(l)), shpS('curved'), sidesS('st')]), quick: (l) => tun3(shQ('st')(l)) },
+  { id: '2B15-2', unit: 29, rounds: 6, gen: seqOf([sidesS('all'), shpS('quad'), sidesS('co'), (l) => fish3(shQ('all')(l)), shpS(['tri', 'pent', 'hex']), (l) => { const { mk, sayk, pic, ...q } = shQ('co')(l); return { kind: 'ask', soft: true, prompt: sayk, scene: { type: 'pic', pic }, ...q, opts: mk(3) }; }]), quick: (l) => tun3(shQ('all')(l)) },
+  { id: '2B15-3', unit: 29, rounds: 6, gen: seqOf([shpS('semi'), joinC(2), shpS('quart'), joinC(4), shpS(['semi', 'quart']), (l) => tun3(shCount(l))]), quick: joinC(2) },
+  { id: '2B15-4', unit: 29, rounds: 6, gen: seqOf([nxtS('fill', 'shape'), skipS([2, 3, 4, 5, 10]), (l) => nxtS('spot', pick(['color', 'shape']))(l), hookS([3, 4]), (l) => nxtS('fill', pick(['size', 'turn', 'both']))(l), hopFar]), quick: nxtS('fill', 'shape', 1) },
+  { id: '2B15-5', unit: 29, rounds: 6, gen: seqOf([solS('roll'), soName(false), solS('like'), soName(true), solS('flat'), (l) => fish3(soCount(l))]), quick: soName(false) },
+  { id: '2B15-6', unit: 29, rounds: 10, big: true, gen: seqOf([sidesS('st'), shpS('quad'), nxtS('fill', 'both'), solS('like'), (l) => tun3(shQ('all')(l)), shpS(['semi', 'quart']), nxtS('spot', 'turn'), soName(true), sidesS('co'), solS(['roll', 'flat'])]) },
 ];
