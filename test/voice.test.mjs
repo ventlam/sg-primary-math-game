@@ -11,7 +11,7 @@ import { STATIONS, bookOf, fmt } from '../site/js/levels.js';
 import { WEAR } from '../site/js/pets.js';
 import { TRAINS } from '../site/js/art.js';
 
-const split = (s) => (s.match(/[^。！？.!?]+[。！？.!?]+/g) || [s]).map((x) => x.trim());
+const split = (s) => (s.replace(/\b([ap])\.(m)\./gi, '$1\u2024$2\u2024').match(/[^。！？.!?]+[。！？.!?]+/g) || [s]).map((x) => x.replace(/\u2024/g, '.').trim());
 const clips = async (lang) => {
   const all = {};
   for (const f of fs.readdirSync(new URL('../site/voice/', import.meta.url))) if (f.startsWith(lang + '-')) Object.assign(all, (await import(new URL('../site/voice/' + f, import.meta.url))).default);

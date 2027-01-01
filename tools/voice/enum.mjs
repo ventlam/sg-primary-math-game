@@ -3,7 +3,7 @@ import { STR, tr } from '/home/user/math-train-directions/game/js/i18n.js';
 import fs from 'node:fs';
 const LANG = process.argv[2] || 'zh';
 const out = new Map(); // 句子 -> 分组
-const split = (s) => s.match(/[^。！？.!?]+[。！？.!?]+/g) || [s];
+const split = (s) => (s.replace(/\b([ap])\.(m)\./gi, '$1\u2024$2\u2024').match(/[^。！？.!?]+[。！？.!?]+/g) || [s]).map((x) => x.replace(/\u2024/g, '.'));
 const add = (grp, key, vars) => { let v = STR[LANG][key]; const list = Array.isArray(v) ? v.map((_, i) => i) : [0]; for (const i of list) { let s; do { s = tr(LANG, key, vars); } while (Array.isArray(v) && s !== (() => { let x = v[i]; if (vars) for (const k in vars) x = x.split('{' + k + '}').join(vars[k]); return x; })()); for (const q of split(s)) if (!out.has(q.trim())) out.set(q.trim(), grp); } };
 const rng = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 for (const k of ['countLoad', 'countAsk', 'buildNone', 'buildFull', 'hopOver', 'hopOut', 'cmpMore', 'cmpLess', 'boardAsk', 'twins', 'alightAsk', 'factTip', 'three', 'threeTen', 'threeNo', 'threeLast', 'threeAsk', 'right', 'wrong1', 'wrong2', 'cmpWrong', 'ride', 'rideDone', 'resTitle', 'resGreen', 'resAgain', 'done', 'expressTip']) add('base', k);

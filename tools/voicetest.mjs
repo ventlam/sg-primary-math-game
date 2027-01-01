@@ -31,7 +31,7 @@ async function run(m, i, wait) {
   return { page, home, text, ...r };
 }
 const all = {}; for (const f of fs.readdirSync(path.join(root, 'voice'))) if (f.startsWith(lang + '-')) Object.assign(all, (await import(path.join(root, 'voice', f))).default);
-const split = (s) => (s.match(/[^。！？.!?]+[。！？.!?]+/g) || [s]).map((x) => x.trim());
+const split = (s) => (s.replace(/\b([ap])\.(m)\./gi, '$1\u2024$2\u2024').match(/[^。！？.!?]+[。！？.!?]+/g) || [s]).map((x) => x.replace(/\u2024/g, '.').trim());
 // 这几句录音本来有多长
 const lengths = (page, text) => page.evaluate(async (b64) => { const c = new OfflineAudioContext(1, 1, 44100), out = []; for (const x of b64) out.push(+(await c.decodeAudioData(Uint8Array.from(atob(x), (ch) => ch.charCodeAt(0)).buffer)).duration.toFixed(2)); return out; }, split(text).map((p) => all[p]));
 const same = (a, b) => a.length > 0 && a.every((x, k) => Math.abs(x - b[k]) < 0.06);

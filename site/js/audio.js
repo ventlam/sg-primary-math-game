@@ -61,7 +61,7 @@ export function sfx(name) {
 }
 /* 整句语音：一句一段，按句子的文字去找 */
 export const clipCount = V.count, fill = V.fill, ready = V.book;
-export const sentences = (text) => (text.match(/[^。！？.!?]+[。！？.!?]+/g) || [text]).map((x) => x.trim()).filter(Boolean);
+export const sentences = (text) => (text.replace(/\b([ap])\.(m)\./gi, '$1\u2024$2\u2024').match(/[^。！？.!?]+[。！？.!?]+/g) || [text]).map((x) => x.replace(/\u2024/g, '.').trim()).filter(Boolean);
 // 等一会儿会念到的话，先取来。还没点过屏幕、没有声音的时候不取
 export function soon(lang, texts) { if (ctx) for (const x of texts) V.soon(lang, sentences(x)); }
 function buffer(key) {
