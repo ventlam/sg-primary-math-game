@@ -506,8 +506,7 @@ test('选隧道和点星星加起来，一站最多一道，大站最多两道',
 });
 
 test('同一种玩法，一站不超过一半', () => {
-  const skip = new Set(['1B10-1']);   // 全游戏的第一站：挑一条、排一排、补一块，三种事都用彩带和木板，孩子还没有学过别的玩法
-  for (const st of STATIONS) for (const lvl of [1, 2, 3]) { const [k, n] = busiest(st, lvl); assert.ok(skip.has(st.id) || n <= st.rounds / 2, `${st.id} 第 ${lvl} 档 ${st.rounds} 题里有 ${n} 题是 ${k}，换几道别的动手玩法`); }
+  for (const st of STATIONS) for (const lvl of [1, 2, 3]) { const [k, n] = busiest(st, lvl); assert.ok(n <= st.rounds / 2, `${st.id} 第 ${lvl} 档 ${st.rounds} 题里有 ${n} 题是 ${k}，换几道别的动手玩法`); }
 });
 
 test('连着玩 12 分钟，同一种玩法不超过 10 道', () => {

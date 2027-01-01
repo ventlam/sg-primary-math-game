@@ -1777,7 +1777,7 @@ export const STATIONS = [
   { id: '1A9-2', unit: 9, rounds: 6, gen: seqOf([nthAsk('before'), nthS('fb'), nthAsk('after'), brdF([6, 7, 8, 9]), nthS('fb'), nthAsk(['pos', 'before', 'after'])]), quick: nthAsk(['before', 'after']) },
   { id: '1A9-3', unit: 9, rounds: 10, big: true, gen: seqOf([nthS('fb'), brdF([6, 7, 8, 9]), offT, makeS, nthAsk(['pos', 'before', 'after']), bld20, partsS(10), solS('like'), nthS('fb'), fp20(calc20('mix'))]) },
   // 第 10 章：长度。这八站是后来补在最前面的
-  { id: '1B10-1', unit: 10, rounds: 6, gen: seqOf([lenPick, lenOrder, lenGap, lenPick, lenOrder, lenGap]), quick: lenPick },
+  { id: '1B10-1', unit: 10, rounds: 6, gen: seqOf([lenPick, cmp20, lenOrder, bld20, lenGap, order20]), quick: lenPick },   // 挑一条、排一排、补一块各一道；另外三道是一年级上册学过的：两列车比多少、凑出十几、从小排到大
   { id: '1B10-2', unit: 10, rounds: 6, gen: seqOf([rope, lenGap, rope, lenOrder, rope, () => lenPick(3)]), quick: rope },
   { id: '1B10-3', unit: 10, rounds: 6, gen: seqOf([unitsS, (l) => tunnel(barQ(l)), unitsS, rope, barDiff, unitsS]), quick: (l) => tunnel(barQ(l)) },
   { id: '1B10-4', unit: 10, rounds: 10, big: true, gen: seqOf([lenOrder, (l) => tunnel(barQ(l)), rope, unitsS, rope, unitsS, rope, unitsS, barDiff, (l) => fp(barQ(l), l)]) },
