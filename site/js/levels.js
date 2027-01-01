@@ -1342,6 +1342,8 @@ const pourPick = (which) => (lvl) => {
   return { kind: 'pour', mode: most ? 'most' : 'least', caps, cs: shuffle(VES).slice(0, n), key: caps.indexOf(want), lines: POUR_LINES, soon: true, show: (most ? 'max ' : 'min ') + caps.join(',') };
 };
 // 红的比蓝的多装几杯
+// 谁装得多那一站借线段图的时候用的数：几杯和多几杯，都是这一章数得出来的大小
+const cupNums = (lvl) => [R(lvl === 1 ? 3 : 6, lvl === 1 ? 9 : 20), R(2, lvl === 1 ? 5 : 9)];
 const pourDiff = (lvl) => { const d = [0, R(1, 2), R(2, 3), R(2, 4)][lvl], b = [0, R(2, 3), R(2, 4), R(3, 4)][lvl], a = b + d; return { kind: 'pour', mode: 'diff', caps: [a, b], cs: shuffle(VES).slice(0, 2), ans: d, opts: options(d, [a, b, d + 1], 1, 12), lines: POUR_LINES, soon: true, show: a + '−' + b + ' cups' }; };
 // 一桶水一升一升倒进量杯：这个桶能装几升
 const pourL = (lvl) => { const n = [0, R(3, 4), R(4, 6), R(6, 8)][lvl]; return { kind: 'pour', mode: 'litre', caps: [n], cs: ['bucket'], ans: n, opts: options(n, [n + 1, n - 1], 1, 12), lines: POUR_LINES, soon: true, show: n + ' L' }; };
@@ -1665,7 +1667,7 @@ export const STATIONS = [
   { id: '2B12-4', unit: 22, rounds: 6, gen: seqOf([orderAP, senseS('ap'), spanAP, (l) => tunnel(apHrsQ(l)), senseS('ap'), orderAP]), quick: (l) => tunnel(apHrsQ(l)) },
   { id: '2B12-5', unit: 22, rounds: 10, big: true, gen: seqOf([clkTo, (l) => tunnel(clk2Q('mix')(l)), spanS('dur', 'mix'), orderAP, spanS('end', 'mix'), senseS('ap'), mendS(false), asAsk(endQ), spanBack, clkPick('five')]) },
   // 二年级下册第 13 章：容量。先一杯一杯倒出来比，再认识升，再往水箱里加水、放水
-  { id: '2B13-1', unit: 23, rounds: 6, gen: seqOf([pourPick(2), asAsk(cupsQ), pourDiff, barS('cmp', carry0), (l) => tunnel(cupsQ(l)), pourPick(2)]), quick: (l) => tunnel(cupsQ(l)) },
+  { id: '2B13-1', unit: 23, rounds: 6, gen: seqOf([pourPick(2), asAsk(cupsQ), pourDiff, barS('cmp', cupNums), (l) => tunnel(cupsQ(l)), pourPick(2)]), quick: (l) => tunnel(cupsQ(l)) },
   { id: '2B13-2', unit: 23, rounds: 6, gen: seqOf([pourL, senseS('cap'), tankS('to'), (l) => tun3(tankQ(l)), senseS('cap'), tankS('to')]), quick: (l) => tun3(tankQ(l)) },
   { id: '2B13-3', unit: 23, rounds: 6, gen: seqOf([tankS('add'), twoAsk('+'), tankS('out'), (l) => tun3(twoL('-')(l)), scaleS('kg'), (l) => tankS(pick(['add', 'out']))(l)]), quick: (l) => tun3(twoL('+')(l)) },
   { id: '2B13-4', unit: 23, rounds: 10, big: true, gen: seqOf([pourPick(2), tankS('to'), senseS('cap'), pourDiff, tankS('add'), (l) => tun3(twoL('-')(l)), pourL, tankS('out'), asAsk(cupsQ), (l) => fish3(tankQ(l))]) },

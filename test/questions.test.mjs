@@ -556,6 +556,7 @@ test('二年级下册第 12、13 章：时间和容量的题都对，答案只�
       // 从前面几章借来的动手玩法，同一种玩法一站不超过一半空出来的位置用：几个 5、加减几个十、修分数纸条、比多少的线段图、看秤。题目本身在各自那一章查过，这里只查借的是说好的那几样
       const home = { eq: ['2B12-1'], bond: ['2B12-2', '2B12-3'], mend: ['2B12-5'], bar: ['2B13-1'], scale: ['2B13-3'] }[sp.kind]; assert.ok(home.includes(st.id), `${where}: 这一站没说要借 ${sp.kind}`);
       if (sp.kind === 'eq') assert.equal(sp.k, 5, `${where}: 看钟的站只借几个 5`);
+      if (sp.kind === 'bar') assert.ok(sp.pic.t === 'cmpb' && sp.x <= 29 && sp.ans >= 2, `${where}: 谁装得多只借比多少的线段图，数是几杯几杯的大小`);
       if (sp.kind === 'bond') { assert.equal(sp.op, st.id === '2B12-2' ? '-' : '+', where); assert.equal(sp.b % 10, 0, `${where}: 只借加减几个十`); }
     } else {
       assert.ok(['ask', 'tunnel', 'fish'].includes(sp.kind) && pic, `${where}: 这两章不该出这种题`);
