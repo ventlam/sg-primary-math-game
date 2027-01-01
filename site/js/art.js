@@ -153,7 +153,7 @@ export function train(tr, n, o = {}) {
   const cars = Math.max(1, o.cars || Math.ceil(n / 10)), small = o.compact ?? cars > 4, pitch = small ? PITCH_C : PITCH;
   let s = '';
   for (let k = 0; k < cars; k++) {
-    const f = Math.max(0, Math.min(10, n - k * 10));
+    const f = o.fills ? o.fills[k] || 0 : Math.max(0, Math.min(10, n - k * 10));   // fills：每一节各坐几位（从坐满的那一节下车：前一节空出座位，后一节不动）
     const lab = o.labels && f === 10 ? String((k + 1) * 10) : (o.labels && f > 0 && o.labelOnes ? String(n) : '');
     s += (small ? carriageC : carriage)(tr, k * pitch, o.hidden ? 0 : f, k * 10, o.popFrom ?? 999, lab, o.who, o.glow && k >= o.glow.cars[0] && k <= o.glow.cars[1] ? o.glow.ms : -1);
   }

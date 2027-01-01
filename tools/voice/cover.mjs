@@ -33,7 +33,7 @@ STATIONS.forEach((st, si) => {
       else if (sp.kind === 'hop' && !sp.far) chk(sp.tensOnly ? 'hopTens' : 'hop', { a: sp.a, b: sp.b });
       else if (sp.kind === 'hop') { for (const [k, v] of sp.lines) chk(k, v); chk('hopFarQ'); chk('wrong3', { n: sp.ans }); }   // 凑成一百：开到 100 号站，再问一共开了多少站
       else if (sp.kind === 'board') { chk('board', { a: sp.a, b: sp.b }); if (sp.fillAsk) { chk('fillAsk', { a: sp.a }); chk('fillGo', { k: 10 - sp.a % 10, b: sp.b }); } }
-      else if (sp.kind === 'alight') { chk('alight', { a: sp.a, b: sp.b }); chk('alightNone', { b: sp.b }); for (let m = 1; m <= 9; m++) chk('alightWrong', { b: sp.b, m }); }
+      else if (sp.kind === 'alight') { chk(sp.fromTen ? 'alightTen' : 'alight', { a: sp.a, b: sp.b }); chk('alightNone', { b: sp.b }); for (let m = 1; m <= 9; m++) chk('alightWrong', { b: sp.b, m }); }
       else if (sp.kind === 'fact') chk(sp.op === '+' ? 'factAdd' : 'factSub', { a: sp.a, b: sp.b });
       else if (sp.kind === 'ask') { chk(sp.prompt[0], sp.prompt[1]); if (sp.soft) { chk('think'); isA(); } }
       else if (sp.kind === 'tunnel') { chk(sp.sayk[0], sp.sayk[1]); chk('tunnelGo'); chk('think'); isA(); }

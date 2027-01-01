@@ -28,11 +28,13 @@ for (let i = +(process.env.FROM || 0); i < +(process.env.TO || STATIONS.length);
       const c = await centre(one, sp.opts.indexOf(sp.ans)); if (!c) { note(st.kind, false, `站${i + 1} 找不到`); continue; }
       await tapAt(c.x, c.y); await page.waitForTimeout(200); const s2 = await state();
       note(st.kind, s2.done, `站${i + 1} 第${ri + 1}题 点了没反应 ${Math.round(c.x)},${Math.round(c.y)} ${c.in ? '' : '在窗口外'}`);
-    } else if (st.kind === 'parts' || (st.kind === 'hop' && sp.onesOnly && !sp.far) || (st.kind === 'three' && sp.g.length === 2)) {
+    } else if (st.kind === 'parts' || st.kind === 'make' || st.kind === 'nth' || (st.kind === 'hop' && sp.onesOnly && !sp.far) || (st.kind === 'three' && sp.g.length === 2)) {
       // 一年级上册第 1 到 4 章：要分开的那位乘客、两队乘客、线路上的小步和“好了”、选项，都按坐标真的点
       const box = (sel) => page.evaluate((sel) => { const e = typeof sel === 'number' ? document.querySelectorAll('#acts .act')[sel] : document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, in: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }; }, sel);
       let inside = true; const go = async (c, wait = 170) => { if (!c) { inside = false; return; } inside = inside && c.in; await tapAt(c.x, c.y); await page.waitForTimeout(wait); };
-      if (st.kind === 'parts') { await go(await centre('psg', sp.a - 1)); await go(await box(0), 500); await go(await box(`#acts .choice[data-v="${sp.ans}"]`)); }
+      if (st.kind === 'make') { const want = sp.want.slice(); for (const [k, pc] of sp.pcs.entries()) { const q = want.indexOf(pc.sh); if (q >= 0) { want.splice(q, 1); await go(await centre('pc', k)); } } }
+      else if (st.kind === 'nth') await go(await centre('psn', sp.from === 'f' ? sp.k - 1 : sp.n - sp.k));
+      else if (st.kind === 'parts') { await go(await centre('psg', sp.a - 1)); await go(await box(0), 500); await go(await box(`#acts .choice[data-v="${sp.ans}"]`)); }
       else if (st.kind === 'three') { await go(await centre('grp', 0)); await go(await centre('grp', 1), 500); await go(await box(`#acts .choice[data-v="${sp.ans}"]`)); }
       else { for (let d = Math.abs(sp.b - sp.a); d > 0; d--) await go(await box(0)); if (sp.steps) await go(await box(3)); await page.waitForTimeout(500); }
       await page.waitForTimeout(150);

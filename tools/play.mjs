@@ -98,6 +98,14 @@ async function solve(page, wrongFirst) {
       if (info.phase === 'deal') { if (wrongFirst) { for (let k = 0; k < sp.n; k++) await tap('car', k < sp.n - 1 ? k % sp.g : (k + 1) % sp.g); await page.waitForTimeout(150); const st = await page.evaluate(() => window.__game.state().P.r.cars); const hi = st.indexOf(Math.max(...st)), lo = st.indexOf(Math.min(...st)); await tap('car', hi); await tap('car', lo); } else for (let k = 0; k < sp.n; k++) { await tap('car', k % sp.g); } } else { if (wrongFirst) { await choose(sp.opts.find((x) => x !== sp.ans)); await page.waitForTimeout(100); } await choose(sp.ans); }
     } else if (info.kind === 'grp') {
       if (info.phase === 'call') { for (let k = 0; k < sp.ans; k++) { await page.evaluate(() => { const b = document.querySelector('#b-call'); if (b) b.click(); }); await page.waitForTimeout(60); } } else { if (wrongFirst) { await choose(sp.opts.find((x) => x !== sp.ans)); await page.waitForTimeout(100); } await choose(sp.ans); }
+    } else if (info.kind === 'make') {   // 拼图形：点能拼成上面图形的两块
+      const want = sp.want.slice(), idx = []; sp.pcs.forEach((pc, k) => { const q = want.indexOf(pc.sh); if (q >= 0) { want.splice(q, 1); idx.push(k); } });
+      if (wrongFirst) { const no = sp.pcs.findIndex((pc, k) => !idx.includes(k)); await tap('pc', idx[0]); await tap('pc', no); await page.waitForTimeout(150); }
+      await tap('pc', idx[0]); await page.waitForTimeout(60); await tap('pc', idx[1]);
+    } else if (info.kind === 'nth') {   // 第几个：点从前面（后面）数第 k 位
+      const want = sp.from === 'f' ? sp.k - 1 : sp.n - sp.k;
+      if (wrongFirst) { await tap('psn', (want + 1) % sp.n); await page.waitForTimeout(150); }
+      await tap('psn', want);
     } else if (info.kind === 'parts') {   // 分坐红车蓝车：点第 a 位，按好了，再答蓝车坐了几位
       if (info.phase === 'split') { if (wrongFirst) { await tap('psg', sp.a % sp.n); await page.evaluate(() => document.querySelector('#acts .act').click()); await page.waitForTimeout(500); } await tap('psg', sp.a - 1); await page.evaluate(() => document.querySelector('#acts .act').click()); await page.waitForTimeout(200); }
       if (wrongFirst) { await choose(sp.opts.find((x) => x !== sp.ans)); await page.waitForTimeout(100); } await choose(sp.ans);
@@ -386,6 +394,8 @@ if (mode === 'kids') {   // 两种孩子：每题都先错好几次的，和每�
         else if (s.kind === 'ticket') { for (let k = 0; k < sp.tix.length; k++) if (!sp.tix[k].ok) { await tapW('tick', k); wrong.push(null); await page.waitForTimeout(60); } logs = false; }
         else if (s.kind === 'order') { const ov = sp.nums.map((x) => (sp.frac ? frV(x) : x)), far = sp.nums[ov.indexOf(sp.desc ? Math.min(...ov) : Math.max(...ov))]; for (let q = 0; q < 3; q++) { await tapW('ord', sp.nums.indexOf(far)); wrong.push(null); await page.waitForTimeout(60); } logs = false; }
         else if (s.kind === 'build') { for (let q = 0; q < 3; q++) { await btn(await last()); wrong.push(0); await page.waitForTimeout(470); } }
+        else if (s.kind === 'make') { const want = sp.want.slice(), idx = []; sp.pcs.forEach((pc, k) => { const q = want.indexOf(pc.sh); if (q >= 0) { want.splice(q, 1); idx.push(k); } }); const no = sp.pcs.map((pc, k) => k).filter((k) => !idx.includes(k)); for (const k of no) { await tapW('pc', idx[0]); await tapW('pc', k); wrong.push(sp.pcs[idx[0]].sh + '+' + sp.pcs[k].sh); await page.waitForTimeout(120); } }
+        else if (s.kind === 'nth') { const want = sp.from === 'f' ? sp.k - 1 : sp.n - sp.k; for (const k of [(want + 1) % sp.n, (want + 2) % sp.n]) { await tapW('psn', k); wrong.push((sp.from === 'f' ? k : sp.n - 1 - k) + 1); await page.waitForTimeout(120); } }
         else if (s.kind === 'parts' && s.phase === 'split') { for (let q = 0; q < 3; q++) { await btn(0); wrong.push(0); await page.waitForTimeout(470); } }   // 一位没点就按好了
         else if (s.kind === 'hop' && sp.steps) { for (let q = 0; q < 3; q++) { await btn(await last()); wrong.push(sp.a); await page.waitForTimeout(1200); } }   // 一站没开就按好了
         else if (s.kind === 'adj' && s.phase === 'move') { for (let q = 0; q < 3; q++) { await btn(await last()); wrong.push(sp.a); await page.waitForTimeout(470); } }
