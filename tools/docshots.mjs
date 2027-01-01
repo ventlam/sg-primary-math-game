@@ -41,6 +41,9 @@ if (await round(page, at('2B9-3'), 'sym', 2)) await shot(page, 'sym');
 // 找钱：台子上放了两个钱；切纸条：切成几份、涂了两份
 if (await round(page, at('2B10-3'), 'pay', 2)) { for (const k of [0, 1]) { await page.evaluate(() => { const r = window.__game.state().P.r, g = document.querySelector(`#world [data-act="coin"][data-k="${r.spec.den.length - 1}"]`); if (g) g.dispatchEvent(new MouseEvent('click', { bubbles: true })); }); await page.waitForTimeout(250); } await page.waitForTimeout(400); await shot(page, 'change'); }
 if (await round(page, at('2B11-3'), 'cutbar', 2)) { const d = await page.evaluate(() => window.__game.state().P.r.spec.v % 100); for (let k = 1; k < d; k++) { await page.evaluate(() => document.querySelectorAll('#acts .act')[0].click()); await page.waitForTimeout(120); } for (const k of [0, 1]) { await tap(page, 'cell', k); await page.waitForTimeout(250); } await page.waitForTimeout(400); await shot(page, 'cutbar'); }
+// 加挂一节车：还没动；修好分数纸条：还没挪
+if (await round(page, at('2B9-4'), 'hook', 2)) await shot(page, 'hook');
+if (await round(page, at('2B11-3'), 'mend', 2)) await shot(page, 'mend');
 // 竖式：先从十位借一个十，再写上个位；方块：个位满了十个，还没换
 if (await round(page, at('2A3-5'), 'col', 2)) { await tap(page, 'bor', 1); await page.waitForTimeout(600); await tap(page, 'key', await page.evaluate(() => window.__game.state().P.r.exp[2])); await page.waitForTimeout(900); await shot(page, 'col'); }
 if (await round(page, at('2A3-2'), 'regroup', 2)) await shot(page, 'regroup');

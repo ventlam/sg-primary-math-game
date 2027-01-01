@@ -128,7 +128,7 @@ for (let i = +(process.env.FROM || 0); i < +(process.env.TO || STATIONS.length);
       else { if (st.phase !== 'ask') { let d = 100 - sp.a; while (d % 10) { await go(await box(1)); d--; } while (d > 0) { await go(await box(0)); d -= 10; } await page.waitForTimeout(600); } await page.waitForTimeout(450); await go(await choice(sp.ans)); }
       await page.waitForTimeout(150);
       note(st.kind + (st.kind === 'hop' ? ' far' : ''), (await state()).done && inside, `站${i + 1} 第${ri + 1}题 ${sp.show} 点完没过${inside ? '' : '，有的在窗口外'}`);
-    } else if (['purses', 'spend', 'cutbar', 'fpick'].includes(st.kind) || (['pair', 'order', 'ask'].includes(st.kind) && (sp.frac || sp.unit || sp.yn))) {
+    } else if (['purses', 'spend', 'cutbar', 'fpick', 'hook', 'mend'].includes(st.kind) || (['pair', 'order', 'ask'].includes(st.kind) && (sp.frac || sp.unit || sp.yn))) {
       // 二年级下册第 10、11 章：钱堆、自己的钱、纸条上的每一份、分数的牌子、下面的按钮和选项，都按坐标真的点
       const box = (sel) => page.evaluate((sel) => { const b = document.querySelectorAll('#acts .act'), e = typeof sel === 'number' ? b[sel < 0 ? b.length + sel : sel] : document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, in: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }; }, sel);
       const choice = (v) => box(`#acts .choice[data-v="${v}"]`), fv = (x) => (sp.frac ? Math.floor(x / 100) / (x % 100) : x);
@@ -136,6 +136,11 @@ for (let i = +(process.env.FROM || 0); i < +(process.env.TO || STATIONS.length);
       if (st.kind === 'purses') await go(await centre('purse', sp.ans));
       else if (st.kind === 'fpick') await go(await centre('fp', sp.ans));
       else if (st.kind === 'spend') { let left = sp.price; for (const k of sp.mine.map((v, k) => k).sort((x, y) => sp.mine[y] - sp.mine[x])) if (sp.mine[k] <= left) { await go(await centre('mine', k)); left -= sp.mine[k]; } await go(await box(-1)); await page.waitForTimeout(450); await go(await choice(sp.ans)); }
+      else if (st.kind === 'hook') { for (let k = 0; k < Math.abs(sp.to - sp.g); k++) await go(await box(sp.to > sp.g ? 0 : 1)); await go(await box(-1)); await page.waitForTimeout(450); await go(await choice(sp.ans)); }
+      else if (st.kind === 'mend') {   // 切线：挪到那边的那一格，真的点上去
+        for (let b = 0; b < sp.at.length; b++) { const to = (b + 1) * sp.m, v = sp.at[b]; if (v !== to) await go(await centre('mcell', to > v ? v : v - 1)); }
+        await go(await box(-1)); await page.waitForTimeout(450); for (let k = 0; k < Math.floor(sp.v / 100); k++) await go(await centre('cell', k)); await go(await box(-1));
+      }
       else if (st.kind === 'cutbar') {
         if (sp.rest) for (let k = sp.k; k < sp.d; k++) await go(await centre('cell', k));
         else { for (let k = 1; k < sp.v % 100; k++) await go(await box(0)); for (let k = 0; k < Math.floor(sp.v / 100); k++) await go(await centre('cell', k)); }
